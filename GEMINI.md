@@ -1,0 +1,62 @@
+# Diretrizes do Projeto (GEMINI.md)
+
+## 1. Idioma e Comunicação
+
+- Responda sempre em **português do Brasil (pt-BR)**.
+- Seja direto e objetivo. Antes de fazer alterações grandes ou criar múltiplos arquivos, apresente um plano breve em tópicos e aguarde aprovação.
+- Ao explicar erros ou soluções, vá direto à causa e ao comando/ajuste necessário.
+
+## 2. Ambiente de Execução
+
+- **Sistema Operacional:** Windows.
+- **Terminal:** PowerShell. Sempre forneça comandos compatíveis com PowerShell (não use sintaxe exclusiva de Bash/Linux como `rm -rf`, `export` ou `source` sem adaptar).
+- **Ferramentas disponíveis:** Git, Node.js/NPM, Vercel CLI.
+- **Cuidado com Nuvem / Sincronização:** Como esta pasta (`Central_Principal`) sincroniza em nuvem, **nunca** armazene bancos locais em escrita constante aqui e configure a exclusão de `node_modules/` e `.next/` no cliente de sincronização antes de instalar pacotes.
+
+## 3. Segurança e Controle de Versão
+
+- **Segredos:** Nunca escreva chaves de API, tokens, `SUPABASE_SERVICE_ROLE_KEY` ou senhas diretamente no código. Use sempre variáveis de ambiente (`.env.local` / Vercel Env Vars) e garanta que `.env*` esteja no `.gitignore`.
+- **Ações destrutivas:** Nunca delete arquivos, sobrescreva dados importantes ou rode comandos destrutivos (`git reset --hard`, remoção de pastas) sem confirmação explícita.
+- **Git:** Mantenha `.gitignore` atualizado ignorando `.env*`, `node_modules/`, `.next/`, `.vercel/`, `coverage/`, `playwright-report/`, logs e arquivos temporários.
+
+## 4. Padrões de Código e Minimalismo (Zero Over-Engineering)
+
+- **Minimalismo e Manutenibilidade Humana:** prefira sempre a solução mais simples, direta e legível que resolve o problema. Evite camadas artificiais, abstrações prematuras, padrões burocráticos e dependências desnecessárias.
+- Siga estritamente a **estrutura padrão do Next.js (App Router)**: `src/app/`, `src/components/`, `src/lib/`.
+- Escreva funções pequenas, puras (sempre que possível) e tipadas em TypeScript.
+- Use comentários curtos apenas para explicar o *porquê* de decisões não óbvias.
+- Para arquivos de saída, relatórios ou backups gerados por scripts, use o padrão de data invertida: `AAAA-MM-DD_nome_do_arquivo.ext`.
+- Ao alterar código existente, faça mudanças pontuais sem refatorar partes não solicitadas.
+
+## 5. Fluxo de Trabalho (Spec-Driven + TDD)
+
+1. Leia `docs/STATUS.md` e as especificações em `docs/specs/` antes de propor mudanças.
+2. Siga **Spec-Driven Development** (skill `spec-driven-dev`): toda funcionalidade precisa ser apresentada, discutida e aprovada na spec antes de virar código.
+3. Siga **TDD** (skill `tdd-workflow`): escreva o teste primeiro (Red → Green → Refactor) para regras de negócio, parsers e contratos.
+4. Implemente em passos pequenos e verificáveis, validando com testes e typecheck ao final.
+5. Registre decisões relevantes em `docs/adr/`, mantenha `docs/STATUS.md` atualizado e **reflita toda alteração no `README.md` na raiz do projeto** (abrangendo a totalidade do sistema e mantendo atualizadas as seções de usuário: como iniciar, usar e encerrar o sistema).
+
+---
+
+## 6. Contexto Específico deste Projeto
+
+- **Projeto:** Gerador de Revisão (nova solução independente para estudos de Residência Médica).
+- **Stack Oficial:**
+  - **App Web:** Next.js (App Router) + TypeScript + Tailwind CSS, hospedado na **Vercel**.
+  - **Banco & Auth:** **Supabase** (PostgreSQL Free Tier) com Supabase Auth + RLS (**multi-usuário simples por convite do Admin**, dados individuais por usuário + base CSV de provas compartilhada), encapsulado no **schema PostgreSQL dedicado `gerador_revisao`** *(nunca criar tabelas no schema `public`)*. **Acesso ao Supabase 100% server-only** (nenhum usuário conhece ou acessa o Supabase diretamente; nunca usar `NEXT_PUBLIC_SUPABASE_*`).
+  - **Testes (TDD):** **Vitest** (unitário/integração/contrato) + **Playwright** (E2E).
+  - **Módulos Auxiliares Isolados (vida própria, conectados por contrato):**
+    - `collector/` — Userscript **Tampermonkey** (Chrome) que exporta `.json` de respostas (`SPEC-005`).
+    - `pdf-extractor/` — Utilitário **Python** local que converte PDFs grandes (até 26+ MB) em `.csv` leve (`SPEC-006`) para classificação externa e importação no app.
+  - **Versionamento / CI:** **GitHub**.
+- **Diretórios de Controle:**
+  - `resources/requisitos-iniciais.md` — Referência histórica das necessidades de negócio (somente leitura).
+  - `docs/specs/` — Especificações vivas (Visão Geral, RFs, RNFs e Matriz de Rastreabilidade).
+  - `docs/adr/` — Architecture Decision Records (`0001`, `0002`, `0003`...).
+  - `docs/STATUS.md` — Estágio atual, decisões aprovadas e próximos passos.
+  - `.agents/skills/` — Skills: `spec-driven-dev`, `tdd-workflow`, `supabase-nextjs-vercel`, `medtracker-domain-rules`, `qa-verification`.
+  - `.agents/hooks.json` — Hook `secret-guard` ativo.
+- **Restrições Invioláveis:**
+  - **Isolamento total do projeto original:** NUNCA acessar, ler, importar ou refatorar código/banco do projeto original. Massas de teste serão fornecidas de forma independente em `tests/fixtures/`.
+  - **Schema isolado no Supabase:** todos os objetos SQL pertencem exclusivamente ao schema `gerador_revisao`.
+  - **Aprovação por estágio:** não implementar código de funcionalidade sem aprovar primeiro sua especificação detalhada.

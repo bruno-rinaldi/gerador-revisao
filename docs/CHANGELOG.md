@@ -1,0 +1,32 @@
+# Changelog
+
+Todas as mudanças relevantes deste projeto serão documentadas aqui.
+
+## [Unreleased] — 2026-12-26
+
+### Adicionado
+- **Estágio 1 concluído:** `SPEC-007` aprovada, `SPEC-008` (`docs/specs/08-modelo-dados-supabase.md`) criada e migration SQL inicial `supabase/migrations/0001_schema_gerador_revisao.sql` (8 tabelas no schema `gerador_revisao` + RLS + `is_admin()`).
+- `SPEC-007` (`docs/specs/07-algoritmo-revisao-e-agenda.md`): algoritmo transparente por subtemas (202 subtemas da coluna `Tarefa` da `TRILHA ENARE`), pesos `45% Incidência / 35% Fraqueza / 20% Atraso`, trava `Em dia` e sugestão automática de divisão Revisão × Estudo Novo.
+- `README.md` completo na raiz do projeto abrangendo arquitetura total, módulos (`src/`, `collector/`, `pdf-extractor/`, `supabase/`, `tests/`) e Guia do Usuário (iniciar, usar e encerrar o sistema).
+- Pasta isolada `pdf-extractor/` para extração local em Python de PDFs grandes (até 26+ MB).
+- Especificações `SPEC-004` (System Design & Design System Google Apps), `SPEC-005` (Contrato JSON de Respostas) e `SPEC-006` (Contrato CSV de Provas + correções do `pdf-extractor/`).
+- Infraestrutura de controle Antigravity em `.agents/`:
+  - `.agents/skills.json` e `.agents/hooks.json` (`secret-guard` ativo).
+  - Skills: `spec-driven-dev`, `tdd-workflow`, `supabase-nextjs-vercel`, `medtracker-domain-rules`, `qa-verification`.
+- Governança e especificações em `docs/`:
+  - `docs/specs/` (Visão Geral, RFs, RNFs, Matriz de Rastreabilidade e Template).
+  - `docs/adr/0001-governanca-e-controle.md`, `0002-arquitetura-cloud-supabase-vercel-tdd.md` e `0003-nextjs-minimalista-schema-e-ingestao.md`.
+  - `docs/STATUS.md` e `docs/CHANGELOG.md`.
+- Esqueleto minimalista de diretórios padrão Next.js (`src/app/`, `src/components/`, `src/lib/`), `supabase/migrations/`, `collector/` e `tests/`.
+- Repositório Git local inicializado com `.gitignore` para Next.js/Vercel/Supabase/TDD.
+
+### Alterado
+- **Estágio 1.1 concluído:** `SPEC-004`, `SPEC-005` e `SPEC-006` marcadas como `Aprovadas` (junto com o plano de preparação de infra do Estágio 2); `STATUS.md`, `03-matriz-rastreabilidade.md` e `README.md` atualizados.
+- `ADR-0004` e toda a documentação (`SPEC-004`, `SPEC-005`, `SPEC-006`, `01/02/03-specs`, `GEMINI.md`, `README.md`, skills e `STATUS.md`) atualizados para o modelo **multi-usuário simples por convite do Admin**:
+  - **Supabase 100% oculto (server-only):** nenhuma variável `NEXT_PUBLIC_SUPABASE_*` nem acesso direto do navegador ao Supabase; links de convite/redefinição via `/auth/confirm` no domínio da Vercel.
+  - **Privacidade total:** dados e controles de estudo individuais por usuário (inclusive o Admin enxerga apenas os próprios dados); base de provas CSV compartilhada em leitura para todos.
+  - **Admin minimalista:** apenas convidar por e-mail e excluir usuário existente.
+- `.gitignore` atualizado para ignorar `resources/*.pdf`, `resources/*.csv` e `resources/*.json` (proteção contra versionamento acidental de dados pessoais/marca d'água).
+
+### Removido
+- Skill obsoleta `.agents/skills/sqlite-concurrency-guard/` após mudança arquitetural aprovada para Supabase PostgreSQL.

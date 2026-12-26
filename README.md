@@ -2,7 +2,7 @@
 
 Aplicação web minimalista (estilo **Google Apps**) e **multi-usuário simples** para organização, revisão espaçada e análise estatística de estudos para **Residência Médica**, construída de forma independente com **Spec-Driven Development**, **Contract-First** e **TDD**.
 
-> **Status Atual:** **Estágio 1.2/1.3** (`SPEC-004`, `SPEC-005` e `SPEC-006` **aprovadas**; `SPEC-007` do algoritmo por subtemas da Trilha ENARE e modelagem do schema `gerador_revisao` em aprovação). Acompanhe em [docs/STATUS.md](./docs/STATUS.md).
+> **Status Atual:** **Estágio 1 Concluído** (`ADR-0001..0004`, `SPEC-004..008` e migration [0001_schema_gerador_revisao.sql](./supabase/migrations/0001_schema_gerador_revisao.sql) **aprovadas**; pronto para o Estágio 2 — Bootstrap Next.js + Supabase + TDD). Acompanhe em [docs/STATUS.md](./docs/STATUS.md).
 
 ---
 
@@ -204,4 +204,6 @@ Gerador_de_Revisão/
 - [SPEC-005 — Contrato 1: JSON de Respostas (`collector/` → App)](./docs/specs/05-contrato-json-respostas.md)
 - [SPEC-006 — Contrato 2: Provas Antigas (`pdf-extractor/` → CSV → App)](./docs/specs/06-contrato-provas-pdf.md)
 - [SPEC-007 — Algoritmo de Revisão, Agenda Base e Subtemas](./docs/specs/07-algoritmo-revisao-e-agenda.md)
+- [SPEC-008 — Modelo de Dados e Segurança RLS (`schema gerador_revisao`)](./docs/specs/08-modelo-dados-supabase.md)
+- [Guia de Aplicação SQL no Supabase](./supabase/README.md) · [Migration 0001](./supabase/migrations/0001_schema_gerador_revisao.sql)
 - [ADR-0004 — Multi-usuário Simples, Supabase Oculto e Convite](./docs/adr/0004-multiusuario-simples-supabase-oculto-e-convite.md) · [Changelog](./docs/CHANGELOG.md)
