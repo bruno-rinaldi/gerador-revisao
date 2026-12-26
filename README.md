@@ -1,91 +1,187 @@
 # Gerador de Revisão
 
-Aplicação web minimalista (estilo **Google Apps**) e **multi-usuário simples** para organização, revisão espaçada e análise estatística de estudos para **Residência Médica**, construída de forma independente com **Spec-Driven Development**, **Contract-First** e **TDD**.
+[![Next.js](https://img.shields.io/badge/Next.js-App%20Router-000000?logo=nextdotjs&logoColor=white)](#stack-e-arquitetura)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](#stack-e-arquitetura)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-Google%20Apps%20UI-06B6D4?logo=tailwindcss&logoColor=white)](#stack-e-arquitetura)
+[![Supabase](https://img.shields.io/badge/Supabase-Schema%20gerador__revisao-3ECF8E?logo=supabase&logoColor=white)](#segurança-privacidade-e-multi-usuário)
+[![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)](#testes-tdd-e-deploy)
+[![TDD](https://img.shields.io/badge/TDD-Vitest%20%2B%20Playwright-6E9F18?logo=vitest&logoColor=white)](#testes-tdd-e-deploy)
 
-> **Status Atual:** **Estágio 1 Concluído** (`ADR-0001..0004`, `SPEC-004..008` e migration [0001_schema_gerador_revisao.sql](./supabase/migrations/0001_schema_gerador_revisao.sql) **aprovadas**; pronto para o Estágio 2 — Bootstrap Next.js + Supabase + TDD). Acompanhe em [docs/STATUS.md](./docs/STATUS.md).
+Aplicação web minimalista — inspirada na experiência limpa do **Google Workspace** — para planejamento de estudos, revisão espaçada orientada a incidência e análise estatística voltada a provas de **Residência Médica**.
+
+Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
+
+> **Status do Projeto:** **Estágio 1 Concluído** (`ADR-0001..0004`, `SPEC-004..008` e migration [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql) aprovados). Próximo marco: **Estágio 2 — Bootstrap Next.js + Auth Server-Only + TDD**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
-## 1. Visão Geral da Solução
+## Sumário
 
-O sistema é composto por **3 módulos desacoplados** dentro deste mesmo repositório, conectados exclusivamente por **contratos versionados (`v1.0`)**:
+1. [Visão Geral e Proposta de Valor](#1-visão-geral-e-proposta-de-valor)
+2. [Stack e Arquitetura](#2-stack-e-arquitetura)
+3. [Segurança, Privacidade e Multi-usuário](#3-segurança-privacidade-e-multi-usuário)
+4. [Motor de Revisão e Agenda Inteligente](#4-motor-de-revisão-e-agenda-inteligente)
+5. [Pré-requisitos e Configuração do Ambiente](#5-pré-requisitos-e-configuração-do-ambiente)
+6. [Guia do Usuário — Como Iniciar o Sistema](#6-guia-do-usuário--como-iniciar-o-sistema)
+7. [Guia do Usuário — Como Usar o Sistema](#7-guia-do-usuário--como-usar-o-sistema)
+8. [Guia do Usuário — Como Encerrar o Sistema com Segurança](#8-guia-do-usuário--como-encerrar-o-sistema-com-segurança)
+9. [Testes (TDD) e Deploy](#9-testes-tdd-e-deploy)
+10. [Estrutura do Repositório](#10-estrutura-do-repositório)
+11. [Documentação Técnica e Governança](#11-documentação-técnica-e-governança)
 
-```text
-[Cada Usuário]  ──▶ collector/ (Tampermonkey) ──▶ JSON individual (SPEC-005) ──┐
-                                                                               ▼
-[Admin] PDFs (até 26+ MB) ──▶ pdf-extractor/ (Python) ──▶ CSV compartilhado (SPEC-006) ──▶ App Next.js (Vercel)
-                                                                                                 │ (Server-Only / Oculto)
-                                                                                                 ▼
-                                                                              Supabase PostgreSQL (schema gerador_revisao + RLS)
+---
+
+## 1. Visão Geral e Proposta de Valor
+
+O **Gerador de Revisão** integra em um fluxo simples duas fontes de conhecimento distintas — **seu histórico real de questões respondidas** e uma **base estatística compartilhada de provas antigas** — para responder diariamente a uma única pergunta:
+
+> *"Considerando minhas provas-alvo, meu desempenho real e o tempo disponível hoje, quais subtemas devo revisar e estudar agora?"*
+
+### Principais Capacidades
+- **Ingestão desacoplada por contratos (`v1.0`):** o app web recebe apenas arquivos leves (`.json` de respostas individuais e `.csv` classificado de provas), mantendo a aplicação na Vercel rápida e abaixo dos limites da camada gratuita.
+- **Algoritmo transparente e explicável:** combina incidência ponderada nas provas-alvo do usuário (`45%`), fraqueza ponderada por dificuldade e chutes (`35%`) e urgência temporal (`20%`), com trava anti-fura-fila (`Em dia`) e proteção contra bola de neve.
+- **Árvore dinâmica das 6 Grandes Áreas:** raiz fixa (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva` e `Outros`) subdividindo-se dinamicamente conforme o `tema_path` real das questões.
+- **Interface estilo Google Apps:** layout limpo com barra lateral recolhível, chips de filtro, *drawers* laterais e zero ruído visual.
+
+---
+
+## 2. Stack e Arquitetura
+
+A solução organiza-se em **3 módulos independentes** no mesmo repositório, conectados exclusivamente pelos contratos [`SPEC-005`](./docs/specs/05-contrato-json-respostas.md) e [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md):
+
+```mermaid
+flowchart TB
+    subgraph COL["1. Coletor Isolado (collector/) — Cada Usuário"]
+        TM["Userscript Tampermonkey (Chrome)"] -->|Exporta JSON individual| C1["Contrato SPEC-005 (.json)"]
+    end
+
+    subgraph EXT["2. Extrator Local (pdf-extractor/) — Admin"]
+        PDF["PDFs de Provas (até 26+ MB)"] --> PY["Python + PyMuPDF (local)"]
+        PY -->|Gera CSV leve ~200 KB| CLASS["Classificação Externa (Planilha / IA)"]
+        CLASS --> C2["Contrato SPEC-006 (.csv)"]
+    end
+
+    subgraph APP["3. App Web (src/) — Next.js App Router na Vercel"]
+        UI["Workspace UI (Tailwind — Google Apps)"]
+        SRV["Servidor Next.js (Server Actions / API / Cookies HttpOnly)"]
+        LIB["Núcleo Puro em src/lib/ (Parsers, Algoritmo, 6 Áreas, Agenda)"]
+    end
+
+    subgraph DB["Supabase PostgreSQL Free Tier — Oculto do Browser (schema gerador_revisao)"]
+        T1[("5 Tabelas Individuais (RLS auth.uid() = user_id)")]
+        T2[("Base Compartilhada (Catálogo 202 Subtemas + Provas CSV)")]
+        AUTH["Supabase Auth (Convite e Senha via /auth/confirm)"]
+    end
+
+    C1 --> UI
+    C2 --> UI
+    UI <-->|Domínio único Vercel| SRV
+    SRV <--> LIB
+    SRV <-->|Server-Only Env Vars| T1
+    SRV <-->|Server-Only Env Vars| T2
+    SRV <-->|Server-Only Env Vars| AUTH
 ```
 
-1. **App Web (`src/`) — Next.js (App Router) + TypeScript + Tailwind CSS (Vercel):**
-   - Interface limpa estilo Google Workspace (`Hoje`, `6 Grandes Áreas`, `Importar`, `Estatísticas & Provas`, `Agenda & Cronograma`, `Regras de Bolso` e `Usuários` para o Admin).
-   - **Supabase 100% oculto dos usuários:** o navegador fala apenas com o app na Vercel usando cookies `HttpOnly`. Nenhum usuário (exceto o Admin/dono da infra) conhece ou acessa o Supabase.
-2. **Modelo Multi-usuário Simples e Privado (`ADR-0004`):**
-   - **Sem auto-cadastro público:** somente o Admin convida novos usuários (por e-mail) e pode excluir contas existentes.
-   - **Privacidade total:** cada usuário (incluindo o Admin) importa os **próprios JSONs** e enxerga **exclusivamente os próprios estudos, controles e transformações**. O Admin não vê nem media dados de terceiros.
-   - **Base Estatística Compartilhada:** os CSVs de provas antigas servem em leitura para **todos os usuários** (importados pelo Admin).
-3. **Coletor Isolado (`collector/`) — Userscript Tampermonkey (Chrome):**
-   - Módulo independente usado por cada estudante para capturar respostas e exportar `.json` (`SPEC-005`).
-4. **Extrator Local de PDFs (`pdf-extractor/`) — Python + PyMuPDF:**
-   - Módulo local usado para converter PDFs grandes de provas antigas (até 26+ MB com imagens) em `.csv` compacto (~200 KB) pronto para classificação externa (`SPEC-006`).
-5. **Banco de Dados & Auth (`supabase/`) — Supabase Free Tier:**
-   - PostgreSQL encapsulado exclusivamente no **schema dedicado `gerador_revisao`** *(nunca usa `public`)*, com RLS em todas as tabelas.
+### Componentes da Stack
+
+| Camada | Tecnologia | Responsabilidade |
+| :--- | :--- | :--- |
+| **Aplicação Web** | Next.js (App Router), TypeScript, Tailwind CSS | UI estilo Google Apps, autenticação server-only, importação JSON/CSV e motor puro em `src/lib/` |
+| **Banco & Auth** | Supabase PostgreSQL (Free Tier) | Persistência encapsulada no schema dedicado `gerador_revisao` (8 tabelas + RLS) e Supabase Auth |
+| **Hospedagem & CI** | Vercel + GitHub | Deploy contínuo a partir da branch `main` |
+| **Qualidade (TDD)** | Vitest + Playwright | Testes unitários/contrato de domínio e parsers + E2E dos fluxos críticos |
+| **Coletor Isolado** | Userscript Tampermonkey (`collector/`) | Captura passiva no Chrome, classificação de erros (`1..5`) e exportação `.json` (`SPEC-005`) |
+| **Extrator de PDFs** | Python + PyMuPDF (`pdf-extractor/`) | Conversão local de PDFs grandes (até 26+ MB com imagens) em `.csv` compacto (`SPEC-006`) |
 
 ---
 
-## 2. Pré-requisitos e Preparação do Ambiente (Windows / PowerShell)
+## 3. Segurança, Privacidade e Multi-usuário
 
-- **Sistema:** Windows com PowerShell.
-- **Ferramentas:**
-  - [Git](https://git-scm.com/)
-  - [Node.js LTS](https://nodejs.org/) e NPM (App Web + suíte TDD)
-  - [Python 3.11+](https://www.python.org/) com `PyMuPDF` (`fitz`) — apenas para `pdf-extractor/`
-  - Google Chrome + extensão [Tampermonkey](https://www.tampermonkey.net/) — apenas para `collector/`
-- **Contas Web (Somente Admin — Camada Gratuita):**
-  - Conta no **Supabase** (schema `gerador_revisao` exposto na API, *Enable Sign Ups* públicos desativado, e templates de e-mail apontando para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=...`)
-  - Conta na **Vercel** conectada ao repositório **GitHub**
-- **Atenção à sincronização em nuvem (`Central_Principal`):**
-  - Antes de rodar `npm install`, exclua `node_modules/` e `.next/` do sincronizador de nuvem.
-- **Variáveis de ambiente — Server-Only (Estágio 2+):**
-  - Copie `.env.example` para `.env.local` (nunca versionar) e configure **apenas variáveis de servidor** (sem prefixo `NEXT_PUBLIC_`):
-    - `SUPABASE_URL`
-    - `SUPABASE_ANON_KEY`
-    - `SUPABASE_SERVICE_ROLE_KEY` *(usada somente no servidor nas ações de Admin: convidar e excluir usuário)*
-    - `APP_URL` *(URL pública na Vercel ou `http://localhost:3000` em dev)*
+Definido em [`ADR-0004`](./docs/adr/0004-multiusuario-simples-supabase-oculto-e-convite.md) e [`SPEC-008`](./docs/specs/08-modelo-dados-supabase.md):
+
+- **Supabase 100% invisível ao usuário (`server-only`):** nenhuma variável `NEXT_PUBLIC_SUPABASE_*` nem chamada do navegador para `*.supabase.co`. Toda comunicação ocorre exclusivamente no servidor Next.js, com sessão em cookies `HttpOnly` e links de e-mail apontando para `/auth/confirm` no próprio domínio da Vercel.
+- **Schema dedicado (`gerador_revisao`):** projetado para conviver com outros projetos no mesmo banco gratuito do Supabase sem criar nenhum objeto em `public`. Acesso `anon` integralmente revogado.
+- **Acesso simples por convite do Admin:** cadastro público desativado. A tela `/admin/usuarios` executa apenas **convidar por e-mail** e **excluir usuário existente** (com `ON DELETE CASCADE` nos dados individuais e bloqueio de auto-exclusão).
+- **Privacidade absoluta:** cada usuário — **inclusive o Admin** — visualiza e gerencia apenas os próprios estudos (respostas JSON, revisões, agenda, cronograma e regras de bolso). O Admin não media nem visualiza dados individuais de terceiros.
+- **Base estatística compartilhada:** o catálogo de subtemas e os CSVs de provas antigas são legíveis por todos os usuários autenticados e mantidos pelo Admin.
 
 ---
 
-## 3. Guia do Usuário — Como Iniciar o Sistema
+## 4. Motor de Revisão e Agenda Inteligente
 
-> *Nota: os comandos do App Web (`npm run dev`), `collector/` e `pdf-extractor/` ficarão operacionais a partir dos **Estágios 2 e 4** (veja [docs/STATUS.md](./docs/STATUS.md)).*
+Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-agenda.md):
 
-### 3.1 Primeiro Acesso (Usuário Convidado)
-1. Aguarde o Admin enviar o convite para o seu e-mail.
-2. Abra o e-mail recebido e clique no link (ele leva diretamente ao domínio do app, sem expor infraestrutura interna).
-3. Na tela **Definir Senha**, escolha sua senha pessoal e entre no sistema.
-4. Nos acessos seguintes, basta abrir a URL do app na Vercel e entrar com seu e-mail e senha em `/login`.
+- **Unidade de agendamento:** **202 subtemas teóricos** extraídos da coluna `Tarefa` da *Trilha ENARE* (mais subtemas dinâmicos de `Oftalmologia` e `Otorrinolaringologia` em `Outros`), com 3 níveis de complexidade pedagógica — **sem** replicar a divisão fixa de semanas do cronograma original.
+- **Agenda Base (Estudo Novo):** combina progressão de complexidade (`Nível 1 → 2 → 3`) com incidência ponderada pelas provas-alvo do usuário ($I_{\text{user}}$), nos modos `hibrido`, `incidencia` ou `trilha`.
+- **Motor de Revisões (2 camadas):**
+  1. **Desempenho Efetivo ($D_{\text{eff}}$):** janela das últimas 25 tentativas ponderando acerto, dificuldade (`facil` / `media` / `dificil`) e motivo (penalizando `acertou + chute` para detectar falso domínio).
+  2. **Score de Prioridade (`0..100`):** `45% Incidência nas suas provas` + `35% Fraqueza` + `20% Atraso`, protegido pela trava **`Em dia`** (subtema dominado $\ge 80\%$ com menos de `50%` do intervalo não fura a fila).
+- **Divisão Revisão × Estudo Novo:** configurável livremente (`20%` a `85%`), acompanhada de sugestão automática baseada em **momento da preparação**, **desempenho médio** e **carga horária semanal** na Agenda Fixa — sempre sem gerar bola de neve.
 
-### 3.2 Iniciar o App Web Localmente (Admin / Desenvolvimento)
-No **PowerShell**, na raiz do projeto:
+---
+
+## 5. Pré-requisitos e Configuração do Ambiente
+
+### Ferramentas Necessárias (Windows / PowerShell)
+- [Git](https://git-scm.com/) e [GitHub CLI (`gh`)](https://cli.github.com/)
+- [Node.js LTS](https://nodejs.org/) e NPM *(App Web e suíte TDD)*
+- [Python 3.11+](https://www.python.org/) com `PyMuPDF` (`fitz`) *(apenas para o módulo `pdf-extractor/`)*
+- Google Chrome + extensão [Tampermonkey](https://www.tampermonkey.net/) *(apenas para o módulo `collector/`)*
+
+### Atenção para Pastas Sincronizadas em Nuvem
+> **Importante:** antes de executar `npm install` pela primeira vez, configure a exclusão das pastas **`node_modules/`** e **`.next/`** no cliente de sincronização em nuvem para evitar travamentos, lentidão e corrupção de build no Windows.
+
+### Configuração Inicial do Supabase (Somente Admin)
+Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
+1. Execute [`supabase/migrations/0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql) no **SQL Editor**.
+2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
+3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
+4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
+5. Crie sua conta inicial no Supabase Auth e promova seu usuário a `admin` em `gerador_revisao.perfis`.
+
+### Variáveis de Ambiente (Server-Only — a partir do Estágio 2)
+Copie `.env.example` para `.env.local` *(nunca versionar)* e preencha **somente variáveis de servidor** (sem prefixo `NEXT_PUBLIC_`):
+
+```env
+SUPABASE_URL=https://<seu-projeto>.supabase.co
+SUPABASE_ANON_KEY=<anon-key>
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+APP_URL=http://localhost:3000
+```
+
+Na **Vercel**, cadastre as mesmas variáveis (ajustando `APP_URL` para a URL de produção).
+
+---
+
+## 6. Guia do Usuário — Como Iniciar o Sistema
+
+> *Nota de ciclo de vida: os comandos executáveis do App Web (`npm run dev`), `collector/` e `pdf-extractor/` entram em operação a partir dos **Estágios 2 e 4** ([`docs/STATUS.md`](./docs/STATUS.md)).*
+
+### 6.1 Primeiro Acesso na Web (Usuário Convidado)
+1. Aguarde o convite enviado pelo Admin para o seu e-mail.
+2. Clique no link do e-mail (ele redireciona diretamente para o aplicativo na Vercel).
+3. Na tela **`/definir-senha`**, cadastre sua senha pessoal e acesse o painel.
+4. Nos acessos seguintes, basta entrar com e-mail e senha em **`/login`** (PC ou celular).
+
+### 6.2 Iniciar o App Web Localmente (Admin / Desenvolvimento)
+Abra o **PowerShell** na raiz do repositório e execute:
 
 ```powershell
-# 1. Instalar dependências (somente na primeira vez ou após mudanças em package.json)
+# Instalar dependências (na primeira vez ou após atualizar package.json)
 npm install
 
-# 2. Iniciar o servidor de desenvolvimento Next.js
+# Iniciar o servidor Next.js em modo desenvolvimento
 npm run dev
 ```
 
-Acesse `http://localhost:3000` no navegador.
+Acesse **`http://localhost:3000`** no navegador.
 
-### 3.3 Iniciar / Ativar o Coletor Tampermonkey (`collector/`)
+### 6.3 Ativar o Coletor Tampermonkey (`collector/`)
 1. No Google Chrome, abra o painel da extensão **Tampermonkey**.
-2. Instale ou atualize o userscript gerado em `collector/`.
-3. Confirme que o script está **Ativado** e acesse a plataforma de questões: o botão flutuante **MT** aparecerá na tela.
+2. Instale ou atualize o userscript disponível em [`collector/`](./collector/README.md).
+3. Verifique se o script está **Ativado**; ao abrir a plataforma de questões, o botão flutuante **MT** aparecerá na tela.
 
-### 3.4 Iniciar o Extrator de Provas PDF (`pdf-extractor/` — Admin)
+### 6.4 Executar o Extrator de Provas PDF (`pdf-extractor/` — Admin)
 No **PowerShell**, dentro da pasta `pdf-extractor/`:
 
 ```powershell
@@ -93,117 +189,128 @@ cd pdf-extractor
 py extrair_provas.py
 ```
 
-Os arquivos `.csv` compactos serão gerados no padrão `AAAA-MM-DD_<banca>.csv`, já com o cabeçalho oficial da `SPEC-006`.
+Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve (`AAAA-MM-DD_<banca>.csv`) já no cabeçalho oficial da [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md).
 
 ---
 
-## 4. Guia do Usuário — Como Usar o Sistema
+## 7. Guia do Usuário — Como Usar o Sistema
 
-### Fluxo A — Gestão de Usuários (Somente Admin)
-1. Acesse **Usuários (Admin)** na barra lateral (`/admin/usuarios`).
-2. **Convidar novo usuário:** digite o e-mail desejado e clique em **Convidar**. O sistema envia o link de definição de senha para o e-mail informado.
-3. **Excluir usuário existente:** na lista de e-mails cadastrados, clique em **Excluir** e confirme (remove o acesso e os dados individuais daquele usuário; o Admin não pode excluir a própria conta).
-4. *Privacidade:* você não visualiza nem interfere nos estudos de nenhum outro usuário.
+### 7.1 Gestão de Usuários (Somente Admin — `/admin/usuarios`)
+1. **Convidar usuário:** informe o e-mail e clique em **Convidar** — o sistema envia o link de definição de senha.
+2. **Excluir usuário:** selecione a conta na lista, clique em **Excluir** e confirme (remove o acesso e todos os dados individuais daquela conta; o Admin não pode excluir a si mesmo).
 
-### Fluxo B — Redefinir Senha (Qualquer Usuário)
-- Na tela de login (`/login`), clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para definir uma nova senha em `/definir-senha` (também acessível pelo menu do perfil enquanto logado).
+### 7.2 Redefinição de Senha (Qualquer Usuário)
+- Na tela `/login`, clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para cadastrar uma nova senha em `/definir-senha` (também disponível no menu do perfil enquanto autenticado).
 
-### Fluxo C — Importar suas Questões Respondidas (Cada Usuário, incluindo Admin)
-1. Resolva questões com o userscript `collector/` ativo no Chrome e classifique erros/chutes pelo botão **MT** ou atalhos `[1]` a `[5]`.
-2. Clique em **Baixar JSON** para gerar `AAAA-MM-DD_respostas.json` (`SPEC-005`).
-3. No App Web, abra **Importar** (`+ Importar`), envie o `.json`, revise a prévia (`Novos`, `Atualizações`, `Ignorados`, `Inválidos`) e clique em **Confirmar Importação**.
-   - *Isolamento:* o JSON vai exclusivamente para a sua conta e nunca mistura com outros usuários.
+### 7.3 Rotina Diária — Capturar e Importar Questões (`SPEC-005`)
+1. Resolva questões normalmente no Chrome com o userscript `collector/` ativo.
+2. Classifique erros (ou acertos no chute) pelo botão flutuante **MT** ou pelas teclas de atalho:
+   - `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute
+3. Clique em **Baixar JSON** no painel **MT** para salvar `AAAA-MM-DD_respostas.json`.
+4. No App Web, clique em **`+ Importar`**, selecione o `.json`, confira a prévia (`Novos`, `Atualizações`, `Ignorados`, `Inválidos`) e clique em **Confirmar Importação**.
+   - *Idempotência:* reimportar o mesmo arquivo nunca duplica registros e preserva classificações existentes.
 
-### Fluxo D — Atualizar a Base Estatística de Provas Antigas (Admin)
-1. Rode `pdf-extractor/` localmente nos PDFs grandes (até 26+ MB).
-2. Classifique externamente as colunas finais (`grande_area`, `especialidade`, `tema_central`, `subtema`) no `.csv`.
-3. Em **Importar** (aba de Base de Provas visível ao Admin), envie o `.csv` (`SPEC-006`), revise a prévia e confirme. Os dados ficam imediatamente disponíveis em leitura para todos os usuários.
+### 7.4 Atualizar Base Estatística de Provas Antigas (Admin — `SPEC-006`)
+1. Execute `pdf-extractor/` localmente sobre os PDFs desejados.
+2. Preencha externamente (planilha ou IA) as colunas finais (`grande_area`, `especialidade`, `tema_central`, `subtema`) usando `tags_estrategia` e `trecho_enunciado`.
+3. Em **Importar** (seção de Base de Provas visível ao Admin), envie o `.csv`, valide a prévia e confirme. A base fica imediatamente disponível em leitura para todos os usuários.
 
-### Fluxo E — Estudar e Acompanhar Evolução (Individual por Usuário)
-- **Hoje:** fila prioritária de revisão gerada pelo algoritmo para o seu perfil.
-- **6 Grandes Áreas:** árvore expansível (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva` e `Outros`) com painel lateral de detalhes.
-- **Estatísticas & Provas:** cruza a base compartilhada de provas (CSV) com seu desempenho individual (Matriz de Quadrantes 65%/500q, evolução e 12 provas).
-- **Agenda & Cronograma:** Agenda Fixa → Cronograma 50 Semanas → Agenda Adaptativa 28 dias + exportação `.ICS` / Google Calendar.
-- **Regras de Bolso:** notas pessoais ligadas aos seus erros e temas.
-
----
-
-## 5. Guia do Usuário — Como Encerrar o Sistema com Segurança
-
-### 5.1 Encerrar no Uso Web (Vercel)
-1. Aguarde a conclusão de qualquer importação (confirmação via toast).
-2. Clique no seu avatar no canto superior direito e selecione **Sair (Logout)** para limpar o cookie de sessão.
-3. Feche a aba do navegador normalmente — seus dados já estão salvos com segurança.
-
-### 5.2 Encerrar o Servidor Local de Desenvolvimento (Admin)
-1. No terminal **PowerShell** onde `npm run dev` está rodando, pressione **`Ctrl + C`**.
-2. Quando perguntado `Deseja finalizar o arquivo em lotes (S/N)?`, digite `S` e pressione `Enter`.
-3. No `pdf-extractor/`, aguarde a mensagem de conclusão antes de fechar o terminal (interromper com `Ctrl + C` não altera os PDFs originais).
-
-### 5.3 Encerrar / Pausar o Coletor Tampermonkey (`collector/`)
-1. Antes de limpar dados do navegador, clique em **Baixar JSON** no botão **MT** para fazer backup do `localStorage`.
-2. Para pausar a captura, desative o script no menu da extensão **Tampermonkey** no Chrome (ou clique em **Ignorar esta lista** em cadernos específicos).
+### 7.5 Estudar no Painel (Módulos Estilo Google Apps)
+- **Hoje:** consulte os blocos prioritários que cabem na sua Agenda Fixa do dia (com justificativa clara do score) e marque concluídos.
+- **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes no painel lateral.
+- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Matriz de Quadrantes `65% / 500 questões`, incidência por banca, histórico de evolução e predição).
+- **Agenda & Cronograma:** configure provas-alvo, horários semanais (Agenda Fixa), divisão Revisão × Estudo Novo (com sugestão inteligente) e acompanhe a janela de 28 dias + exportação `.ICS` / Google Calendar.
+- **Regras de Bolso:** registre e pesquise anotações rápidas vinculadas aos seus subtemas e motivos de erro.
 
 ---
 
-## 6. Testes (TDD), Qualidade e Deploy
+## 8. Guia do Usuário — Como Encerrar o Sistema com Segurança
 
-Comandos padrão em **PowerShell** (a partir do Estágio 2):
+### 8.1 Encerrar no Uso Web (Produção — Vercel)
+1. Aguarde a confirmação visual (*toast*) de qualquer importação ou alteração em andamento.
+2. Clique no avatar no canto superior direito e selecione **Sair (Logout)** para revogar a sessão e limpar o cookie `HttpOnly`.
+3. Feche a aba do navegador normalmente — todos os dados permanecem persistidos no Supabase.
+
+### 8.2 Encerrar o Servidor Local de Desenvolvimento (PowerShell)
+1. No terminal **PowerShell** onde `npm run dev` está em execução, pressione **`Ctrl + C`**.
+2. Quando solicitado `Deseja finalizar o arquivo em lotes (S/N)?`, digite **`S`** e pressione **`Enter`**.
+3. Caso o `pdf-extractor/` esteja rodando, aguarde o término da gravação do CSV (ou interrompa com `Ctrl + C` sem risco aos PDFs originais, abertos apenas em leitura).
+
+### 8.3 Pausar ou Encerrar o Coletor Tampermonkey (`collector/`)
+1. Antes de limpar o cache/dados do navegador, clique em **Baixar JSON** no botão **MT** para fazer backup do `localStorage`.
+2. Para pausar a captura sem remover o script, desative a chave do userscript no menu da extensão **Tampermonkey** no Chrome (ou utilize **Ignorar esta lista** para cadernos específicos).
+
+---
+
+## 9. Testes (TDD) e Deploy
+
+Comandos padronizados em **Windows PowerShell** (operacionais a partir do Estágio 2):
 
 ```powershell
-# Testes unitários e de contrato (Vitest)
+# Suíte unitária e de contrato (Vitest)
 npm test
 
-# Checagem de tipos e lint
+# Verificação de tipos TypeScript e lint
 npm run typecheck
 npm run lint
 
 # Build de produção Next.js
 npm run build
 
-# Testes E2E críticos (Playwright)
+# Testes ponta a ponta críticos (Playwright)
 npm run test:e2e
 ```
 
-- **Deploy:** push na branch principal no **GitHub** aciona build e deploy automáticos na **Vercel**.
+### Fluxo de Deploy (GitHub → Vercel)
+- Todo `push` validado na branch **`main`** do repositório privado `bruno-rinaldi/gerador-revisao` aciona automaticamente o build e deploy na **Vercel**.
+- Pull Requests geram *Preview Deployments* isolados para validação antes do merge.
 
 ---
 
-## 7. Estrutura do Repositório
+## 10. Estrutura do Repositório
 
 ```text
 Gerador_de_Revisão/
-├── README.md                 # Este documento (fonte viva atualizada a cada mudança)
-├── GEMINI.md                 # Diretrizes do projeto (minimalismo, TDD, PowerShell, segurança)
-├── .agents/                  # Skills e hook secret-guard do Antigravity
+├── README.md                                  # Documentação principal (atualizada a cada entrega)
+├── GEMINI.md                                  # Diretrizes de engenharia (minimalismo, TDD, PowerShell, segurança)
+├── .gitignore                                 # Protege .env*, node_modules/, .next/ e arquivos pessoais em resources/
+├── .agents/                                   # Skills sob demanda e hook secret-guard do Antigravity
 ├── docs/
-│   ├── STATUS.md             # Estágio atual, concluídos e próximos passos
-│   ├── CHANGELOG.md          # Histórico de mudanças
-│   ├── adr/                  # Decisões arquiteturais (ADR-0001..0004)
-│   └── specs/                # Especificações e contratos (SPEC-004, SPEC-005, SPEC-006...)
-├── src/                      # App Web Next.js (App Router — proxy único para Supabase)
-│   ├── app/                  # Páginas, layouts, auth e Route Handlers (/api)
-│   ├── components/           # Componentes React (Tailwind — Google Apps)
-│   └── lib/                  # Funções puras e cliente Supabase server-only
+│   ├── STATUS.md                              # Estágio atual, entregues e próximos passos
+│   ├── CHANGELOG.md                           # Histórico de mudanças
+│   ├── adr/                                   # Architecture Decision Records (ADR-0001..0004)
+│   └── specs/                                 # Especificações vivas e contratos (SPEC-004..008)
+├── src/                                       # App Web Next.js (App Router — proxy server-only para Supabase)
+│   ├── app/                                   # Páginas, layouts, auth (/login, /auth/confirm, /admin) e /api
+│   ├── components/                            # Componentes React (Tailwind — Google Apps)
+│   └── lib/                                   # Funções puras (parsers, algoritmo, áreas, agenda) e cliente Supabase
 ├── supabase/
-│   └── migrations/           # Migrations SQL exclusivas do schema gerador_revisao
-├── collector/                # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
-├── pdf-extractor/            # Utilitário Python isolado (PDF -> CSV — SPEC-006)
-├── tests/                    # Suíte TDD (unit/, e2e/, fixtures/)
-└── resources/                # Referências iniciais (somente leitura; *.pdf, *.csv e *.json ignorados no Git por privacidade)
+│   ├── README.md                              # Guia de configuração e aplicação SQL no Supabase
+│   └── migrations/
+│       └── 0001_schema_gerador_revisao.sql    # 8 tabelas + índices + RLS + is_admin() (exclusivo gerador_revisao)
+├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
+├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
+├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)
+└── resources/                                 # Referências de entrada (arquivos pessoais ignorados no Git)
 ```
 
 ---
 
-## 8. Documentação Viva e Referências
+## 11. Documentação Técnica e Governança
 
-- [Painel de Status e Roadmap](./docs/STATUS.md)
-- [Visão Geral das Specs](./docs/specs/00-visao-geral.md)
-- [Requisitos Funcionais](./docs/specs/01-requisitos-funcionais.md) · [Requisitos Não Funcionais](./docs/specs/02-requisitos-nao-funcionais.md) · [Matriz de Rastreabilidade](./docs/specs/03-matriz-rastreabilidade.md)
-- [SPEC-004 — System Design & Design System (Google Apps)](./docs/specs/04-system-design-e-design-system.md)
-- [SPEC-005 — Contrato 1: JSON de Respostas (`collector/` → App)](./docs/specs/05-contrato-json-respostas.md)
-- [SPEC-006 — Contrato 2: Provas Antigas (`pdf-extractor/` → CSV → App)](./docs/specs/06-contrato-provas-pdf.md)
-- [SPEC-007 — Algoritmo de Revisão, Agenda Base e Subtemas](./docs/specs/07-algoritmo-revisao-e-agenda.md)
-- [SPEC-008 — Modelo de Dados e Segurança RLS (`schema gerador_revisao`)](./docs/specs/08-modelo-dados-supabase.md)
-- [Guia de Aplicação SQL no Supabase](./supabase/README.md) · [Migration 0001](./supabase/migrations/0001_schema_gerador_revisao.sql)
-- [ADR-0004 — Multi-usuário Simples, Supabase Oculto e Convite](./docs/adr/0004-multiusuario-simples-supabase-oculto-e-convite.md) · [Changelog](./docs/CHANGELOG.md)
+| Documento | Descrição |
+| :--- | :--- |
+| [`docs/STATUS.md`](./docs/STATUS.md) | Painel vivo de estágios, entregas e próximos passos |
+| [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Registro cronológico de alterações |
+| [`docs/specs/00-visao-geral.md`](./docs/specs/00-visao-geral.md) | Índice mestre das especificações |
+| [`docs/specs/01-requisitos-funcionais.md`](./docs/specs/01-requisitos-funcionais.md) | Requisitos funcionais (`RF01`..`RF07`) |
+| [`docs/specs/02-requisitos-nao-funcionais.md`](./docs/specs/02-requisitos-nao-funcionais.md) | Requisitos não funcionais (`RNF01`..`RNF04`) |
+| [`docs/specs/03-matriz-rastreabilidade.md`](./docs/specs/03-matriz-rastreabilidade.md) | Rastreabilidade entre requisitos, módulos e status |
+| [`docs/specs/04-system-design-e-design-system.md`](./docs/specs/04-system-design-e-design-system.md) | **SPEC-004:** System Design modular e Design System Google Apps |
+| [`docs/specs/05-contrato-json-respostas.md`](./docs/specs/05-contrato-json-respostas.md) | **SPEC-005:** Contrato 1 — JSON de respostas (`collector/` → App) |
+| [`docs/specs/06-contrato-provas-pdf.md`](./docs/specs/06-contrato-provas-pdf.md) | **SPEC-006:** Contrato 2 — Provas antigas (`pdf-extractor/` → CSV → App) |
+| [`docs/specs/07-algoritmo-revisao-e-agenda.md`](./docs/specs/07-algoritmo-revisao-e-agenda.md) | **SPEC-007:** Algoritmo por 202 subtemas, pesos `45/35/20` e divisão sugerida |
+| [`docs/specs/08-modelo-dados-supabase.md`](./docs/specs/08-modelo-dados-supabase.md) | **SPEC-008:** Modelo de dados das 8 tabelas e políticas RLS (`gerador_revisao`) |
+| [`docs/adr/0001..0004`](./docs/adr/0004-multiusuario-simples-supabase-oculto-e-convite.md) | Decisões arquiteturais registradas |
+| [`supabase/README.md`](./supabase/README.md) | Roteiro de setup SQL, Auth e promoção de Admin no Supabase |
+| [`GEMINI.md`](./GEMINI.md) | Regras operacionais do repositório |
