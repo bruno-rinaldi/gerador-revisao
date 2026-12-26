@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 1 Concluído** (`ADR-0001..0004`, `SPEC-004..008` e migration [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql) aprovados). Próximo marco: **Estágio 2 — Bootstrap Next.js + Auth Server-Only + TDD**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 3 Concluído** (App Next.js + Auth Server-Only + Shell Google Apps + núcleo puro em TDD: parsers JSON/CSV, 202 subtemas + seed SQL `0002`, 6 Grandes Áreas e algoritmo `SPEC-007`). Próximo marco: **Estágio 4 (`collector/` + `pdf-extractor/`)** e **Estágio 5 (UI completa)**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -133,7 +133,7 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 ### Configuração Inicial do Supabase (Somente Admin)
 Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
-1. Execute [`supabase/migrations/0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql) no **SQL Editor**.
+1. Execute [`supabase/migrations/0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql) e [`supabase/migrations/0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql) no **SQL Editor**.
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
@@ -155,7 +155,7 @@ Na **Vercel**, cadastre as mesmas variáveis (ajustando `APP_URL` para a URL de 
 
 ## 6. Guia do Usuário — Como Iniciar o Sistema
 
-> *Nota de ciclo de vida: os comandos executáveis do App Web (`npm run dev`), `collector/` e `pdf-extractor/` entram em operação a partir dos **Estágios 2 e 4** ([`docs/STATUS.md`](./docs/STATUS.md)).*
+> *Nota de ciclo de vida: o App Web (`npm run dev`, login, `/auth/confirm`, `/definir-senha`, `/admin/usuarios` e navegação Google Apps) já está **operacional**; os módulos isolados `collector/` e `pdf-extractor/` entram no **Estágio 4** ([`docs/STATUS.md`](./docs/STATUS.md)).*
 
 ### 6.1 Primeiro Acesso na Web (Usuário Convidado)
 1. Aguarde o convite enviado pelo Admin para o seu e-mail.
@@ -228,7 +228,7 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve (`AAAA-M
 
 ### 8.1 Encerrar no Uso Web (Produção — Vercel)
 1. Aguarde a confirmação visual (*toast*) de qualquer importação ou alteração em andamento.
-2. Clique no avatar no canto superior direito e selecione **Sair (Logout)** para revogar a sessão e limpar o cookie `HttpOnly`.
+2. Clique em **Sair** no canto superior direito para revogar a sessão e limpar o cookie `HttpOnly`.
 3. Feche a aba do navegador normalmente — todos os dados permanecem persistidos no Supabase.
 
 ### 8.2 Encerrar o Servidor Local de Desenvolvimento (PowerShell)
@@ -244,7 +244,7 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve (`AAAA-M
 
 ## 9. Testes (TDD) e Deploy
 
-Comandos padronizados em **Windows PowerShell** (operacionais a partir do Estágio 2):
+Comandos padronizados em **Windows PowerShell** (já operacionais):
 
 ```powershell
 # Suíte unitária e de contrato (Vitest)
@@ -287,7 +287,8 @@ Gerador_de_Revisão/
 ├── supabase/
 │   ├── README.md                              # Guia de configuração e aplicação SQL no Supabase
 │   └── migrations/
-│       └── 0001_schema_gerador_revisao.sql    # 8 tabelas + índices + RLS + is_admin() (exclusivo gerador_revisao)
+│       ├── 0001_schema_gerador_revisao.sql    # 8 tabelas + índices + RLS + is_admin() (exclusivo gerador_revisao)
+│       └── 0002_seed_subtemas_catalogo.sql    # Seed idempotente dos 202 subtemas da Trilha ENARE
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)

@@ -1,0 +1,66 @@
+[
+  {
+    "id_questao": "4000268027",
+    "caderno_id": "6cef7cc7-cc2a-4fb8-982a-c34b6a4c57bc",
+    "caderno_nome": "IPSEMG 2026 R1",
+    "data": "2026-12-19",
+    "data_origem": "fallback_hoje",
+    "origem": "QUESTOES",
+    "grande_area": "Pediatria",
+    "especialidade": "Emergências Pediátricas",
+    "tema_central": "Corpo Estranho/Engasgo",
+    "tema": "Broncoscopia",
+    "tema_path": "Pediatria[$$]Emergências Pediátricas[$$]Corpo Estranho/Engasgo[$$]Tratamento[$$]Broncoscopia",
+    "topicos": [
+      {
+        "id": "310995fe-68e9-4015-943f-195f6deb6975",
+        "nome": "Broncoscopia",
+        "path": "Pediatria[$$]Emergências Pediátricas[$$]Corpo Estranho/Engasgo[$$]Tratamento[$$]Broncoscopia",
+        "is_main": true
+      }
+    ],
+    "ano_prova": 2026,
+    "acertou": false,
+    "dificuldade": "desconhecida",
+    "dificuldade_raw": null,
+    "motivo": "nao_classificado"
+  },
+  {
+    "id_questao": "4000292930",
+    "caderno_id": "6bc79d94-c3fc-45a7-a5e1-058c25366450",
+    "caderno_nome": "PSU",
+    "data": "2026-12-19",
+    "data_origem": "captura_pc",
+    "origem": "QUESTOES",
+    "grande_area": "Cirurgia",
+    "especialidade": "Princípios da Anestesiologia",
+    "tema_central": "Anestésicos Locais",
+    "tema": "Toxicidade",
+    "tema_path": "Cirurgia[$$]Princípios da Anestesiologia[$$]Anestésicos Locais[$$]Toxicidade",
+    "topicos": [],
+    "ano_prova": 2027,
+    "acertou": true,
+    "dificuldade": "media",
+    "dificuldade_raw": "MEDIUM",
+    "motivo": "chute"
+  },
+  {
+    "id_questao": "4000184106",
+    "caderno_id": "dea8a723-aecc-4044-a8de-cf14fe794717",
+    "caderno_nome": "TAB ESQUIZO PrT",
+    "data": "2026-12-26",
+    "data_origem": "api",
+    "origem": "QUESTOES",
+    "grande_area": "Outros",
+    "especialidade": "Psiquiatria",
+    "tema_central": "Transtornos do Humor",
+    "tema": "Transtorno do Humor Bipolar (THB)",
+    "tema_path": "Outros [$$]Psiquiatria[$$]Transtornos do Humor[$$]Transtorno do Humor Bipolar (THB)",
+    "topicos": [],
+    "ano_prova": 2023,
+    "acertou": true,
+    "dificuldade": "media",
+    "dificuldade_raw": "MEDIUM",
+    "motivo": "acerto_consciente"
+  }
+]

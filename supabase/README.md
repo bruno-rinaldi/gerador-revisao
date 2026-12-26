@@ -4,15 +4,16 @@
 - **Nunca** criar ou alterar objetos no schema `public`.
 - **Especificação:** [SPEC-008 — Modelo de Dados e Segurança RLS](../docs/specs/08-modelo-dados-supabase.md).
 
-## Como aplicar a migration inicial no Supabase
+## Como aplicar as migrations iniciais no Supabase
 
 1. Abra o **SQL Editor** do seu projeto Supabase.
-2. Execute o conteúdo de [migrations/0001_schema_gerador_revisao.sql](./migrations/0001_schema_gerador_revisao.sql).
-3. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
-4. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos (somente convites do Admin).
-5. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), aponte o link para:
+2. Execute [migrations/0001_schema_gerador_revisao.sql](./migrations/0001_schema_gerador_revisao.sql) (cria o schema `gerador_revisao`, 8 tabelas, índices e RLS).
+3. Execute [migrations/0002_seed_subtemas_catalogo.sql](./migrations/0002_seed_subtemas_catalogo.sql) (popula de forma idempotente os 202 subtemas teóricos da Trilha ENARE).
+4. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
+5. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos (somente convites do Admin).
+6. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), aponte o link para:
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
-6. Após criar sua conta pessoal no Supabase Auth, promova seu usuário a Admin com:
+7. Após criar sua conta pessoal no Supabase Auth, promova seu usuário a Admin com:
    ```sql
    INSERT INTO gerador_revisao.perfis (user_id, email, role)
    SELECT id, email, 'admin'

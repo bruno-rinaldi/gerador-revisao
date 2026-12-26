@@ -5,6 +5,18 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Estágio 3 concluído (TDD em `src/lib/`):**
+  - `src/lib/parsers/respostas-json.ts` + `tests/unit/respostas-json.test.ts` + `tests/fixtures/respostas-sample.json` (`SPEC-005`).
+  - `src/lib/parsers/provas-csv.ts` + `tests/unit/provas-csv.test.ts` + `tests/fixtures/provas-sample.csv` (`SPEC-006`).
+  - `src/lib/catalogo-subtemas.ts` (202 subtemas da Trilha ENARE) + `src/lib/areas.ts` (6 Grandes Áreas dinâmicas + vinculação automática) + `tests/unit/areas-catalogo.test.ts` + migration seed `supabase/migrations/0002_seed_subtemas_catalogo.sql`.
+  - `src/lib/algoritmo.ts` + `tests/unit/algoritmo.test.ts` (`SPEC-007` — $D_{\text{eff}}$, incidência ponderada, intervalo alvo, trava `em_dia`, Score `45/35/20`, sugestão de divisão e fila anti-bola de neve).
+- **Estágio 2 concluído:**
+  - Bootstrap Next.js (App Router) + TypeScript + Tailwind CSS v4 + Zod + Vitest + Playwright + `.env.example` (somente variáveis server-only).
+  - Cliente Supabase 100% server-only (`src/lib/supabase/server.ts`, `src/lib/supabase/admin.ts`) conectado ao schema `gerador_revisao` + `src/middleware.ts` com cookies `HttpOnly`.
+  - Autenticação completa: `/login` (com "Esqueci minha senha"), `/auth/confirm` (`token_hash` no domínio do app), `/definir-senha` e logout.
+  - Tela minimalista do Admin (`/admin/usuarios`) com convite por e-mail e exclusão de usuário (bloqueando auto-exclusão).
+  - App Shell estilo Google Apps (`src/components/app-shell.tsx`) + rotas base (`/`, `/areas`, `/importar`, `/estatisticas`, `/agenda`, `/regras`).
+  - Testes TDD iniciais (`tests/unit/env.test.ts` com guard contra `NEXT_PUBLIC_SUPABASE_*`, `tests/unit/auth-rules.test.ts` e `tests/e2e/auth.spec.ts`).
 - **Estágio 1 concluído:** `SPEC-007` aprovada, `SPEC-008` (`docs/specs/08-modelo-dados-supabase.md`) criada e migration SQL inicial `supabase/migrations/0001_schema_gerador_revisao.sql` (8 tabelas no schema `gerador_revisao` + RLS + `is_admin()`).
 - `SPEC-007` (`docs/specs/07-algoritmo-revisao-e-agenda.md`): algoritmo transparente por subtemas (202 subtemas da coluna `Tarefa` da `TRILHA ENARE`), pesos `45% Incidência / 35% Fraqueza / 20% Atraso`, trava `Em dia` e sugestão automática de divisão Revisão × Estudo Novo.
 - `README.md` completo na raiz do projeto abrangendo arquitetura total, módulos (`src/`, `collector/`, `pdf-extractor/`, `supabase/`, `tests/`) e Guia do Usuário (iniciar, usar e encerrar o sistema).
