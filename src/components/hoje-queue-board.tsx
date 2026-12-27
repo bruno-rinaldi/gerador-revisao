@@ -366,6 +366,7 @@ export function HojeQueueBoard({
                               subtemaNome: bloco.subtemaNome,
                               temaCentral: bloco.blocoTema,
                               grandeArea: bloco.grandeArea,
+                              caminhosQuestoes: bloco.caminhosErrosTeoricos,
                               motivo: bloco.motivoDominante,
                             }),
                           )

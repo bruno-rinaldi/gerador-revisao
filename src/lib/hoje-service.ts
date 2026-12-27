@@ -22,6 +22,7 @@ import {
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
+import { construirCaminhoCompletoQuestao } from "@/lib/prompt-socratico";
 import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
 
 type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -51,6 +52,7 @@ export interface RespostaHojeRow {
   especialidade: string;
   tema_central: string;
   tema: string;
+  tema_path?: string | null;
 }
 
 export interface ProgressoSubtemaRow {
@@ -80,6 +82,7 @@ export interface BlocoFilaHojeView extends ItemFilaHoje {
   blocoTema: string;
   concluidoHoje: boolean;
   errosIds: string[];
+  caminhosErrosTeoricos: string[];
   temErroTeorico: boolean;
   motivoDominante: "nao_sei" | "confundi" | null;
   alertaExecucao: boolean;
@@ -214,6 +217,7 @@ export function montarResumoHoje(params: {
     string,
     { nao_sei: number; confundi: number }
   >();
+  const caminhosTeoricosPorSubtemaId = new Map<string, Map<string, number>>();
   let totalAcertos = 0;
 
   for (const r of params.respostas) {
@@ -256,6 +260,16 @@ export function montarResumoHoje(params: {
       };
       cur[r.motivo] += 1;
       errosTeoricosPorSubtemaId.set(subtemaId, cur);
+
+      const caminhoCompleto = construirCaminhoCompletoQuestao(r);
+      if (caminhoCompleto) {
+        let freq = caminhosTeoricosPorSubtemaId.get(subtemaId);
+        if (!freq) {
+          freq = new Map<string, number>();
+          caminhosTeoricosPorSubtemaId.set(subtemaId, freq);
+        }
+        freq.set(caminhoCompleto, (freq.get(caminhoCompleto) ?? 0) + 1);
+      }
     }
   }
 
@@ -400,6 +414,12 @@ export function montarResumoHoje(params: {
     const sub = bySlug.get(item.subtemaSlug)!;
     const aval = avaliacaoPorSlug.get(item.subtemaSlug);
     const errosIds = errosIdsPorSubtemaId.get(sub.id) ?? [];
+    const caminhosFreq = caminhosTeoricosPorSubtemaId.get(sub.id);
+    const caminhosErrosTeoricos = caminhosFreq
+      ? [...caminhosFreq.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .map(([path]) => path)
+      : [];
     const teoricos = errosTeoricosPorSubtemaId.get(sub.id);
     const temErroTeorico = Boolean(
       teoricos && (teoricos.nao_sei > 0 || teoricos.confundi > 0),
@@ -415,6 +435,7 @@ export function montarResumoHoje(params: {
       blocoTema: limparNumeralTemaCentral(sub.bloco_tema),
       concluidoHoje: params.concluidosHojeSlugs.has(item.subtemaSlug),
       errosIds,
+      caminhosErrosTeoricos,
       temErroTeorico,
       motivoDominante,
       alertaExecucao: Boolean(aval?.alertaExecucao),
@@ -470,7 +491,7 @@ export async function carregarPainelHoje(
       db
         .from("respostas_usuario")
         .select(
-          "id_questao, data_resposta, acertou, motivo, dificuldade, subtema_id, grande_area, especialidade, tema_central, tema",
+          "id_questao, data_resposta, acertou, motivo, dificuldade, subtema_id, grande_area, especialidade, tema_central, tema, tema_path",
           { count: "exact" },
         )
         .eq("user_id", userId)
@@ -521,6 +542,7 @@ export async function carregarPainelHoje(
     especialidade: String(row.especialidade),
     tema_central: String(row.tema_central),
     tema: String(row.tema),
+    tema_path: row.tema_path ? String(row.tema_path) : null,
   }));
 
   const progressoPorSubtemaId = new Map<string, ProgressoSubtemaRow>();

@@ -1,5 +1,8 @@
 import type { UserRole } from "@/lib/auth-rules";
-import type { MotivoResposta } from "@/lib/parsers/respostas-json";
+import {
+  splitTopicPath,
+  type MotivoResposta,
+} from "@/lib/parsers/respostas-json";
 
 /**
  * Regra de acesso: o recurso de Prompt Socrático é exclusivo do Admin.
@@ -10,20 +13,96 @@ export function podeUsarPromptSocratico(
   return role === "admin";
 }
 
+function normSeg(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Monta o caminho completo até o último nível de uma questão a partir de `tema_path`
+ * (ou fallback estruturado de grande_area > especialidade > tema_central > tema).
+ */
+export function construirCaminhoCompletoQuestao(input: {
+  tema_path?: string | null;
+  grande_area?: string | null;
+  especialidade?: string | null;
+  tema_central?: string | null;
+  tema?: string | null;
+}): string | null {
+  const rawSegments = splitTopicPath(input.tema_path);
+  const base =
+    rawSegments.length > 0
+      ? rawSegments
+      : [
+          input.grande_area,
+          input.especialidade,
+          input.tema_central,
+          input.tema,
+        ].filter((v): v is string => Boolean(v && v.trim()));
+
+  const limpos: string[] = [];
+  for (const seg of base) {
+    const label = seg.trim();
+    if (!label || normSeg(label) === "pendente") continue;
+    if (limpos.length > 0 && normSeg(limpos[limpos.length - 1]) === normSeg(label)) {
+      continue;
+    }
+    limpos.push(label);
+  }
+
+  return limpos.length > 0 ? limpos.join(" > ") : null;
+}
+
 /**
  * Gera o Prompt Socrático blindado (máx. 6 turnos, sem entrega prematura de resposta)
- * para micro-sessões cirúrgicas em erros `nao_sei` ou `confundi`.
+ * para micro-sessões cirúrgicas em erros `nao_sei` ou `confundi`, utilizando o caminho
+ * completo dos temas das questões até seu último nível.
  * Zero dependência de API externa: o usuário copia e cola na IA de sua preferência.
  */
 export function gerarPromptSocratico(params: {
   subtemaNome: string;
   temaCentral?: string | null;
   grandeArea?: string | null;
+  caminhoNo?: string | null;
+  caminhosQuestoes?: string[];
   motivo?: MotivoResposta | "nao_sei" | "confundi" | null;
 }): string {
+  const caminhosLimpos: string[] = [];
+  const vistos = new Set<string>();
+  for (const raw of params.caminhosQuestoes ?? []) {
+    const limpo = raw.trim();
+    if (!limpo) continue;
+    const key = normSeg(limpo);
+    if (vistos.has(key)) continue;
+    vistos.add(key);
+    caminhosLimpos.push(limpo);
+  }
+
   const contextoArea = [params.grandeArea, params.temaCentral]
     .filter((x): x is string => Boolean(x && x.trim()))
     .join(" · ");
+
+  const temaLinhaBase =
+    caminhosLimpos.length === 1
+      ? caminhosLimpos[0]
+      : params.caminhoNo && params.caminhoNo.trim()
+        ? params.caminhoNo.trim()
+        : `${params.subtemaNome}${contextoArea ? ` (${contextoArea})` : ""}`;
+
+  const blocoCaminhos =
+    caminhosLimpos.length > 1
+      ? [
+          "Caminhos específicos das questões erradas (até o último nível):",
+          ...caminhosLimpos.slice(0, 10).map((c) => `- ${c}`),
+          ...(caminhosLimpos.length > 10
+            ? [`- (+${caminhosLimpos.length - 10} outros caminhos)`]
+            : []),
+        ]
+      : [];
 
   const focoErro =
     params.motivo === "confundi"
@@ -32,7 +111,8 @@ export function gerarPromptSocratico(params: {
 
   return [
     "Atue como preceptor socrático para preparação de Residência Médica no Brasil.",
-    `Tema/subtema atual: ${params.subtemaNome}${contextoArea ? ` (${contextoArea})` : ""}.`,
+    `Tema/subtema atual: ${temaLinhaBase}.`,
+    ...blocoCaminhos,
     `Tipo de erro predominante: ${focoErro}.`,
     "Regras obrigatórias:",
     "1. NÃO dê a resposta completa nem a conduta final logo de cara. Comece perguntando qual é o meu raciocínio ou apresentando 1 vinheta clínica curta (3–5 linhas) no cenário brasileiro (SUS/diretrizes atuais).",

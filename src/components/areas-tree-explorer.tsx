@@ -330,6 +330,8 @@ export function AreasTreeExplorer({
                     onClick={async () => {
                       const prompt = gerarPromptSocratico({
                         subtemaNome: detalheAtivo.nome,
+                        caminhoNo: detalheAtivo.caminho,
+                        caminhosQuestoes: detalheAtivo.caminhosErrosTeoricos,
                         grandeArea: detalheAtivo.caminho.split(" > ")[0],
                         motivo:
                           detalheAtivo.motivos.confundi >=
