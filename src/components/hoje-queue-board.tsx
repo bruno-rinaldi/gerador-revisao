@@ -7,6 +7,23 @@ import type { ResumoPainelHoje } from "@/lib/hoje-service";
 
 type FiltroHoje = "todos" | "revisao" | "estudo_novo" | "pendentes";
 
+/** Cores exclusivas das 6 Grandes Áreas em CAIXA ALTA (SPEC-009). */
+const GRANDE_AREA_STYLES: Record<string, string> = {
+  "Clínica Médica": "bg-[#e8f0fe] text-[#174ea6] border-[#aecbfa]",
+  Cirurgia: "bg-[#fce8e6] text-[#a50e0e] border-[#f6aea9]",
+  "Ginecologia e Obstetrícia": "bg-[#fce4ec] text-[#ad1457] border-[#f48fb1]",
+  Pediatria: "bg-[#e6f4ea] text-[#137333] border-[#a8dab5]",
+  "Medicina Preventiva": "bg-[#fef7e0] text-[#b06000] border-[#fdd663]",
+  Outros: "bg-[#f3e8fd] text-[#6a1b9a] border-[#d7aefb]",
+};
+
+function getGrandeAreaStyle(grandeArea: string): string {
+  return (
+    GRANDE_AREA_STYLES[grandeArea] ??
+    "bg-[#f1f3f4] text-[#3c4043] border-[#dadce0]"
+  );
+}
+
 interface HojeQueueBoardProps {
   resumo: ResumoPainelHoje;
   userEmail: string;
@@ -125,7 +142,7 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
               {resumo.metricas.totalCatalogo}
             </p>
             <p className="mt-1 text-xs text-[#5f6368]">
-              Subtemas iniciados (Trilha ENARE)
+              Subtemas iniciados (Catálogo oficial)
             </p>
           </div>
 
@@ -181,6 +198,18 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
           </div>
         </div>
 
+        {resumo.metricas.totalRespostas === 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#aecbfa] bg-[#e8f0fe] px-4 py-3 text-sm font-medium text-[#174ea6]">
+            <span>Tarefas iniciais. Resolva questões para atualizar.</span>
+            <Link
+              href="/importar"
+              className="rounded-lg bg-white px-3 py-1 text-xs font-medium text-[#1a73e8] transition hover:bg-[#f8f9fa]"
+            >
+              Importar / Conectar coletor →
+            </Link>
+          </div>
+        )}
+
         {feedback && (
           <div className="mt-4 rounded-xl border border-[#d93025]/30 bg-[#fce8e6] p-3 text-sm text-[#c5221f]">
             {feedback}
@@ -220,6 +249,12 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${getGrandeAreaStyle(bloco.grandeArea)}`}
+                      >
+                        {bloco.grandeArea}
+                      </span>
+
+                      <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           bloco.tipo === "revisao"
                             ? "bg-[#fce8e6] text-[#c5221f]"
@@ -227,10 +262,6 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                         }`}
                       >
                         {bloco.tipo === "revisao" ? "Revisão" : "Estudo novo"}
-                      </span>
-
-                      <span className="rounded-full bg-[#f1f3f4] px-2.5 py-0.5 text-[11px] text-[#5f6368]">
-                        {bloco.grandeArea}
                       </span>
 
                       {bloco.score !== null && (
@@ -245,7 +276,7 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                     </div>
 
                     <p
-                      className={`text-sm font-medium ${
+                      className={`text-sm font-semibold ${
                         bloco.concluidoHoje
                           ? "text-[#5f6368] line-through"
                           : "text-[#202124]"
@@ -254,7 +285,10 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                       {bloco.subtemaNome}
                     </p>
                     <p className="text-xs text-[#5f6368]">
-                      {bloco.blocoTema} · {bloco.justificativa}
+                      <strong className="font-semibold text-[#3c4043]">
+                        {bloco.blocoTema}
+                      </strong>{" "}
+                      · {bloco.justificativa}
                     </p>
                   </div>
 

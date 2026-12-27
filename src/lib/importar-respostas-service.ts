@@ -1,6 +1,9 @@
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
-import { vincularSubtema } from "@/lib/areas";
+import {
+  carregarCatalogoBanco,
+  vincularSubtemaEstrito,
+} from "@/lib/catalogo-service";
 
 type GeradorDbClient =
   | ReturnType<typeof createSupabaseAdminClient>
@@ -22,6 +25,7 @@ export interface ImportRespostasSummary {
   atualizados: number;
   ignorados: number;
   bloqueados: number;
+  semVinculo?: number;
   invalidos: Array<{ index: number; motivo: string }>;
 }
 
@@ -197,20 +201,15 @@ export async function importarRespostasParaUsuario(
     };
   }
 
-  // 4. Carrega mapa slug -> uuid do catálogo de subtemas (para vincular subtema_id)
-  const { data: subtemasRows } = await db
-    .from("subtemas_catalogo")
-    .select("id, slug");
-
-  const slugToUuid = new Map<string, string>();
-  for (const s of subtemasRows ?? []) {
-    slugToUuid.set(String(s.slug), String(s.id));
-  }
+  // 4. Carrega o catálogo oficial ativo do banco (SPEC-009) para vínculo estrito
+  const catalogoBanco = await carregarCatalogoBanco(db);
 
   // 5. Upsert em lote estritamente vinculado ao userId autenticado
+  let semVinculo = 0;
   const rowsToUpsert = toPersist.map((item) => {
-    const matched = vincularSubtema(item);
-    const subtemaId = matched ? (slugToUuid.get(matched.slug) ?? null) : null;
+    const matched = vincularSubtemaEstrito(item, catalogoBanco);
+    const subtemaId = matched ? matched.id : null;
+    if (!subtemaId) semVinculo += 1;
 
     return {
       user_id: userId,
@@ -252,6 +251,7 @@ export async function importarRespostasParaUsuario(
     atualizados: merge.atualizaveis.length,
     ignorados: merge.duplicadosIgnorados.length,
     bloqueados: merge.bloqueadosPorCaderno.length,
+    semVinculo,
     invalidos: parsed.invalidos,
   };
 }

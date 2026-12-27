@@ -13,8 +13,13 @@ import {
   type ProvaAlvoConfig,
   type TentativaAlgoritmo,
 } from "@/lib/algoritmo";
-import { vincularSubtema } from "@/lib/areas";
+import {
+  carregarCatalogoBanco,
+  vincularSubtemaEstrito,
+  type CatalogoDbRow,
+} from "@/lib/catalogo-service";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
 
 type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
@@ -26,6 +31,9 @@ export interface SubtemaDbItem {
   especialidade: string;
   bloco_tema: string;
   subtema: string;
+  subtema_secundario?: string | null;
+  aliases?: string[];
+  ativo?: boolean;
   nivel_complexidade: 1 | 2 | 3;
   ordem_pedagogica: number;
 }
@@ -166,6 +174,20 @@ export function montarResumoHoje(params: {
     bySlug.set(s.slug, s);
   }
 
+  const catalogoParaVinculo: CatalogoDbRow[] = params.catalogo.map((s) => ({
+    id: s.id,
+    slug: s.slug,
+    grande_area: s.grande_area,
+    especialidade: s.especialidade,
+    bloco_tema: limparNumeralTemaCentral(s.bloco_tema),
+    subtema: s.subtema,
+    subtema_secundario: s.subtema_secundario ?? null,
+    nivel_complexidade: s.nivel_complexidade,
+    ordem_pedagogica: s.ordem_pedagogica,
+    aliases: s.aliases ?? [],
+    ativo: s.ativo !== false,
+  }));
+
   // 1. Mapeia tentativas do usuário por subtema
   const tentativasPorSubtemaId = new Map<string, TentativaAlgoritmo[]>();
   let totalAcertos = 0;
@@ -175,8 +197,8 @@ export function montarResumoHoje(params: {
 
     let subtemaId = r.subtema_id;
     if (!subtemaId) {
-      const matched = vincularSubtema(r);
-      subtemaId = matched ? (bySlug.get(matched.slug)?.id ?? null) : null;
+      const matched = vincularSubtemaEstrito(r, catalogoParaVinculo);
+      subtemaId = matched ? matched.id : null;
     }
     if (!subtemaId || !byId.has(subtemaId)) continue;
 
@@ -250,8 +272,9 @@ export function montarResumoHoje(params: {
     );
   }
 
-  // 4. Ordena subtemas novos (Frente A)
-  const subtemasNovos = params.catalogo.filter((s) => !estudadosIds.has(s.id));
+  // 4. Ordena subtemas novos (Frente A) — apenas itens ativos do catálogo SPEC-009
+  const catalogoAtivo = params.catalogo.filter((s) => s.ativo !== false);
+  const subtemasNovos = catalogoAtivo.filter((s) => !estudadosIds.has(s.id));
   const agendaBaseOrdenada = ordenarAgendaBase(
     subtemasNovos,
     incidenciaMap,
@@ -290,7 +313,7 @@ export function montarResumoHoje(params: {
       ...item,
       subtemaId: sub.id,
       grandeArea: sub.grande_area,
-      blocoTema: sub.bloco_tema,
+      blocoTema: limparNumeralTemaCentral(sub.bloco_tema),
       concluidoHoje: params.concluidosHojeSlugs.has(item.subtemaSlug),
     };
   });
@@ -307,7 +330,7 @@ export function montarResumoHoje(params: {
       totalRespostas: params.respostas.length,
       taxaAcertoGeral,
       subtemasEstudados: estudadosIds.size,
-      totalCatalogo: params.catalogo.length,
+      totalCatalogo: catalogoAtivo.length,
       minutosHoje,
       pctRevisao,
       justificativaDivisao,
@@ -326,19 +349,14 @@ export async function carregarPainelHoje(
   hojeIso = getHojeIso(),
 ): Promise<ResumoPainelHoje> {
   const [
-    { data: catalogoRows },
+    catalogoDb,
     { data: respostasRows },
     { data: progressoRows },
     { data: configRow },
     { data: provasRows },
     { data: agendaHojeRows },
   ] = await Promise.all([
-    db
-      .from("subtemas_catalogo")
-      .select(
-        "id, slug, grande_area, especialidade, bloco_tema, subtema, nivel_complexidade, ordem_pedagogica",
-      )
-      .order("ordem_pedagogica", { ascending: true }),
+    carregarCatalogoBanco(db),
     db
       .from("respostas_usuario")
       .select(
@@ -365,16 +383,7 @@ export async function carregarPainelHoje(
       .eq("concluido", true),
   ]);
 
-  const catalogo: SubtemaDbItem[] = (catalogoRows ?? []).map((row) => ({
-    id: String(row.id),
-    slug: String(row.slug),
-    grande_area: row.grande_area as GrandeAreaCanon,
-    especialidade: String(row.especialidade),
-    bloco_tema: String(row.bloco_tema),
-    subtema: String(row.subtema),
-    nivel_complexidade: Number(row.nivel_complexidade) as 1 | 2 | 3,
-    ordem_pedagogica: Number(row.ordem_pedagogica),
-  }));
+  const catalogo: SubtemaDbItem[] = catalogoDb;
 
   const idToSlug = new Map(catalogo.map((s) => [s.id, s.slug]));
 

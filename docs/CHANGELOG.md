@@ -5,6 +5,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Contrato 3 (`SPEC-009` — Catálogo Canônico Universal da Trilha `cronograma.pdf`):**
+  - Migration `supabase/migrations/0005_catalogo_contrato_spec009.sql` (`subtema_secundario`, `aliases`, `ativo`, `updated_at`) aplicada no Supabase remoto com 199 tarefas ativas de `resources/cronograma.pdf` (preservando 116 antigos como `ativo = false`).
+  - `src/lib/parsers/catalogo-trilha.ts` (`limparNumeralTemaCentral`, desdobramento por `+`, parser/exportador CSV e JSON) + `src/lib/catalogo-service.ts` (`vincularSubtemaEstrito`, `previewCatalogoAdmin`, `sincronizarCatalogoAdmin`) + `tests/unit/catalogo-trilha.test.ts` (6 testes TDD).
+  - Endpoint server-only `GET /api/catalogo/export?format=csv|json` e card `src/components/catalogo-trilha-card.tsx` em `/importar` (exportação universal + sincronização com prévia exclusiva do Admin).
+  - Página **Hoje (`/`)** atualizada: título = `subtema_principal`, subtítulo = `tema_central` sem numeral final, badge da Grande Área em CAIXA ALTA com 6 cores exclusivas e aviso `"Tarefas iniciais. Resolva questões para atualizar."` quando `totalRespostas === 0`.
 - **Estágio 5A concluído (Rotina Diária: `/importar`, `/` Hoje e `/areas`):**
   - `src/lib/importar-provas-service.ts` + `previewRespostasJsonParaUsuario` + `src/components/manual-import-cards.tsx`: upload manual com prévia (`novos/atualizáveis/duplicados/inválidos`) para JSON individual (`SPEC-005`) e CSV compartilhado de provas (`SPEC-006`, exclusivo Admin).
   - `src/lib/hoje-service.ts` + `src/app/(workspace)/actions.ts` + `src/components/hoje-queue-board.tsx`: fila executável de Hoje priorizada por `src/lib/algoritmo.ts`, marcação de bloco concluído com atualização de `progresso_subtema_usuario` e transparência da trava `em_dia`.

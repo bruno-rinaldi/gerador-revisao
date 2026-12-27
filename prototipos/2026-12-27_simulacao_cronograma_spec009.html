@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protótipo v2 — Cronograma (Trilha MG 90s) + Contrato SPEC-009</title>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #dadce0;
+      --hover: #f1f3f4;
+      --text: #202124;
+      --muted: #5f6368;
+      --blue: #1a73e8;
+      --blue-bg: #e8f0fe;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--blue-bg); color: var(--blue);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .pill-status {
+      background: #fef7e0; color: #b06000;
+      border: 1px solid rgba(176, 96, 0, 0.25);
+      border-radius: 999px; padding: 6px 12px;
+      font-size: 12px; font-weight: 600;
+    }
+
+    main { max-width: 1140px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .tab-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      border-radius: 999px; padding: 9px 16px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--hover); color: var(--text); }
+    .tab-btn.active {
+      background: var(--blue-bg); color: var(--blue);
+      border-color: rgba(26, 115, 232, 0.35); font-weight: 600;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+    .sub { margin: 0; font-size: 13px; color: var(--muted); }
+
+    /* Grifos exclusivos das 6 Grandes Áreas em CAIXA ALTA */
+    .ga-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .ga-clinica    { background: #e8f0fe; color: #174ea6; border-color: #aecbfa; }
+    .ga-cirurgia   { background: #fce8e6; color: #a50e0e; border-color: #f6aea9; }
+    .ga-go         { background: #fce4ec; color: #ad1457; border-color: #f48fb1; }
+    .ga-pediatria  { background: #e6f4ea; color: #137333; border-color: #a8dab5; }
+    .ga-preventiva { background: #fef7e0; color: #b06000; border-color: #fdd663; }
+    .ga-outros     { background: #f3e8fd; color: #6a1b9a; border-color: #d7aefb; }
+
+    .badge {
+      display: inline-flex; align-items: center; border-radius: 999px;
+      padding: 3px 10px; font-size: 11px; font-weight: 600; white-space: nowrap;
+    }
+    .b-blue { background: #e8f0fe; color: #1a73e8; }
+    .b-green { background: #e6f4ea; color: #137333; }
+    .b-amber { background: #fef7e0; color: #b06000; }
+    .b-red { background: #fce8e6; color: #c5221f; }
+    .b-purple { background: #f3e8fd; color: #6a1b9a; }
+    .b-gray { background: #f1f3f4; color: #5f6368; }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 14px;
+    }
+
+    .btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .btn:hover { background: var(--hover); }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #1557b0; }
+    .btn-outline-blue { background: #fff; border-color: var(--blue); color: var(--blue); }
+    .btn-outline-blue:hover { background: var(--blue-bg); }
+
+    .banner-info {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; border-radius: 12px; padding: 12px 16px; margin: 14px 0;
+      background: #e8f0fe; border: 1px solid #aecbfa; color: #174ea6;
+      font-size: 13.5px; font-weight: 600;
+    }
+
+    .banner-warn {
+      border-radius: 12px; padding: 12px 16px; margin: 14px 0;
+      background: #fef7e0; border: 1px solid #fdd663; color: #8a4b00; font-size: 13px;
+    }
+
+    .queue-list {
+      list-style: none; margin: 14px 0 0; padding: 0;
+      border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    }
+
+    .queue-item {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 14px; background: var(--surface);
+      transition: background 0.12s ease;
+    }
+    .queue-item:hover { background: #fafbfc; }
+    .queue-item:last-child { border-bottom: none; }
+
+    .q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .q-title {
+      margin: 7px 0 3px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .q-sub {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .q-tema-central {
+      font-weight: 600;
+      color: #3c4043;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .area-sample-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      background: var(--surface);
+    }
+
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border);
+      border-radius: 12px; margin-top: 12px; background: var(--surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th {
+      background: var(--bg); color: var(--muted); font-weight: 600;
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.inactive-row { opacity: 0.55; background: #fafafa; }
+
+    .input {
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+      font-size: 13px; background: var(--bg); color: var(--text); min-width: 220px;
+    }
+    .input:focus { outline: 2px solid rgba(26, 115, 232, 0.25); background: #fff; }
+
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px; margin: 14px 0;
+    }
+    .kpi {
+      border: 1px solid var(--border); border-radius: 12px;
+      background: var(--bg); padding: 12px 14px;
+    }
+    .kpi .k-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi .k-val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    pre {
+      background: #1e2430; color: #e6edf3; padding: 16px; border-radius: 12px;
+      overflow-x: auto; font-size: 12px; line-height: 1.5; margin: 12px 0 0;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+    .footnote { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">GR</div>
+      <div>
+        <h1>Protótipo v2.2 — Base <code>cronograma.pdf</code> (Trilha MG · 90 Semanas)</h1>
+        <p>Título = Subtema Principal (desdobrado por <code>+</code>) · Subtítulo = Tema Central (sem numeral final) · Grande Área em CAIXA ALTA com cor exclusiva</p>
+      </div>
+    </div>
+    <span class="pill-status">PROTOTIPAÇÃO · BANCO INTACTO</span>
+  </header>
+
+  <main>
+    <nav class="tabs" aria-label="Abas do protótipo">
+      <button class="tab-btn active" data-tab="hoje">1. Página HOJE (Simulação Real)</button>
+      <button class="tab-btn" data-tab="paleta">2. Cores das 6 Grandes Áreas</button>
+      <button class="tab-btn" data-tab="contrato">3. Estrutura do Arquivo Único (cronograma.pdf)</button>
+      <button class="tab-btn" data-tab="vinculo">4. Vínculo (JSON + CSV) &amp; Exportação</button>
+    </nav>
+
+    <!-- ABA 1: PÁGINA HOJE -->
+    <section id="tab-hoje" class="panel active">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Fila Prioritária na Página HOJE (<code>/</code>)</h2>
+            <p class="sub">
+              Origem: <strong><code>resources/cronograma.pdf</code></strong> (201 tarefas teóricas únicas).
+              <strong>Título = Subtema Principal</strong> · <strong>Subtítulo = Tema Central</strong> (ignorando numerais finais como <code>1</code>, <code>2</code>, <code>I</code>, <code>II</code>) · <strong>Grande Área</strong> em CAIXA ALTA grifada por cor.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-cenario-inicial" class="btn btn-primary" type="button">Cenário A: 0 questões (Inicial)</button>
+            <button id="btn-cenario-ativo" class="btn" type="button">Cenário B: Com questões + CSVs</button>
+          </div>
+        </div>
+
+        <!-- Legenda rápida das 6 cores -->
+        <div style="display:flex; flex-wrap:wrap; gap:6px; padding-bottom:4px;">
+          <span class="ga-tag ga-clinica">CLÍNICA MÉDICA</span>
+          <span class="ga-tag ga-cirurgia">CIRURGIA</span>
+          <span class="ga-tag ga-go">GINECOLOGIA E OBSTETRÍCIA</span>
+          <span class="ga-tag ga-pediatria">PEDIATRIA</span>
+          <span class="ga-tag ga-preventiva">MEDICINA PREVENTIVA</span>
+          <span class="ga-tag ga-outros">OUTROS</span>
+        </div>
+
+        <div id="banner-inicial" class="banner-info">
+          <span>Tarefas iniciais. Resolva questões para atualizar.</span>
+          <span class="badge b-blue">Modo inicial do catálogo</span>
+        </div>
+
+        <ul id="lista-hoje" class="queue-list"></ul>
+
+        <p class="footnote">
+          <strong>Regras automáticas aplicadas pelo Contrato SPEC-009:</strong><br/>
+          1) Limpeza de numeral no subtítulo: <code>CARDIOLOGIA 1</code> → <strong>CARDIOLOGIA</strong> · <code>ENDOCRINOLOGIA 2</code> → <strong>ENDOCRINOLOGIA</strong> · <code>ESPECIALIDADES CIRÚRGICAS I</code> → <strong>ESPECIALIDADES CIRÚRGICAS</strong>.<br/>
+          2) Desdobramento por <code>+</code> no subtema principal: <code>Indicadores Demográficos + Transição Demográfica-Epidemiológica</code> → vira <strong>2 tarefas independentes</strong> na fila e no catálogo.
+        </p>
+      </div>
+    </section>
+
+    <!-- ABA 2: PALETA DAS 6 GRANDES ÁREAS -->
+    <section id="tab-paleta" class="panel">
+      <div class="card">
+        <h2>Paleta exclusiva das 6 Grandes Áreas (CAIXA ALTA + grifo colorido)</h2>
+        <p class="sub">Um exemplo real do <code>cronograma.pdf</code> para cada Grande Área, evidenciando o contraste e a leitura rápida.</p>
+        <div id="grid-paleta" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: ARQUIVO ÚNICO DO CONTRATO SPEC-009 -->
+    <section id="tab-contrato" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Tabela do Contrato 3 (<code>SPEC-009</code>) baseada no <code>cronograma.pdf</code></h2>
+            <p class="sub">
+              Arquivo único universal carregado pelo Admin em <code>/importar</code>.
+              Agora com separação explícita de <code>subtema_principal</code> e <code>subtema_secundario</code>.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-sim-v2" class="btn btn-primary" type="button">Simular carga v2 (desativar 1 + adicionar 1)</button>
+            <button id="btn-reset-v1" class="btn" type="button">Voltar v1</button>
+          </div>
+        </div>
+
+        <div id="box-preview-v2" class="banner-warn" style="display:none;"></div>
+
+        <div class="toolbar" style="margin-top:10px;">
+          <input id="busca-cat" class="input" type="search" placeholder="Filtrar por título, tema central, principal ou secundário..." />
+          <select id="filtro-ga" class="input" style="min-width:220px;">
+            <option value="Todas">Todas as 6 Grandes Áreas</option>
+            <option value="Clínica Médica">CLÍNICA MÉDICA</option>
+            <option value="Cirurgia">CIRURGIA</option>
+            <option value="Ginecologia e Obstetrícia">GINECOLOGIA E OBSTETRÍCIA</option>
+            <option value="Pediatria">PEDIATRIA</option>
+            <option value="Medicina Preventiva">MEDICINA PREVENTIVA</option>
+            <option value="Outros">OUTROS</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Grande Área (grifo)</th>
+                <th>Tema Central (original → exibido)</th>
+                <th>Subtema Principal (Título em HOJE)</th>
+                <th>Subtema Secundário (detalhe/alias)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-contrato"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: VÍNCULO + EXPORTAÇÃO -->
+    <section id="tab-vinculo" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Vínculo Estrito (<code>SPEC-005</code> + <code>SPEC-006</code>) e Exportação Oficial</h2>
+            <p class="sub">
+              Match apenas por <code>codigo → subtema_secundario/principal → aliases</code>. Sem match = <strong>Sem vínculo</strong> (continua visível em 6 Grandes Áreas).
+            </p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-exp-csv" class="btn btn-primary" type="button">Exportação .CSV</button>
+            <button id="btn-exp-json" class="btn" type="button">Exportação .JSON</button>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi"><div class="k-label">Fonte oficial</div><div class="k-val" style="font-size:15px;">cronograma.pdf</div></div>
+          <div class="kpi"><div class="k-label">Tarefas teóricas únicas</div><div class="k-val">201</div></div>
+          <div class="kpi"><div class="k-label">Grandes Áreas canônicas</div><div class="k-val">6</div></div>
+          <div class="kpi"><div class="k-label">Remoções na trilha</div><div class="k-val" style="font-size:15px;color:#b06000;">ativo = false</div></div>
+        </div>
+
+        <pre id="code-export"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GA_CLASS = {
+      "Clínica Médica": "ga-clinica",
+      "Cirurgia": "ga-cirurgia",
+      "Ginecologia e Obstetrícia": "ga-go",
+      "Pediatria": "ga-pediatria",
+      "Medicina Preventiva": "ga-preventiva",
+      "Outros": "ga-outros",
+    };
+
+    // Amostra 100% real extraída de resources/cronograma.pdf (Trilha Minas Gerais · 90 Semanas)
+    const BASE_CRONOGRAMA = [
+      {
+        codigo: "emergencias-pediatricas-emergencias-pediatricas",
+        grande_area: "Pediatria",
+        especialidade: "Pediatria",
+        tema_central: "EMERGÊNCIAS PEDIÁTRICAS",
+        subtema_principal: "Emergências Pediátricas",
+        subtema_secundario: "",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 1,
+        aliases: ["Urgências Pediátricas"],
+        ativo: true,
+        questoes: 12,
+      },
+      {
+        codigo: "neonatologia-cuidados-neonatais",
+        grande_area: "Pediatria",
+        especialidade: "Pediatria",
+        tema_central: "NEONATOLOGIA",
+        subtema_principal: "Cuidados Neonatais",
+        subtema_secundario: "",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 2,
+        aliases: ["Reanimação Neonatal", "Sala de Parto"],
+        ativo: true,
+        questoes: 9,
+      },
+      {
+        codigo: "gastroenterologia-doenca-do-refluxo-gastroesofagico",
+        grande_area: "Clínica Médica",
+        especialidade: "Gastroenterologia",
+        tema_central: "GASTROENTEROLOGIA",
+        subtema_principal: "Doença do Refluxo Gastroesofágico",
+        subtema_secundario: "",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 3,
+        aliases: ["DRGE"],
+        ativo: true,
+        questoes: 15,
+      },
+      {
+        codigo: "atencao-basica-medicina-de-familia-e-comunidade",
+        grande_area: "Medicina Preventiva",
+        especialidade: "Preventiva",
+        tema_central: "ATENÇÃO BÁSICA",
+        subtema_principal: "Medicina de Família e Comunidade",
+        subtema_secundario: "",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 5,
+        aliases: ["MFC", "Saúde da Família"],
+        ativo: true,
+        questoes: 11,
+      },
+      {
+        codigo: "abdome-agudo-inflamatorio-apendicite-aguda",
+        grande_area: "Cirurgia",
+        especialidade: "Cirurgia",
+        tema_central: "ABDOME AGUDO",
+        subtema_principal: "Abdome Agudo Inflamatório",
+        subtema_secundario: "Apendicite Aguda",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 24,
+        aliases: ["Apendicite"],
+        ativo: true,
+        questoes: 27,
+      },
+      {
+        codigo: "trauma-choque",
+        grande_area: "Cirurgia",
+        especialidade: "Cirurgia",
+        tema_central: "TRAUMA",
+        subtema_principal: "Trauma",
+        subtema_secundario: "Choque",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 21,
+        aliases: ["Choque Hemorrágico", "ATLS Choque"],
+        ativo: true,
+        questoes: 19,
+      },
+      {
+        codigo: "cardiologia-1-has-parte-2-tratamento",
+        grande_area: "Clínica Médica",
+        especialidade: "Cardiologia",
+        tema_central: "CARDIOLOGIA 1",
+        subtema_principal: "Hipertensão Arterial Sistêmica",
+        subtema_secundario: "Tratamento",
+        subtema_secundario_ctx: "Hipertensão Arterial Sistêmica — Tratamento",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 16,
+        aliases: ["HAS Tratamento", "Anti-hipertensivos"],
+        ativo: true,
+        questoes: 34,
+      },
+      {
+        codigo: "cardiologia-1-has-parte-3-secundaria-e-crise",
+        grande_area: "Clínica Médica",
+        especialidade: "Cardiologia",
+        tema_central: "CARDIOLOGIA 1",
+        subtema_principal: "Hipertensão Arterial Sistêmica",
+        subtema_secundario: "Secundária e Crise Hipertensiva",
+        subtema_secundario_ctx: "HAS — Secundária e Crise Hipertensiva",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 17,
+        aliases: ["Crise Hipertensiva", "HAS Secundária"],
+        ativo: true,
+        questoes: 18,
+      },
+      {
+        codigo: "ginecologia-geral-sangramento-uterino-anormal",
+        grande_area: "Ginecologia e Obstetrícia",
+        especialidade: "Ginecologia",
+        tema_central: "GINECOLOGIA GERAL",
+        subtema_principal: "Sangramento Uterino Anormal",
+        subtema_secundario: "",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 12,
+        aliases: ["SUA", "PALM-COEIN"],
+        ativo: true,
+        questoes: 21,
+      },
+      {
+        codigo: "epidemiologia-medidas-saude-coletiva-morbidade",
+        grande_area: "Medicina Preventiva",
+        especialidade: "Preventiva",
+        tema_central: "EPIDEMIOLOGIA",
+        subtema_principal: "Medidas de Saúde Coletiva",
+        subtema_secundario: "Indicadores de Morbidade",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 30,
+        aliases: ["Incidência e Prevalência", "Morbidade"],
+        ativo: true,
+        questoes: 14,
+      },
+      {
+        codigo: "psiquiatria-psiquiatria-infantil",
+        grande_area: "Outros",
+        especialidade: "Psiquiatria",
+        tema_central: "PSIQUIATRIA",
+        subtema_principal: "Psiquiatria Infantil",
+        subtema_secundario: "",
+        nivel_complexidade: 2,
+        ordem_pedagogica: 68,
+        aliases: ["TEA", "TDAH"],
+        ativo: true,
+        questoes: 8,
+      },
+      {
+        codigo: "endocrinologia-2-tireoide-tireotoxicose",
+        grande_area: "Clínica Médica",
+        especialidade: "Endocrinologia",
+        tema_central: "ENDOCRINOLOGIA 2",
+        subtema_principal: "Tireoide",
+        subtema_secundario: "Tireotoxicose",
+        nivel_complexidade: 2,
+        ordem_pedagogica: 94,
+        aliases: ["Hipertireoidismo", "Doença de Graves", "Crise Tireotóxica"],
+        ativo: true,
+        questoes: 16,
+      },
+      {
+        codigo: "epidemiologia-medidas-parte-3",
+        grande_area: "Medicina Preventiva",
+        especialidade: "Preventiva",
+        tema_central: "EPIDEMIOLOGIA",
+        subtema_principal: "Indicadores Demográficos + Transição Demográfica-Epidemiológica",
+        subtema_secundario: "Medidas de Saúde Coletiva - Parte III",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 32,
+        aliases: ["Demografia", "Transição Epidemiológica"],
+        ativo: true,
+        questoes: 10,
+      },
+    ];
+
+    function slugify(texto) {
+      return String(texto || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+
+    // Regra SPEC-009: cada termo separado por "+" em subtema_principal vira tarefa independente
+    function expandirPorMais(lista) {
+      const out = [];
+      for (const item of lista) {
+        const partes = String(item.subtema_principal || "")
+          .split("+")
+          .map((p) => p.trim())
+          .filter(Boolean);
+
+        if (partes.length <= 1) {
+          out.push(item);
+          continue;
+        }
+
+        partes.forEach((parte, idx) => {
+          out.push({
+            ...item,
+            codigo: `${item.codigo}-${slugify(parte) || idx + 1}`,
+            subtema_principal: parte,
+            origemSplit: item.subtema_principal,
+          });
+        });
+      }
+      return out;
+    }
+
+    let catalogo = expandirPorMais(structuredClone(BASE_CRONOGRAMA));
+    let cenarioHoje = "inicial";
+    let fmtExport = "csv";
+
+    // Remove numeral arábico (1, 2, 3) ou romano (I, II, III) no final do Tema Central
+    function limparNumeralTemaCentral(texto) {
+      return String(texto || "")
+        .trim()
+        .replace(/\s+(?:\d+|[IVXLCDM]+)$/i, "")
+        .trim();
+    }
+
+    function tituloExibido(item) {
+      return item.subtema_principal;
+    }
+
+    function gaBadge(area) {
+      const cls = GA_CLASS[area] || "ga-clinica";
+      return `<span class="ga-tag ${cls}">${area.toUpperCase()}</span>`;
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // ---------------- ABA 1: HOJE ----------------
+    function renderHoje() {
+      const banner = document.getElementById("banner-inicial");
+      const listaEl = document.getElementById("lista-hoje");
+
+      const expandidos = expandirPorMais(BASE_CRONOGRAMA);
+      const splitExemplos = expandidos.filter((i) => i.origemSplit);
+
+      const inicial = [
+        { ...expandidos[0], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+        { ...expandidos[2], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+        { ...expandidos[4], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+        { ...expandidos[6], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+        ...splitExemplos.map((s) => ({ ...s, tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1 (separado por '+')" })),
+      ];
+
+      const ativo = [
+        { ...BASE_CRONOGRAMA[4], tipo: "revisao", score: 86, just: "alta incidência · desempenho 52% · atrasado 6d" },
+        { ...BASE_CRONOGRAMA[7], tipo: "revisao", score: 78, just: "alta incidência · desempenho 60% · atrasado 3d" },
+        { ...BASE_CRONOGRAMA[8], tipo: "revisao", score: 69, just: "desempenho 64% · atrasado 2d" },
+        { ...BASE_CRONOGRAMA[5], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+        { ...BASE_CRONOGRAMA[10], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 2" },
+      ];
+
+      const itens = cenarioHoje === "inicial" ? inicial : ativo;
+      banner.style.display = cenarioHoje === "inicial" ? "flex" : "none";
+
+      listaEl.innerHTML = itens.map((item) => {
+        const temaLimpo = limparNumeralTemaCentral(item.tema_central);
+        return `
+          <li class="queue-item">
+            <div style="min-width:260px; flex:1;">
+              <div class="q-meta">
+                ${gaBadge(item.grande_area)}
+                <span class="badge ${item.tipo === "revisao" ? "b-red" : "b-blue"}">${item.tipo === "revisao" ? "Revisão" : "Estudo novo"}</span>
+                ${item.score !== null ? `<span class="badge b-amber">Score ${item.score}</span>` : ""}
+                <span style="font-size:11px; color:#5f6368;">30 min</span>
+              </div>
+              <p class="q-title">${tituloExibido(item)}</p>
+              <p class="q-sub">
+                <span class="q-tema-central">${temaLimpo}</span>
+                <span>·</span>
+                <span>${item.just}</span>
+              </p>
+            </div>
+            <button class="btn btn-outline-blue" type="button">Concluir bloco</button>
+          </li>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("btn-cenario-inicial").addEventListener("click", (e) => {
+      cenarioHoje = "inicial";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-cenario-ativo").classList.remove("btn-primary");
+      renderHoje();
+    });
+
+    document.getElementById("btn-cenario-ativo").addEventListener("click", (e) => {
+      cenarioHoje = "ativo";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-cenario-inicial").classList.remove("btn-primary");
+      renderHoje();
+    });
+
+    // ---------------- ABA 2: PALETA ----------------
+    function renderPaleta() {
+      const amostras = [
+        BASE_CRONOGRAMA[7],  // Clínica Médica
+        BASE_CRONOGRAMA[4],  // Cirurgia
+        BASE_CRONOGRAMA[8],  // Ginecologia e Obstetrícia
+        BASE_CRONOGRAMA[0],  // Pediatria
+        BASE_CRONOGRAMA[9],  // Medicina Preventiva
+        BASE_CRONOGRAMA[10], // Outros
+      ];
+
+      document.getElementById("grid-paleta").innerHTML = amostras.map((item) => {
+        const temaLimpo = limparNumeralTemaCentral(item.tema_central);
+        return `
+        <div class="area-sample-card">
+          <div class="q-meta">
+            ${gaBadge(item.grande_area)}
+            <span class="badge b-blue">Estudo novo</span>
+          </div>
+          <p class="q-title">${tituloExibido(item)}</p>
+          <p class="q-sub">
+            <span class="q-tema-central">${temaLimpo}</span>
+            <span>·</span>
+            <span>Nível ${item.nivel_complexidade}</span>
+          </p>
+          <div style="margin-top:10px; font-size:11px; color:#5f6368;">
+            Tema central bruto: <strong>${item.tema_central}</strong> → exibido: <strong>${temaLimpo}</strong>
+          </div>
+        </div>
+      `;
+      }).join("");
+    }
+
+    // ---------------- ABA 3: TABELA DO CONTRATO ----------------
+    function renderContrato() {
+      const q = document.getElementById("busca-cat").value.trim().toLowerCase();
+      const ga = document.getElementById("filtro-ga").value;
+
+      const filtrados = catalogo.filter((i) => {
+        if (ga !== "Todas" && i.grande_area !== ga) return false;
+        if (!q) return true;
+        return (
+          i.tema_central.toLowerCase().includes(q) ||
+          i.subtema_principal.toLowerCase().includes(q) ||
+          i.subtema_secundario.toLowerCase().includes(q) ||
+          i.grande_area.toLowerCase().includes(q) ||
+          i.aliases.join(" ").toLowerCase().includes(q)
+        );
+      });
+
+      document.getElementById("tbody-contrato").innerHTML = filtrados.map((i) => {
+        const temaLimpo = limparNumeralTemaCentral(i.tema_central);
+        const mudou = temaLimpo !== i.tema_central;
+        return `
+        <tr class="${i.ativo ? "" : "inactive-row"}">
+          <td>${gaBadge(i.grande_area)}</td>
+          <td>
+            <strong>${temaLimpo}</strong>
+            ${mudou ? `<div style="font-size:11px;color:#5f6368;">original: ${i.tema_central}</div>` : ""}
+          </td>
+          <td><strong style="color:#1a73e8;">${i.subtema_principal}</strong></td>
+          <td>${i.subtema_secundario || '<span style="color:#5f6368;">—</span>'}</td>
+          <td>
+            ${i.ativo
+              ? '<span class="badge b-green">ativo</span>'
+              : '<span class="badge b-amber">ativo = false</span>'}
+            <div style="font-size:11px;color:#5f6368;margin-top:3px;">${i.questoes}q preservadas</div>
+          </td>
+        </tr>
+      `;
+      }).join("");
+    }
+
+    document.getElementById("btn-sim-v2").addEventListener("click", () => {
+      catalogo = expandirPorMais(structuredClone(BASE_CRONOGRAMA));
+      catalogo[1].ativo = false; // Desativa Cuidados Neonatais sem perder 9 questões
+      catalogo.push({
+        codigo: "oftalmologia-glaucoma-agudo",
+        grande_area: "Outros",
+        especialidade: "Oftalmologia",
+        tema_central: "OFTALMOLOGIA",
+        subtema_principal: "Glaucoma",
+        subtema_secundario: "Glaucoma Agudo",
+        nivel_complexidade: 2,
+        ordem_pedagogica: 202,
+        aliases: ["Glaucoma de Ângulo Fechado"],
+        ativo: true,
+        questoes: 0,
+      });
+
+      const box = document.getElementById("box-preview-v2");
+      box.style.display = "block";
+      box.innerHTML =
+        "<strong>Prévia v2 (Admin):</strong> 1 novo (<code>Glaucoma</code>) · 1 desativado (<code>Cuidados Neonatais</code> → <code>ativo = false</code>, preservando 9 questões no histórico).";
+      renderContrato();
+      renderExport();
+    });
+
+    document.getElementById("btn-reset-v1").addEventListener("click", () => {
+      catalogo = expandirPorMais(structuredClone(BASE_CRONOGRAMA));
+      document.getElementById("box-preview-v2").style.display = "none";
+      renderContrato();
+      renderExport();
+    });
+
+    document.getElementById("busca-cat").addEventListener("input", renderContrato);
+    document.getElementById("filtro-ga").addEventListener("change", renderContrato);
+
+    // ---------------- ABA 4: EXPORTAÇÃO ----------------
+    function renderExport() {
+      const el = document.getElementById("code-export");
+      if (fmtExport === "csv") {
+        const header = "codigo;grande_area;especialidade;tema_central;subtema_principal;subtema_secundario;nivel_complexidade;ordem_pedagogica;aliases;ativo";
+        const rows = catalogo.map((i) =>
+          [
+            i.codigo,
+            i.grande_area,
+            i.especialidade,
+            i.tema_central,
+            i.subtema_principal,
+            i.subtema_secundario,
+            i.nivel_complexidade,
+            i.ordem_pedagogica,
+            i.aliases.join("|"),
+            i.ativo,
+          ].join(";")
+        );
+        el.textContent = [header, ...rows].join("\n");
+      } else {
+        el.textContent = JSON.stringify(
+          {
+            schema_version: "1.0",
+            catalogo_nome: "Cronograma Trilha Minas Gerais (90 Semanas)",
+            catalogo_versao: "2026.1",
+            items: catalogo.map(({ questoes, subtema_secundario_ctx, ...rest }) => rest),
+          },
+          null,
+          2
+        );
+      }
+    }
+
+    document.getElementById("btn-exp-csv").addEventListener("click", (e) => {
+      fmtExport = "csv";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-exp-json").classList.remove("btn-primary");
+      renderExport();
+    });
+
+    document.getElementById("btn-exp-json").addEventListener("click", (e) => {
+      fmtExport = "json";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-exp-csv").classList.remove("btn-primary");
+      renderExport();
+    });
+
+    renderHoje();
+    renderPaleta();
+    renderContrato();
+    renderExport();
+  </script>
+</body>
+</html>

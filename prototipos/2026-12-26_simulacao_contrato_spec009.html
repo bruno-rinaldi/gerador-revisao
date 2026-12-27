@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protótipo Interativo — Simulação do Contrato 3 (SPEC-009)</title>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #dadce0;
+      --hover: #f1f3f4;
+      --text: #202124;
+      --muted: #5f6368;
+      --blue: #1a73e8;
+      --blue-bg: #e8f0fe;
+      --green: #137333;
+      --green-bg: #e6f4ea;
+      --amber: #b06000;
+      --amber-bg: #fef7e0;
+      --red: #c5221f;
+      --red-bg: #fce8e6;
+      --purple: #7627bb;
+      --purple-bg: #f3e8fd;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--blue-bg);
+      color: var(--blue);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pill-status {
+      background: var(--amber-bg);
+      color: var(--amber);
+      border: 1px solid rgba(176, 96, 0, 0.25);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .tab-btn:hover { background: var(--hover); color: var(--text); }
+    .tab-btn.active {
+      background: var(--blue-bg);
+      color: var(--blue);
+      border-color: rgba(26, 115, 232, 0.35);
+      font-weight: 600;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .b-blue { background: var(--blue-bg); color: var(--blue); }
+    .b-green { background: var(--green-bg); color: var(--green); }
+    .b-amber { background: var(--amber-bg); color: var(--amber); }
+    .b-red { background: var(--red-bg); color: var(--red); }
+    .b-purple { background: var(--purple-bg); color: var(--purple); }
+    .b-gray { background: var(--hover); color: var(--muted); }
+
+    .banner-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 14px 0;
+      background: var(--blue-bg);
+      border: 1px solid rgba(26, 115, 232, 0.25);
+      color: #174ea6;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .banner-warn {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 14px 0;
+      background: var(--amber-bg);
+      border: 1px solid rgba(176, 96, 0, 0.25);
+      color: var(--amber);
+      font-size: 13px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .btn:hover { background: var(--hover); }
+    .btn-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1557b0; }
+    .btn-outline-blue {
+      background: #fff;
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .btn-outline-blue:hover { background: var(--blue-bg); }
+
+    .queue-list {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .queue-item {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+    }
+
+    .queue-item:last-child { border-bottom: none; }
+    .queue-item.inactive-row { opacity: 0.55; background: #fafafa; }
+
+    .q-title {
+      margin: 6px 0 3px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .q-sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .q-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .highlight-diff {
+      background: #fff3cd;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+      color: #664d03;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 12px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-top: 12px;
+      background: var(--surface);
+    }
+
+    .input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+      min-width: 220px;
+    }
+
+    .input:focus { outline: 2px solid rgba(26, 115, 232, 0.25); background: #fff; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      padding: 12px 14px;
+    }
+
+    .kpi .k-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi .k-val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    pre {
+      background: #1e2430;
+      color: #e6edf3;
+      padding: 16px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 12px 0 0;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+
+    .footnote {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">GR</div>
+      <div>
+        <h1>Protótipo Interativo — Contrato 3 (SPEC-009)</h1>
+        <p>Simulação visual Antes × Depois antes de alterar banco de dados ou código da aplicação</p>
+      </div>
+    </div>
+    <span class="pill-status">SOMENTE SIMULAÇÃO · BANCO INTACTO</span>
+  </header>
+
+  <main>
+    <nav class="tabs" aria-label="Etapas da simulação">
+      <button class="tab-btn active" data-tab="hoje">1. Página HOJE (Antes × Depois)</button>
+      <button class="tab-btn" data-tab="vinculo">2. Classificação &amp; Vínculo (JSON + CSV)</button>
+      <button class="tab-btn" data-tab="catalogo">3. Arquivo Único do Admin &amp; Preservação (ativo=false)</button>
+      <button class="tab-btn" data-tab="export">4. Exportação para IA / 12 CSVs de Provas</button>
+    </nav>
+
+    <!-- ABA 1: PÁGINA HOJE ANTES x DEPOIS -->
+    <section id="tab-hoje" class="panel active">
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="toolbar" style="margin-bottom: 0;">
+          <div>
+            <h2>Comparação visual da Fila Prioritária em HOJE (<code>/</code>)</h2>
+            <p class="sub">Alterne entre o cenário de usuário recém-chegado (0 questões) e usuário já com questões + provas importadas.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-modo-inicial" class="btn btn-primary" type="button">Cenário A: 0 questões (Inicial)</button>
+            <button id="btn-modo-ativo" class="btn" type="button">Cenário B: Com questões + CSVs</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- ANTES -->
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <h2>ANTES (como está hoje)</h2>
+            <span class="badge b-gray">Lista fixa no código</span>
+          </div>
+          <p class="sub">Sem aviso explícito de tarefas iniciais; subtítulo repete bloco em caixa alta (<code>ATENÇÃO BÁSICA</code>) e mistura com o badge de área.</p>
+
+          <ul id="lista-hoje-antes" class="queue-list"></ul>
+        </div>
+
+        <!-- DEPOIS -->
+        <div class="card" style="border-color: rgba(26,115,232,0.45);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <h2>DEPOIS (com Contrato SPEC-009)</h2>
+            <span class="badge b-blue">Arquivo único universal</span>
+          </div>
+          <p class="sub">Título fiel à coluna <strong>Tarefa</strong> da Trilha ENARE + subtítulo limpo apenas com a <strong>Grande Área</strong>.</p>
+
+          <div id="banner-hoje-depois" class="banner-info">
+            <span>Tarefas iniciais. Resolva questões para atualizar.</span>
+            <span class="badge b-blue">Modo inicial</span>
+          </div>
+
+          <ul id="lista-hoje-depois" class="queue-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: VÍNCULO ANTES x DEPOIS -->
+    <section id="tab-vinculo" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Impacto na classificação de Respostas JSON (SPEC-005) e Provas CSV (SPEC-006)</h2>
+            <p class="sub">
+              Regra antiga usava similaridade frouxa de texto (podendo vincular ao tema errado).
+              A nova regra <strong>SPEC-009</strong> faz apenas <code>codigo → subtema → aliases</code>; sem match, marca <strong>Sem vínculo</strong> sem poluir o catálogo.
+            </p>
+          </div>
+          <button id="btn-simular-alias" class="btn btn-outline-blue" type="button">
+            + Simular Admin adicionando alias "Pancreatite Aguda" e "THB"
+          </button>
+        </div>
+
+        <div class="kpi-row" id="kpis-vinculo"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Origem</th>
+                <th>Entrada real (JSON / CSV)</th>
+                <th>Antes (regra atual)</th>
+                <th>Depois (SPEC-009 estrito)</th>
+                <th>Visível em 6 Grandes Áreas?</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-vinculo"></tbody>
+          </table>
+        </div>
+
+        <p class="footnote">
+          * Repare no caso <strong>Oftalmologia &gt; Glaucoma</strong> e <strong>Corpo Estranho / Broncoscopia</strong>: mesmo ficando como <code>sem vínculo</code> no catálogo oficial (sem inventar subtema fantasma), eles continuam 100% visíveis e navegáveis na árvore real de <strong>6 Grandes Áreas</strong> pelo <code>tema_path</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- ABA 3: ARQUIVO ÚNICO DO ADMIN & ATIVO=FALSE -->
+    <section id="tab-catalogo" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Simulação do Arquivo Único Universal (gerido pelo Admin em <code>/importar</code>)</h2>
+            <p class="sub">Todos os usuários leem o mesmo catálogo. Ao carregar nova versão, itens removidos viram <code>ativo = false</code> sem perder histórico.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-simular-v2" class="btn btn-primary" type="button">Simular carga v2 (remover 1 item + adicionar 1 novo)</button>
+            <button id="btn-reset-v1" class="btn" type="button">Voltar à v1 inicial</button>
+          </div>
+        </div>
+
+        <div id="preview-v2-box" class="banner-warn" style="display:none;"></div>
+
+        <div class="toolbar" style="margin-top:12px;">
+          <input id="busca-cat" class="input" type="search" placeholder="Filtrar por tarefa, grande área ou alias..." />
+          <select id="filtro-area-cat" class="input" style="min-width:200px;">
+            <option value="Todas">Todas as 6 Grandes Áreas</option>
+            <option value="Medicina Preventiva">Medicina Preventiva</option>
+            <option value="Cirurgia">Cirurgia</option>
+            <option value="Pediatria">Pediatria</option>
+            <option value="Ginecologia e Obstetrícia">Ginecologia e Obstetrícia</option>
+            <option value="Clínica Médica">Clínica Médica</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>codigo (slug estável)</th>
+                <th>subtema (Título em HOJE)</th>
+                <th>grande_area (Subtítulo em HOJE)</th>
+                <th>tema_central</th>
+                <th>Nível / Ordem</th>
+                <th>aliases</th>
+                <th>Status / Histórico</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-catalogo"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: EXPORTAÇÃO PARA CLASSIFICAR 12 CSVs -->
+    <section id="tab-export" class="panel">
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Vocabulário Oficial Exportável (ponte com os 12 CSVs de <code>resources/provas-csv/</code>)</h2>
+            <p class="sub">O Admin clica em <strong>Exportar Catálogo</strong> em <code>/importar</code> e entrega este arquivo para a IA/planilha classificar as provas com 100% de correspondência exata.</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-fmt-csv" class="btn btn-primary" type="button">Ver formato .CSV</button>
+            <button id="btn-fmt-json" class="btn" type="button">Ver formato .JSON</button>
+          </div>
+        </div>
+
+        <pre id="code-export"></pre>
+
+        <div class="banner-info" style="margin-top:16px;">
+          <span>Quando um CSV de prova (ex.: <code>ipsemg.csv</code>) trouxer a coluna <code>codigo</code> (ou <code>subtema</code> exato) vinda desta tabela, o vínculo com o motor de incidência é 100% determinístico.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Amostra fiel da TRILHA ENARE no formato do Contrato 3 (SPEC-009)
+    const CATALOGO_V1 = [
+      {
+        codigo: "atencao-basica-medicina-de-familia-e-comunidade",
+        grande_area: "Medicina Preventiva",
+        especialidade: "Atenção Básica",
+        tema_central: "ATENÇÃO BÁSICA",
+        subtema: "Medicina de Família e Comunidade",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 1,
+        aliases: ["MFC", "Saúde da Família"],
+        ativo: true,
+        questoesHistorico: 14,
+      },
+      {
+        codigo: "atencao-basica-atencao-primaria-a-saude",
+        grande_area: "Medicina Preventiva",
+        especialidade: "Atenção Básica",
+        tema_central: "ATENÇÃO BÁSICA",
+        subtema: "Atenção Primária à Saúde",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 2,
+        aliases: ["APS", "ESF"],
+        ativo: true,
+        questoesHistorico: 9,
+      },
+      {
+        codigo: "atencao-basica-saude-do-idoso",
+        grande_area: "Medicina Preventiva",
+        especialidade: "Atenção Básica",
+        tema_central: "ATENÇÃO BÁSICA",
+        subtema: "Saúde do idoso",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 3,
+        aliases: ["Geriatria na APS"],
+        ativo: true,
+        questoesHistorico: 6,
+      },
+      {
+        codigo: "abdome-agudo-pancreatite-aguda-e-cronica-pancreatites",
+        grande_area: "Cirurgia",
+        especialidade: "Abdome Agudo",
+        tema_central: "ABDOME AGUDO",
+        subtema: "Pancreatite Aguda e Crônica (Pancreatites)",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 8,
+        aliases: ["Pancreatites"],
+        ativo: true,
+        questoesHistorico: 22,
+      },
+      {
+        codigo: "imunizacoes-imunizacoes",
+        grande_area: "Pediatria",
+        especialidade: "Imunizações",
+        tema_central: "IMUNIZAÇÕES",
+        subtema: "Imunizações",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 15,
+        aliases: ["Vacinação", "Calendário Vacinal"],
+        ativo: true,
+        questoesHistorico: 18,
+      },
+      {
+        codigo: "ginecologia-geral-amenorreia",
+        grande_area: "Ginecologia e Obstetrícia",
+        especialidade: "Ginecologia",
+        tema_central: "GINECOLOGIA GERAL",
+        subtema: "Amenorreia",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 19,
+        aliases: ["Amenorreias", "Amenorreia Primária", "Amenorreia Secundária"],
+        ativo: true,
+        questoesHistorico: 11,
+      },
+      {
+        codigo: "psiquiatria-transtornos-do-humor",
+        grande_area: "Outros",
+        especialidade: "Psiquiatria",
+        tema_central: "PSIQUIATRIA",
+        subtema: "Transtornos do Humor",
+        nivel_complexidade: 2,
+        ordem_pedagogica: 92,
+        aliases: ["Depressão", "Transtorno Bipolar"],
+        ativo: true,
+        questoesHistorico: 7,
+      },
+      {
+        codigo: "cardiologia-hipertensao-arterial-sistemica",
+        grande_area: "Clínica Médica",
+        especialidade: "Cardiologia",
+        tema_central: "CARDIOLOGIA",
+        subtema: "Hipertensão Arterial Sistêmica (HAS)",
+        nivel_complexidade: 1,
+        ordem_pedagogica: 28,
+        aliases: ["HAS", "Hipertensão Arterial"],
+        ativo: true,
+        questoesHistorico: 31,
+      },
+    ];
+
+    let catalogoAtual = structuredClone(CATALOGO_V1);
+    let aliasesExtrasAtivos = false;
+    let modoHoje = "inicial";
+    let formatoExport = "csv";
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // ---------------- ABA 1: HOJE ----------------
+    function renderHoje() {
+      const antesEl = document.getElementById("lista-hoje-antes");
+      const depoisEl = document.getElementById("lista-hoje-depois");
+      const bannerDepois = document.getElementById("banner-hoje-depois");
+
+      const itensInicial = [
+        CATALOGO_V1[0],
+        CATALOGO_V1[1],
+        CATALOGO_V1[2],
+        CATALOGO_V1[3],
+      ];
+
+      const itensAtivo = [
+        { ...CATALOGO_V1[3], tipo: "revisao", score: 84, just: "alta incidência · desempenho 54% · atrasado 5d" },
+        { ...CATALOGO_V1[5], tipo: "revisao", score: 71, just: "desempenho 62% · atrasado 2d" },
+        { ...CATALOGO_V1[4], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+        { ...CATALOGO_V1[7], tipo: "estudo_novo", score: null, just: "Estudo novo · Nível 1" },
+      ];
+
+      const lista = modoHoje === "inicial"
+        ? itensInicial.map((i) => ({ ...i, tipo: "estudo_novo", score: null, just: "Estudo novo · Nível " + i.nivel_complexidade }))
+        : itensAtivo;
+
+      bannerDepois.style.display = modoHoje === "inicial" ? "flex" : "none";
+
+      // ANTES: como está implementado hoje
+      antesEl.innerHTML = lista.map((item) => `
+        <li class="queue-item">
+          <div>
+            <div class="q-meta">
+              <span class="badge ${item.tipo === "revisao" ? "b-red" : "b-blue"}">${item.tipo === "revisao" ? "Revisão" : "Estudo novo"}</span>
+              <span class="badge b-gray">${item.grande_area}</span>
+              ${item.score !== null ? `<span class="badge b-amber">Score ${item.score}</span>` : ""}
+              <span style="font-size:11px;color:#5f6368;">30 min</span>
+            </div>
+            <p class="q-title">${item.subtema}</p>
+            <p class="q-sub"><span class="highlight-diff">${item.tema_central}</span> · ${item.just}</p>
+          </div>
+          <button class="btn btn-outline-blue" type="button">Concluir bloco</button>
+        </li>
+      `).join("");
+
+      // DEPOIS: proposta SPEC-009 (Título = Tarefa; Subtítulo = Grande Área)
+      depoisEl.innerHTML = lista.map((item) => `
+        <li class="queue-item">
+          <div>
+            <div class="q-meta">
+              <span class="badge ${item.tipo === "revisao" ? "b-red" : "b-blue"}">${item.tipo === "revisao" ? "Revisão" : "Estudo novo"}</span>
+              ${item.score !== null ? `<span class="badge b-amber">Score ${item.score}</span>` : ""}
+              <span style="font-size:11px;color:#5f6368;">30 min</span>
+            </div>
+            <p class="q-title">${item.subtema}</p>
+            <p class="q-sub"><strong style="color:#202124;">${item.grande_area}</strong> · ${item.just}</p>
+          </div>
+          <button class="btn btn-outline-blue" type="button">Concluir bloco</button>
+        </li>
+      `).join("");
+    }
+
+    document.getElementById("btn-modo-inicial").addEventListener("click", (e) => {
+      modoHoje = "inicial";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-modo-ativo").classList.remove("btn-primary");
+      renderHoje();
+    });
+
+    document.getElementById("btn-modo-ativo").addEventListener("click", (e) => {
+      modoHoje = "ativo";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-modo-inicial").classList.remove("btn-primary");
+      renderHoje();
+    });
+
+    // ---------------- ABA 2: VÍNCULO ----------------
+    function renderVinculo() {
+      const casos = [
+        {
+          origem: "CSV Prova (ipsemg.csv)",
+          entrada: "codigo: abdome-agudo-pancreatite-aguda-e-cronica-pancreatites",
+          antes: { ok: true, label: "Similaridade textual → Pancreatite Aguda e Crônica (Pancreatites)" },
+          depois: { tipo: "codigo", label: "Match 100% por codigo → Pancreatite Aguda e Crônica (Pancreatites)" },
+          areas: "Cirurgia > Abdome Agudo",
+        },
+        {
+          origem: "JSON Resposta (SPEC-005)",
+          entrada: "Ginecologia > Amenorreias > Amenorreia Primária",
+          antes: { ok: true, label: "Singularização → Amenorreia" },
+          depois: { tipo: "alias", label: "Match por subtema/alias → Amenorreia" },
+          areas: "Ginecologia e Obstetrícia > Ginecologia > Amenorreias",
+        },
+        {
+          origem: "CSV Prova (ipsemg.csv #4)",
+          entrada: "Cirurgia > Pancreatite Aguda (sem codigo)",
+          antes: { ok: true, label: "Inclusão textual → Pancreatite Aguda e Crônica (Pancreatites)" },
+          depois: aliasesExtrasAtivos
+            ? { tipo: "alias", label: "Match via alias 'Pancreatite Aguda' → Pancreatite Aguda e Crônica (Pancreatites)" }
+            : { tipo: "sem_vinculo", label: "Sem vínculo (alias 'Pancreatite Aguda' ainda não declarado no contrato)" },
+          areas: "Cirurgia > Abdome Agudo > Pancreatite Aguda",
+        },
+        {
+          origem: "JSON Resposta (sample #3)",
+          entrada: "Outros > Psiquiatria > Transtornos do Humor > THB",
+          antes: { ok: true, label: "Overlap de tokens → Transtornos do Humor" },
+          depois: aliasesExtrasAtivos
+            ? { tipo: "alias", label: "Match via alias 'THB' / subtema → Transtornos do Humor" }
+            : { tipo: "subtema", label: "Match por subtema 'Transtornos do Humor' → Transtornos do Humor" },
+          areas: "Outros > Psiquiatria > Transtornos do Humor > THB",
+        },
+        {
+          origem: "JSON Resposta (sample #1)",
+          entrada: "Pediatria > Emergências Pediátricas > Corpo Estranho/Engasgo > Broncoscopia",
+          antes: { ok: false, label: "Risco de falso-positivo por Jaccard frouxo (ou null silencioso)" },
+          depois: { tipo: "sem_vinculo", label: "Sem vínculo (não polui o catálogo; sinalizado para o Admin)" },
+          areas: "Pediatria > Emergências Pediátricas > Corpo Estranho/Engasgo",
+        },
+        {
+          origem: "JSON Resposta (sample #2)",
+          entrada: "Cirurgia > Princípios da Anestesiologia > Anestésicos Locais > Toxicidade",
+          antes: { ok: false, label: "Sem controle explícito de sinônimos" },
+          depois: { tipo: "sem_vinculo", label: "Sem vínculo (aguarda inclusão/alias no arquivo único se desejado)" },
+          areas: "Cirurgia > Princípios da Anestesiologia > Anestésicos Locais",
+        },
+        {
+          origem: "JSON Resposta (Oftalmo)",
+          entrada: "Outros > Oftalmologia > Glaucoma > Glaucoma Agudo",
+          antes: { ok: false, label: "Fora dos 202 da Trilha ENARE" },
+          depois: { tipo: "sem_vinculo", label: "Sem vínculo no catálogo (continua normal na árvore 6 Grandes Áreas)" },
+          areas: "Outros > Oftalmologia > Glaucoma > Glaucoma Agudo",
+        },
+      ];
+
+      const vinculados = casos.filter((c) => c.depois.tipo !== "sem_vinculo").length;
+      const semVinculo = casos.length - vinculados;
+
+      document.getElementById("kpis-vinculo").innerHTML = `
+        <div class="kpi"><div class="k-label">Exemplos avaliados</div><div class="k-val">${casos.length}</div></div>
+        <div class="kpi"><div class="k-label">Vinculados (determinístico)</div><div class="k-val" style="color:var(--green);">${vinculados}</div></div>
+        <div class="kpi"><div class="k-label">Sem vínculo (sem inventar tema)</div><div class="k-val" style="color:var(--amber);">${semVinculo}</div></div>
+        <div class="kpi"><div class="k-label">Visíveis em 6 Grandes Áreas</div><div class="k-val" style="color:var(--blue);">${casos.length}/${casos.length}</div></div>
+      `;
+
+      const badgeDepois = (tipo) => {
+        if (tipo === "codigo") return '<span class="badge b-green">Exato (codigo)</span>';
+        if (tipo === "subtema") return '<span class="badge b-green">Exato (subtema)</span>';
+        if (tipo === "alias") return '<span class="badge b-purple">Alias oficial</span>';
+        return '<span class="badge b-amber">Sem vínculo (null)</span>';
+      };
+
+      document.getElementById("tbody-vinculo").innerHTML = casos.map((c) => `
+        <tr>
+          <td><strong>${c.origem}</strong></td>
+          <td><code>${c.entrada}</code></td>
+          <td><span style="color:#5f6368;">${c.antes.label}</span></td>
+          <td>
+            ${badgeDepois(c.depois.tipo)}
+            <div style="margin-top:4px;">${c.depois.label}</div>
+          </td>
+          <td>
+            <span class="badge b-blue">Sim</span>
+            <div style="margin-top:4px;color:#5f6368;">${c.areas}</div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("btn-simular-alias").addEventListener("click", (e) => {
+      aliasesExtrasAtivos = !aliasesExtrasAtivos;
+      e.target.textContent = aliasesExtrasAtivos
+        ? "✓ Aliases adicionados (clique para desfazer)"
+        : '+ Simular Admin adicionando alias "Pancreatite Aguda" e "THB"';
+      renderVinculo();
+    });
+
+    // ---------------- ABA 3: CATÁLOGO ADMIN ----------------
+    function renderCatalogo() {
+      const q = document.getElementById("busca-cat").value.trim().toLowerCase();
+      const area = document.getElementById("filtro-area-cat").value;
+
+      const filtrados = catalogoAtual.filter((item) => {
+        if (area !== "Todas" && item.grande_area !== area) return false;
+        if (!q) return true;
+        return (
+          item.subtema.toLowerCase().includes(q) ||
+          item.grande_area.toLowerCase().includes(q) ||
+          item.tema_central.toLowerCase().includes(q) ||
+          item.codigo.toLowerCase().includes(q) ||
+          item.aliases.join(" ").toLowerCase().includes(q)
+        );
+      });
+
+      document.getElementById("tbody-catalogo").innerHTML = filtrados.map((item) => `
+        <tr class="${item.ativo ? "" : "inactive-row"}">
+          <td><code>${item.codigo}</code></td>
+          <td><strong>${item.subtema}</strong></td>
+          <td><span class="badge b-blue">${item.grande_area}</span></td>
+          <td>${item.tema_central}</td>
+          <td>Nível ${item.nivel_complexidade} · #${item.ordem_pedagogica}</td>
+          <td>${item.aliases.length ? item.aliases.map((a) => `<span class="badge b-gray" style="margin:1px;">${a}</span>`).join(" ") : "—"}</td>
+          <td>
+            ${item.ativo
+              ? '<span class="badge b-green">ativo = true</span>'
+              : '<span class="badge b-amber">ativo = false (fora de Estudo Novo)</span>'}
+            <div style="margin-top:4px;color:#5f6368;font-size:11px;">
+              ${item.questoesHistorico} questões vinculadas preservadas
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("btn-simular-v2").addEventListener("click", () => {
+      catalogoAtual = structuredClone(CATALOGO_V1);
+      // Simula remoção de "Saúde do idoso" na nova versão -> marca ativo=false sem deletar histórico
+      catalogoAtual[2].ativo = false;
+      // Simula atualização de alias em Pancreatite
+      catalogoAtual[3].aliases = ["Pancreatites", "Pancreatite Aguda", "Pancreatite Crônica"];
+      // Simula adição de um novo subtema de Oftalmologia pelo Admin
+      catalogoAtual.push({
+        codigo: "oftalmologia-glaucoma",
+        grande_area: "Outros",
+        especialidade: "Oftalmologia",
+        tema_central: "OFTALMOLOGIA",
+        subtema: "Glaucoma",
+        nivel_complexidade: 2,
+        ordem_pedagogica: 203,
+        aliases: ["Glaucoma Agudo", "Glaucoma Crônico"],
+        ativo: true,
+        questoesHistorico: 0,
+      });
+
+      const box = document.getElementById("preview-v2-box");
+      box.style.display = "block";
+      box.innerHTML =
+        "<strong>Prévia simulada da carga v2 (Admin):</strong> " +
+        "<strong>1 novo</strong> (<code>oftalmologia-glaucoma</code>) · " +
+        "<strong>1 atualizado</strong> (aliases em <code>Pancreatite Aguda e Crônica</code>) · " +
+        "<strong>1 desativado</strong> (<code>Saúde do idoso</code> → <code>ativo = false</code>, preservando as 6 questões já respondidas no histórico).";
+      renderCatalogo();
+      renderExport();
+    });
+
+    document.getElementById("btn-reset-v1").addEventListener("click", () => {
+      catalogoAtual = structuredClone(CATALOGO_V1);
+      document.getElementById("preview-v2-box").style.display = "none";
+      renderCatalogo();
+      renderExport();
+    });
+
+    document.getElementById("busca-cat").addEventListener("input", renderCatalogo);
+    document.getElementById("filtro-area-cat").addEventListener("change", renderCatalogo);
+
+    // ---------------- ABA 4: EXPORTAÇÃO ----------------
+    function renderExport() {
+      const el = document.getElementById("code-export");
+      if (formatoExport === "csv") {
+        const header = "codigo;grande_area;especialidade;tema_central;subtema;nivel_complexidade;ordem_pedagogica;aliases;ativo";
+        const lines = catalogoAtual.map((i) =>
+          [
+            i.codigo,
+            i.grande_area,
+            i.especialidade,
+            i.tema_central,
+            i.subtema,
+            i.nivel_complexidade,
+            i.ordem_pedagogica,
+            i.aliases.join("|"),
+            i.ativo,
+          ].join(";")
+        );
+        el.textContent = [header, ...lines].join("\n");
+      } else {
+        el.textContent = JSON.stringify(
+          {
+            schema_version: "1.0",
+            catalogo_nome: "Trilha ENARE",
+            catalogo_versao: "2026.1",
+            items: catalogoAtual.map(({ questoesHistorico, ...rest }) => rest),
+          },
+          null,
+          2
+        );
+      }
+    }
+
+    document.getElementById("btn-fmt-csv").addEventListener("click", (e) => {
+      formatoExport = "csv";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-fmt-json").classList.remove("btn-primary");
+      renderExport();
+    });
+
+    document.getElementById("btn-fmt-json").addEventListener("click", (e) => {
+      formatoExport = "json";
+      e.target.classList.add("btn-primary");
+      document.getElementById("btn-fmt-csv").classList.remove("btn-primary");
+      renderExport();
+    });
+
+    // Inicialização
+    renderHoje();
+    renderVinculo();
+    renderCatalogo();
+    renderExport();
+  </script>
+</body>
+</html>

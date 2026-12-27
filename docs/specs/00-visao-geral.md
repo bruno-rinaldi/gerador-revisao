@@ -30,4 +30,5 @@ O **Gerador de Revisão** é uma aplicação web minimalista (estilo Google Apps
 - [06 — Contrato 2: Provas Antigas (`pdf-extractor/` → CSV Classificado → App)](./06-contrato-provas-pdf.md)
 - [07 — Algoritmo de Revisão, Agenda Base e Catálogo de Subtemas](./07-algoritmo-revisao-e-agenda.md)
 - [08 — Modelo de Dados e Segurança RLS (`schema gerador_revisao`)](./08-modelo-dados-supabase.md)
+- [09 — Contrato 3: Catálogo Canônico de Subtemas / Trilha (`SPEC-009`)](./09-contrato-catalogo-trilha.md)
 - [Template para Novas Specs](./TEMPLATE-SPEC.md)

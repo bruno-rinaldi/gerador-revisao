@@ -1,7 +1,7 @@
 # Status do Projeto — Gerador de Revisão
 
-> **Última atualização:** 2026-12-26
-> **Estágio atual:** **Estágio 5A Concluído** — Banco remoto Supabase (`gerador_revisao`) e produção Vercel (`https://gerador-revisao.vercel.app`) ativos; módulos diários **`/` (Hoje)**, **`/areas` (6 Grandes Áreas + Drawer)** e **`/importar` (upload manual JSON/CSV com prévia + fila + Token Pessoal)** implementados e validados por TDD. Próximo: **Estágio 5B (`/estatisticas`, `/agenda` + `.ICS`, `/regras` e E2E Playwright)**.
+> **Última atualização:** 2026-12-27
+> **Estágio atual:** **Estágio 5A + Contrato 3 (`SPEC-009`) Concluídos** — Migration `0005` aplicada no Supabase remoto com catálogo universal de **199 tarefas ativas** de `cronograma.pdf`, exportação `.CSV`/`.JSON`, upload com prévia do Admin, vínculo estrito (`codigo → subtema_principal → aliases → null`) e novo visual de **Hoje (`/`)**. Próximo: **Estágio 5B (`/estatisticas`, `/agenda` + `.ICS`, `/regras` e E2E Playwright)**.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.
@@ -18,6 +18,10 @@
   - `/importar`: upload manual com prévia para `.json` individual (`SPEC-005`) e `.csv` compartilhado de provas (`SPEC-006`, somente Admin) via `src/lib/importar-provas-service.ts` + `src/components/manual-import-cards.tsx`.
   - `/` (**Hoje**): fila real priorizada por `src/lib/algoritmo.ts` (`src/lib/hoje-service.ts` + `src/components/hoje-queue-board.tsx`) com botão **Concluir bloco**, atualização de `progresso_subtema_usuario` e transparência da trava **Em dia**.
   - `/areas` (**6 Grandes Áreas**): árvore expansível real por `tema_path` + chips de filtro/zona + **Drawer lateral** (`src/lib/areas-view-service.ts` + `src/components/areas-tree-explorer.tsx`).
+- [x] **Contrato 3 (`SPEC-009` — Catálogo Canônico Universal `cronograma.pdf`):**
+  - Migration `supabase/migrations/0005_catalogo_contrato_spec009.sql` aplicada no Supabase remoto (`199` tarefas ativas de `resources/cronograma.pdf`, `116` antigas preservadas com `ativo = false`).
+  - `src/lib/parsers/catalogo-trilha.ts` + `src/lib/catalogo-service.ts` + `GET /api/catalogo/export` + `src/components/catalogo-trilha-card.tsx` + `tests/unit/catalogo-trilha.test.ts` (6 testes TDD).
+  - Página **Hoje (`/`)**: título = `subtema_principal` (desdobrado por `+`), subtítulo = `tema_central` sem numeral final, Grande Área em CAIXA ALTA com 6 cores exclusivas e aviso `"Tarefas iniciais. Resolva questões para atualizar."` quando `totalRespostas === 0`.
 
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*

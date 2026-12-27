@@ -2,6 +2,11 @@ import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import { vincularSubtema } from "@/lib/areas";
 import {
+  carregarCatalogoBanco,
+  vincularSubtemaEstrito,
+  type CatalogoDbRow,
+} from "@/lib/catalogo-service";
+import {
   computeProvasMerge,
   parseProvasCsv,
   type ProvaQuestaoCsv,
@@ -37,21 +42,35 @@ export interface ImportProvasCsvSummary {
 
 /**
  * Converte linhas validadas do CSV no formato de upsert para `gerador_revisao.provas_questoes`,
- * vinculando automaticamente `subtema_id` ao catálogo de 202 subtemas quando compatível.
+ * vinculando `subtema_id` estritamente pelo catálogo SPEC-009 (quando fornecido) ou fallback de mapa.
  */
 export function prepararLinhasProvasUpsert(
   items: ProvaQuestaoCsv[],
   slugToUuid: Map<string, string>,
+  catalogoDb?: readonly CatalogoDbRow[],
 ) {
   return items.map((item) => {
-    const matched = vincularSubtema({
-      grande_area: item.grande_area,
-      especialidade: item.especialidade,
-      tema_central: item.tema_central,
-      subtema: item.subtema,
-    });
-
-    const subtemaId = matched ? (slugToUuid.get(matched.slug) ?? null) : null;
+    let subtemaId: string | null = null;
+    if (catalogoDb && catalogoDb.length > 0) {
+      const matched = vincularSubtemaEstrito(
+        {
+          grande_area: item.grande_area,
+          especialidade: item.especialidade,
+          tema_central: item.tema_central,
+          subtema: item.subtema,
+        },
+        catalogoDb,
+      );
+      subtemaId = matched ? matched.id : null;
+    } else {
+      const matched = vincularSubtema({
+        grande_area: item.grande_area,
+        especialidade: item.especialidade,
+        tema_central: item.tema_central,
+        subtema: item.subtema,
+      });
+      subtemaId = matched ? (slugToUuid.get(matched.slug) ?? null) : null;
+    }
 
     return {
       chave_unica: item.chave_unica,
@@ -159,16 +178,12 @@ export async function importarProvasCsvParaAdmin(
   const merge = computeProvasMerge(parsed.validos, existingKeys);
   const toPersist = [...merge.novos, ...merge.atualizaveis];
 
-  const { data: subtemasRows } = await db
-    .from("subtemas_catalogo")
-    .select("id, slug");
+  const catalogoBanco = await carregarCatalogoBanco(db);
+  const slugToUuid = new Map<string, string>(
+    catalogoBanco.map((s) => [s.slug, s.id]),
+  );
 
-  const slugToUuid = new Map<string, string>();
-  for (const s of subtemasRows ?? []) {
-    slugToUuid.set(String(s.slug), String(s.id));
-  }
-
-  const rows = prepararLinhasProvasUpsert(toPersist, slugToUuid);
+  const rows = prepararLinhasProvasUpsert(toPersist, slugToUuid, catalogoBanco);
   const batchSize = 400;
 
   for (let i = 0; i < rows.length; i += batchSize) {

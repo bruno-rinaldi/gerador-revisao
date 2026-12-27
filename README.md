@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 5A Concluído** (App Web na Vercel `https://gerador-revisao.vercel.app` + Supabase `gerador_revisao` ativo + Auth Server-Only + `npm run admin:senha` + **Hoje `/`, 6 Grandes Áreas `/areas` e Importar `/importar` com prévia JSON/CSV funcionais** + `collector/` v4.0.1 e `pdf-extractor/` v2.0). Próximo marco: **Estágio 5B — Estatísticas & Provas, Agenda & Cronograma (`.ICS`), Regras de Bolso e E2E Playwright**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 5A + Contrato 3 (`SPEC-009`) Concluídos** (App Web na Vercel `https://gerador-revisao.vercel.app` + Supabase `gerador_revisao` ativo com 5 migrations + Catálogo Oficial `cronograma.pdf` de 199 tarefas gerido pelo Admin + **Hoje `/`, 6 Grandes Áreas `/areas` e Importar `/importar` funcionais** + `collector/` v4.0.1 e `pdf-extractor/` v2.0). Próximo marco: **Estágio 5B — Estatísticas & Provas, Agenda & Cronograma (`.ICS`), Regras de Bolso e E2E Playwright**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -136,7 +136,7 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 ### Configuração Inicial do Supabase (Somente Admin)
 Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
-1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql) e [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql) no **SQL Editor**.
+1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql), [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql) e [`0005_catalogo_contrato_spec009.sql`](./supabase/migrations/0005_catalogo_contrato_spec009.sql) no **SQL Editor**.
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
@@ -222,10 +222,9 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 3. No App Web (na tela **Hoje** `/` ou em **Importar** `/importar`), clique em **Processar minha fila** para consolidar seus lotes pendentes na tabela definitiva `respostas_usuario` com o mesmo motor de validação e deduplicação do upload JSON. *(Nesta fase inicial o disparo é manual por usuário; após testes em produção, poderá ser automatizado via Cron.)*
 4. Caso a internet oscile, o botão **MT** guarda apenas os pendentes de envio e sincroniza automaticamente na próxima questão (ou clicando em **Reenviar**). Você também pode importar um `.json` manualmente em **Importar** como backup.
 
-### 7.4 Atualizar Base Estatística de Provas Antigas (Admin — `SPEC-006`)
-1. Execute `pdf-extractor/` localmente sobre os PDFs desejados.
-2. Preencha externamente (planilha ou IA) as colunas finais (`grande_area`, `especialidade`, `tema_central`, `subtema`) usando `tags_estrategia` e `trecho_enunciado`.
-3. Em **Importar** (seção de Base de Provas visível ao Admin), envie o `.csv`, valide a prévia e confirme. A base fica imediatamente disponível em leitura para todos os usuários.
+### 7.4 Gerenciar Catálogo Oficial (`SPEC-009`) e Base de Provas (`SPEC-006` — Admin)
+1. **Catálogo da Trilha (`SPEC-009`):** em **Importar**, o Admin atualiza o arquivo único universal (`.csv` ou `.json`, originado de `cronograma.pdf`) com prévia antes de gravar — termos separados por `+` em `subtema_principal` viram tarefas distintas, numerais finais em `tema_central` são removidos automaticamente e itens ausentes viram `ativo = false` preservando todo o histórico. Qualquer usuário pode clicar em **Exportar Catálogo (`.CSV` / `.JSON`)** para usar como vocabulário controlado na classificação das provas.
+2. **Base de Provas (`SPEC-006`):** execute `pdf-extractor/` localmente sobre os PDFs desejados, classifique externamente usando o catálogo exportado e envie o `.csv` em **Importar** (seção de Base de Provas visível ao Admin). A base fica imediatamente disponível em leitura para todos os usuários.
 
 ### 7.5 Estudar no Painel (Módulos Estilo Google Apps)
 - **Hoje:** consulte os blocos prioritários que cabem na sua Agenda Fixa do dia (com justificativa clara do score) e marque concluídos.
@@ -303,7 +302,8 @@ Gerador_de_Revisão/
 │       ├── 0001_schema_gerador_revisao.sql    # 8 tabelas base + índices + RLS + is_admin() (exclusivo gerador_revisao)
 │       ├── 0002_seed_subtemas_catalogo.sql    # Seed idempotente dos 202 subtemas da Trilha ENARE
 │       ├── 0003_collector_token.sql           # Hash SHA-256 do Token Pessoal do coletor em perfis
-│       └── 0004_fila_ingestao_usuario.sql     # Fila individual de ingestão (processamento manual / futuro Cron)
+│       ├── 0004_fila_ingestao_usuario.sql     # Fila individual de ingestão (processamento manual / futuro Cron)
+│       └── 0005_catalogo_contrato_spec009.sql # Colunas subtema_secundario, aliases, ativo e updated_at (SPEC-009)
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)
@@ -327,6 +327,7 @@ Gerador_de_Revisão/
 | [`docs/specs/06-contrato-provas-pdf.md`](./docs/specs/06-contrato-provas-pdf.md) | **SPEC-006:** Contrato 2 — Provas antigas (`pdf-extractor/` → CSV → App) |
 | [`docs/specs/07-algoritmo-revisao-e-agenda.md`](./docs/specs/07-algoritmo-revisao-e-agenda.md) | **SPEC-007:** Algoritmo por 202 subtemas, pesos `45/35/20` e divisão sugerida |
 | [`docs/specs/08-modelo-dados-supabase.md`](./docs/specs/08-modelo-dados-supabase.md) | **SPEC-008:** Modelo de dados das 9 tabelas (incluindo fila) e políticas RLS (`gerador_revisao`) |
+| [`docs/specs/09-contrato-catalogo-trilha.md`](./docs/specs/09-contrato-catalogo-trilha.md) | **SPEC-009:** Contrato 3 — Catálogo Canônico Universal da Trilha (`cronograma.pdf`) |
 | [`docs/adr/0001..0005`](./docs/adr/0005-envio-direto-coletor-vercel-token-pessoal.md) | Decisões arquiteturais registradas |
 | [`supabase/README.md`](./supabase/README.md) | Roteiro de setup SQL, Auth e promoção de Admin no Supabase |
 | [`GEMINI.md`](./GEMINI.md) | Regras operacionais do repositório |

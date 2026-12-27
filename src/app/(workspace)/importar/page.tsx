@@ -1,3 +1,4 @@
+import { CatalogoTrilhaCard } from "@/components/catalogo-trilha-card";
 import { CollectorTokenCard } from "@/components/collector-token-card";
 import { ManualImportCards } from "@/components/manual-import-cards";
 import { QueueProcessCard } from "@/components/queue-process-card";
@@ -11,22 +12,36 @@ export default async function ImportarPage() {
   const { appUrl } = getServerEnv();
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: perfil }, resumoFila, countRespostas, countProvas] =
-    await Promise.all([
-      supabase
-        .from("perfis")
-        .select("collector_token_hash, collector_token_updated_at")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-      obterResumoFilaUsuario(supabase, user.id),
-      supabase
-        .from("respostas_usuario")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id),
-      supabase
-        .from("provas_questoes")
-        .select("id", { count: "exact", head: true }),
-    ]);
+  const [
+    { data: perfil },
+    resumoFila,
+    countRespostas,
+    countProvas,
+    countCatAtivos,
+    countCatInativos,
+  ] = await Promise.all([
+    supabase
+      .from("perfis")
+      .select("collector_token_hash, collector_token_updated_at")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    obterResumoFilaUsuario(supabase, user.id),
+    supabase
+      .from("respostas_usuario")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id),
+    supabase
+      .from("provas_questoes")
+      .select("id", { count: "exact", head: true }),
+    supabase
+      .from("subtemas_catalogo")
+      .select("id", { count: "exact", head: true })
+      .eq("ativo", true),
+    supabase
+      .from("subtemas_catalogo")
+      .select("id", { count: "exact", head: true })
+      .eq("ativo", false),
+  ]);
 
   const endpointUrl = `${appUrl}/api/coletor/respostas`;
 
@@ -37,8 +52,8 @@ export default async function ImportarPage() {
           Central de Importação
         </h1>
         <p className="mt-1 text-sm text-[#5f6368]">
-          Conecte o coletor automático, processe sua fila de respostas ou
-          importe arquivos manualmente com prévia.
+          Conecte o coletor automático, processe sua fila de respostas, gerencie
+          o catálogo da trilha ou importe arquivos manualmente com prévia.
         </p>
       </div>
 
@@ -52,6 +67,12 @@ export default async function ImportarPage() {
             ? String(perfil.collector_token_updated_at)
             : null
         }
+      />
+
+      <CatalogoTrilhaCard
+        isAdmin={user.role === "admin"}
+        ativosCount={countCatAtivos.count ?? 0}
+        inativosCount={countCatInativos.count ?? 0}
       />
 
       <ManualImportCards

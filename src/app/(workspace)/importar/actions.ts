@@ -3,6 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import {
+  previewCatalogoAdmin,
+  sincronizarCatalogoAdmin,
+  type PreviewCatalogoAdminResult,
+  type SyncCatalogoAdminSummary,
+} from "@/lib/catalogo-service";
+import {
   generateCollectorToken,
   hashCollectorToken,
 } from "@/lib/collector-token";
@@ -259,6 +265,66 @@ export async function confirmProvasCsvAction(
         err instanceof Error
           ? err.message
           : "Não foi possível gravar o CSV de provas.",
+    };
+  }
+}
+
+export interface CatalogoActionState {
+  error?: string;
+  success?: string;
+  preview?: PreviewCatalogoAdminResult;
+  summary?: SyncCatalogoAdminSummary;
+}
+
+export async function previewCatalogoAction(
+  rawContent: string,
+): Promise<CatalogoActionState> {
+  await requireAdmin();
+  if (!rawContent || rawContent.length > MAX_UPLOAD_CHARS) {
+    return { error: "Arquivo vazio ou acima do limite permitido (4 MB)." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const preview = await previewCatalogoAdmin(supabase, rawContent);
+    return { preview };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível analisar o arquivo do catálogo.",
+    };
+  }
+}
+
+export async function confirmCatalogoAction(
+  rawContent: string,
+): Promise<CatalogoActionState> {
+  await requireAdmin();
+  if (!rawContent || rawContent.length > MAX_UPLOAD_CHARS) {
+    return { error: "Arquivo vazio ou acima do limite permitido (4 MB)." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const summary = await sincronizarCatalogoAdmin(supabase, rawContent);
+
+    revalidatePath("/");
+    revalidatePath("/importar");
+    revalidatePath("/agenda");
+    revalidatePath("/estatisticas");
+
+    return {
+      summary,
+      success: `Catálogo oficial atualizado: ${summary.novos} novos, ${summary.atualizados} atualizados e ${summary.desativados} desativados (histórico preservado).`,
+    };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível sincronizar o catálogo no banco.",
     };
   }
 }
