@@ -471,6 +471,15 @@ export function HojeQueueBoard({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {bloco.tipo === "simulado" && (
+                      <Link
+                        href="/estatisticas#simulados"
+                        className="rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-2.5 py-1.5 text-xs font-medium text-[#6a1b9a] transition hover:bg-[#e9d5ff]"
+                      >
+                        Registrar Simulado →
+                      </Link>
+                    )}
+
                     {bloco.errosIds.length > 0 && (
                       <button
                         type="button"

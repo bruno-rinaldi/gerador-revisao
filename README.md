@@ -246,7 +246,7 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 - **Pomodoro Inteligente e Tema Claro/Escuro (barra superior):** inicie no app blocos de **45 a 50 min de foco** com **18 min de descanso** (gatilho automático na 1ª questão após 45 min via Tampermonkey ou notificação interativa em Teoria) e alterne a qualquer momento entre **tema claro e escuro** (Google Workspace Dark Mode, salvo no navegador sem piscar ao recarregar).
 - **Resetar Meu Histórico (`/importar`):** qualquer usuário pode zerar exclusivamente o próprio histórico de treinos/testes (exigindo digitar `RESETAR`), preservando a base de provas compartilhada, catálogo oficial, agenda, regras de bolso e token do coletor.
 - **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes, **Copiar IDs de Erros** e **Copiar Prompt Socrático** *(exclusivo Admin)* no painel lateral.
-- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Relatório expansível, Matriz de Quadrantes `65% / 500 questões`, Histórico de Evolução por snapshots, Erros de Execução, **Copiar IDs de Erros com filtro por Dia e Tópico**, e Predição Bayesiana por banca com seletor de **especialidade prestada** — iniciando por **Psiquiatria** e 12 principais de Acesso Direto — exibindo corte médio de **1ª fase** e **nota final** quando houver currículo/prática).
+- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Relatório expansível, Matriz de Quadrantes `65% / 500 questões`, Histórico de Evolução por snapshots + **Registro de Simulados e Provas na Íntegra — `P03`** com detalhamento opcional por Grande Área, Erros de Execução, **Copiar IDs de Erros com filtro por Dia e Tópico**, e Predição Bayesiana por banca com seletor de **especialidade prestada** — iniciando por **Psiquiatria** e 12 principais de Acesso Direto — exibindo corte médio de **1ª fase**, **nota final** e coluna *"Na própria banca"* integrada aos simulados registrados).
 - **Agenda & Cronograma:** configure provas-alvo, presets de **Semana Atípica** (*Padrão / Leve / Sprint Final*) com **reprojeção instantânea** dos 28 dias conforme os minutos disponíveis de cada dia, tamanho do bloco (`30/45/50 min`), meta diária de questões (`50`), marcos reais (início com *Simulado de Balizamento* e corte `18/09` de matéria nova), regime de descanso progressivo por terços e exportação `.ICS` / Google Calendar.
 - **Regras de Bolso:** registre e pesquise anotações rápidas vinculadas aos seus subtemas e motivos de erro.
 
@@ -324,7 +324,8 @@ Gerador_de_Revisão/
 │       ├── 0004_fila_ingestao_usuario.sql     # Fila individual de ingestão (processamento manual / futuro Cron)
 │       ├── 0005_catalogo_contrato_spec009.sql # Colunas subtema_secundario, aliases, ativo e updated_at (SPEC-009)
 │       ├── 0006_historico_evolucao_usuario.sql # Snapshots individuais de evolução (Acerto Geral × Nota Média Q1)
-│       └── 0007_fsrs_e_marcos_agenda.sql      # Estabilidade/Dificuldade FSRS e marcos da agenda (45 min, 18/09, terços)
+│       ├── 0007_fsrs_e_marcos_agenda.sql      # Estabilidade/Dificuldade FSRS e marcos da agenda (45 min, 18/09, terços)
+│       └── 0008_simulados_usuario.sql         # Registro individual de simulados/provas na íntegra (P03 — RLS)
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (extrair_provas.py + classificar_provas.py — SPEC-006/009)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)

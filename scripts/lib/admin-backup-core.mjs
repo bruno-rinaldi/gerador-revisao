@@ -64,6 +64,12 @@ export const TABELAS_BACKUP_CLI = [
     orderBy: ["id"],
     compartilhada: false,
   },
+  {
+    table: "simulados_usuario",
+    select: "*",
+    orderBy: ["id"],
+    compartilhada: false,
+  },
 ];
 
 /**

@@ -18,6 +18,10 @@ import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
 import { getHojeIso } from "@/lib/hoje-service";
 import type { ErroCopiavelItem } from "@/lib/erros-filter";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
+import {
+  mapSimuladoRow,
+  type SimuladoUsuarioItem,
+} from "@/lib/simulados-service";
 
 export type { ErroCopiavelItem } from "@/lib/erros-filter";
 import {
@@ -108,6 +112,8 @@ export interface AnaliseDesempenhoData {
   pontosQuadranteTemas: PontoQuadrante[];
   /** Bloco 3: histórico real de snapshots do usuário. */
   evolucaoSnapshots: SnapshotEvolucaoRow[];
+  /** Bloco 3/4 (P03): simulados e provas na íntegra lançados manualmente pelo usuário. */
+  simulados: SimuladoUsuarioItem[];
   /** Bloco 4: predição real apenas para bancas importadas em `provas_questoes`. */
   predicoesProvas: PredicaoBancaItem[];
   /** Radiografia complementar (Erros Teóricos vs. Erros de Execução + IDs copiáveis). */
@@ -345,6 +351,7 @@ export function calcularAnaliseDesempenho(params: {
   catalogo: readonly CatalogoDbRow[];
   provasAlvo: ProvaAlvoConfig[];
   snapshots: SnapshotEvolucaoRow[];
+  simulados?: SimuladoUsuarioItem[];
 }): AnaliseDesempenhoData {
   const bySubId = new Map(params.catalogo.map((c) => [c.id, c]));
 
@@ -584,6 +591,24 @@ export function calcularAnaliseDesempenho(params: {
       }
     }
 
+    // P03: integra resultados de simulados/provas na íntegra feitos em papel para a própria banca
+    const instNorm = instituicao.trim().toLowerCase().replace(/-/g, " ");
+    for (const sim of params.simulados ?? []) {
+      const simLow = sim.banca.trim().toLowerCase();
+      const simNorm = simLow.replace(/-/g, " ");
+      const matchBanca =
+        simNorm === instNorm ||
+        simNorm.includes(instNorm) ||
+        instNorm.includes(simNorm) ||
+        perfilCfg.aliases.some(
+          (al) => al && (simLow.includes(al) || simNorm.includes(al)),
+        );
+      if (matchBanca) {
+        propriaTotal += sim.total_questoes;
+        propriaAcertos += sim.total_acertos;
+      }
+    }
+
     // Incidência por tema dentro desta banca
     const temaCountBanca = new Map<
       string,
@@ -762,6 +787,9 @@ export function calcularAnaliseDesempenho(params: {
     pontosQuadranteTemas,
     evolucaoSnapshots: [...params.snapshots].sort((a, b) =>
       a.data_snapshot.localeCompare(b.data_snapshot),
+    ),
+    simulados: [...(params.simulados ?? [])].sort((a, b) =>
+      a.data_realizacao.localeCompare(b.data_realizacao),
     ),
     predicoesProvas,
     motivosErro,
@@ -980,6 +1008,7 @@ export async function carregarAnaliseDesempenhoUsuario(
     provasRows,
     { data: configRow },
     { data: snapshotsRows },
+    simuladosResult,
   ] = await Promise.all([
     carregarCatalogoBanco(db),
     fetchAllSupabaseRows((from, to) =>
@@ -1014,6 +1043,14 @@ export async function carregarAnaliseDesempenhoUsuario(
       .select("data_snapshot, total_respostas, acerto_geral_pct, nota_media_q1_pct")
       .eq("user_id", userId)
       .order("data_snapshot", { ascending: true })
+      .limit(180),
+    db
+      .from("simulados_usuario")
+      .select(
+        "id, data_realizacao, banca, ano, titulo, total_questoes, total_acertos, tempo_minutos, acertos_por_area, observacoes",
+      )
+      .eq("user_id", userId)
+      .order("data_realizacao", { ascending: true })
       .limit(180),
   ]);
 
@@ -1055,12 +1092,20 @@ export async function carregarAnaliseDesempenhoUsuario(
         : null,
   }));
 
+  const simulados: SimuladoUsuarioItem[] =
+    !simuladosResult.error && Array.isArray(simuladosResult.data)
+      ? simuladosResult.data.map((row) =>
+          mapSimuladoRow(row as Record<string, unknown>),
+        )
+      : [];
+
   return calcularAnaliseDesempenho({
     respostas,
     provas,
     catalogo,
     provasAlvo,
     snapshots,
+    simulados,
   });
 }
 

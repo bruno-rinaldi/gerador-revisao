@@ -17,7 +17,8 @@ export interface TabelaBackupSpec {
     | "agenda_itens_usuario"
     | "regras_bolso_usuario"
     | "fila_ingestao_usuario"
-    | "historico_evolucao_usuario";
+    | "historico_evolucao_usuario"
+    | "simulados_usuario";
   select: string;
   orderBy: readonly string[];
   compartilhada: boolean;
@@ -84,6 +85,12 @@ export const TABELAS_BACKUP_ADMIN: readonly TabelaBackupSpec[] = [
   },
   {
     table: "historico_evolucao_usuario",
+    select: "*",
+    orderBy: ["id"],
+    compartilhada: false,
+  },
+  {
+    table: "simulados_usuario",
     select: "*",
     orderBy: ["id"],
     compartilhada: false,

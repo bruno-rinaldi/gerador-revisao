@@ -20,8 +20,8 @@
 - [x] **P01 — Backup da base de dados pelo Admin** *(Concluído em 2026-12-27 · branch `feat/p01-backup-admin`)*
   - **Entregue:** botão no painel Admin (`/admin/usuarios` → `GET /api/admin/backup` compactado em `.json.gz` com SHA-256 para respeitar os limites de 4,5 MB da Vercel e paginação sequencial no Supabase Free Tier) **+** comando local de console `npm run admin:backup` (`scripts/backup-admin.mjs`, salvando direto em `backups/AAAA-MM-DD_backup_gerador_revisao.json[.gz]` sem passar pela Vercel, pasta ignorada no `.gitignore`), omitindo `collector_token_hash` por segurança.
 
-- [ ] **P03 — Registro de Simulados e Provas na Íntegra (Domingos)**
-  - **Objetivo:** tela/modal leve para lançar resultados de simulados/provas feitos em papel (banca, ano, acertos por Grande Área, nota total e tempo gasto), integrando esses resultados à curva de **Evolução** e ao indicador *"Na própria banca"* em `/estatisticas`. Na agenda e em fila prioritária em hoje (após P15) os simulados e prova antiga devem constar como "SIMULADO" no lugar de "GRANDE AREA"
+- [x] **P03 — Registro de Simulados e Provas na Íntegra (Domingos)** *(Concluído em 2026-12-27 · branch `feat/p03-registro-simulados`)*
+  - **Entregue:** migration `0008_simulados_usuario.sql` (`gerador_revisao.simulados_usuario` com RLS individual, também incluída no backup `P01`), serviço/validação `src/lib/simulados-service.ts`, modal leve **`+ Registrar Simulado`** e histórico em `/estatisticas` (com detalhamento opcional por 6 Grandes Áreas), plotagem integrada na curva de **Evolução** (marcadores roxos), soma automática no indicador **"Na própria banca"** e atalho direto **`Registrar Simulado →`** no card de Simulado em **Hoje (`/`)**. Na agenda e em fila prioritária em hoje (após P15) os simulados e prova antiga devem constar como "SIMULADO" no lugar de "GRANDE AREA"
 
 - [ ] **P04 — Meta diária de questões ao vivo em Hoje (`/`)**
   - **Objetivo:** exibir no KPI principal de **Hoje** quantas questões já foram consolidadas **hoje** frente à meta diária configurada (ex.: `34 / 50 q hoje`), com barra de progresso independente da meta de blocos.
