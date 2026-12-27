@@ -188,6 +188,60 @@ class TestClassificarProvasSpec009(unittest.TestCase):
             rows = list(csv.DictReader(f, delimiter=";"))
             self.assertEqual(rows[0]["subtema"], "Principios e Diretrizes do SUS")
 
+    def test_resgata_pendente_usando_enunciado_completo_e_alternativas_do_pdf(self):
+        entrada_csv = os.path.join(self.tmpdir.name, "unicamp.csv")
+        saida_csv = os.path.join(self.tmpdir.name, "unicamp_cls.csv")
+
+        with open(entrada_csv, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=COLUNAS_SPEC_006, delimiter=";")
+            writer.writeheader()
+            writer.writerow({
+                "questao_num": "7",
+                "id_questao": "4000888777",
+                "ano": "2026",
+                "uf": "SP",
+                "instituicao": "UNICAMP",
+                "modalidade": "",
+                "esfera": "",
+                "nivel": "",
+                "gabarito": "B",
+                "anulada": "false",
+                "tags_estrategia": "Tratamento",
+                "trecho_enunciado": "Assinale a alternativa correta para a conduta inicial.",
+                "grande_area": "",
+                "especialidade": "",
+                "tema_central": "",
+                "subtema": "",
+            })
+
+        # Sem texto completo do PDF fica pendente
+        res_sem_pdf = classificar_csv_arquivo(entrada_csv, saida_csv, self.catalogo)
+        self.assertEqual(res_sem_pdf["pendentes"], 1)
+
+        # Com enunciado completo + alternativas do PDF é classificada segundo SPEC-009
+        blocos_pdf = {
+            "7": (
+                "Gestante de 32 semanas apresenta pressão arterial de 170x110 mmHg, "
+                "plaquetopenia e elevação de transaminases (síndrome HELLP).\n"
+                "A) Observação ambulatorial.\n"
+                "B) Sulfato de magnésio para profilaxia de eclâmpsia e estabilização.\n"
+                "C) Apenas dieta hipossódica.\n"
+                "D) Alta hospitalar."
+            )
+        }
+        res_com_pdf = classificar_csv_arquivo(
+            entrada_csv,
+            saida_csv,
+            self.catalogo,
+            blocos_pdf_completos=blocos_pdf,
+        )
+        self.assertEqual(res_com_pdf["classificadas"], 1)
+        self.assertEqual(res_com_pdf["pendentes"], 0)
+        with open(saida_csv, "r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f, delimiter=";"))
+            self.assertEqual(rows[0]["grande_area"], "Ginecologia e Obstetrícia")
+            self.assertEqual(rows[0]["subtema"], "Síndromes Hipertensivas da Gestação")
+
 
 if __name__ == "__main__":
     unittest.main()

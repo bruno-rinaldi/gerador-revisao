@@ -21,7 +21,14 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from extrair_provas import COLUNAS_SPEC_006
+from extrair_provas import (
+    COLUNAS_SPEC_006,
+    PADRAO_ADMIN,
+    PADRAO_RUIDO,
+    extrair_texto_pdf,
+    normalizar_ligaduras,
+    separar_gabarito,
+)
 
 STOPWORDS = {
     "a", "as", "o", "os", "um", "uma", "uns", "umas", "de", "da", "do", "das",
@@ -283,14 +290,70 @@ def _inferir_grande_area_parcial(tags_norm: str, enun_norm: str) -> Tuple[str, s
     return (melhor[1], melhor[2]) if melhor[0] >= 3 else ("", "")
 
 
+def extrair_blocos_completos_pdf(caminho_pdf: str) -> Dict[str, str]:
+    """Extrai mapa questao_num -> enunciado completo + alternativas direto do PDF (sem PII)."""
+    texto = normalizar_ligaduras(extrair_texto_pdf(caminho_pdf))
+    corpo, _ = separar_gabarito(texto)
+    corpo = re.sub(r"Quest[ãa]o\s*\n\s*(\d+)\b", r"Questão \1", corpo)
+    partes = re.split(r"(?m)^Quest[ãa]o\s+(\d+)\s*$", corpo)
+
+    blocos: Dict[str, str] = {}
+    if len(partes) < 3:
+        return blocos
+
+    for i in range(1, len(partes), 2):
+        num = partes[i].strip()
+        bloco = partes[i + 1]
+        if not re.search(
+            r"(20[0-3]\d|Resid[êe]ncia|Acesso Direto|N[ãa]o se aplica)",
+            bloco[:600],
+            re.IGNORECASE,
+        ):
+            continue
+
+        linhas_raw = [l.strip() for l in bloco.splitlines() if l.strip()]
+        linhas = [l for l in linhas_raw if not PADRAO_RUIDO.match(l)]
+
+        idx_apos_admin = 0
+        for idx in range(min(len(linhas), 14)):
+            if PADRAO_ADMIN.search(linhas[idx]) and len(linhas[idx]) <= 130:
+                idx_apos_admin = idx + 1
+            else:
+                break
+
+        texto_limpo = "\n".join(linhas[idx_apos_admin:])
+        texto_limpo = re.sub(r"\b400\d{7}\b", "", texto_limpo)
+        texto_limpo = re.sub(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b", "", texto_limpo)
+        blocos[num] = texto_limpo.strip()
+
+    return blocos
+
+
+def localizar_pdf_correspondente(caminho_csv: str, pasta_pdfs: str) -> Optional[str]:
+    if not pasta_pdfs or not os.path.isdir(pasta_pdfs):
+        return None
+    base = os.path.splitext(os.path.basename(caminho_csv))[0]
+    base = re.sub(r"^\d{4}-\d{2}-\d{2}[_\-\s]+", "", base)
+    base = re.sub(r"[_\-\s]+classificad[oa]$", "", base, flags=re.IGNORECASE)
+    chave_csv = re.sub(r"[^a-z0-9]", "", normalizar_texto(base))
+
+    for pdf in glob.glob(os.path.join(pasta_pdfs, "*.pdf")):
+        p_base = os.path.splitext(os.path.basename(pdf))[0]
+        chave_pdf = re.sub(r"[^a-z0-9]", "", normalizar_texto(p_base))
+        if chave_pdf == chave_csv:
+            return pdf
+    return None
+
+
 def classificar_registro(
     registro: Dict[str, str],
     catalogo: Sequence[Dict[str, Any]],
     min_score: float = 3.0,
+    texto_extra: str = "",
 ) -> Dict[str, str]:
     """Classifica um único registro de questão usando exclusivamente o vocabulário SPEC-009."""
     tags = registro.get("tags_estrategia", "") or ""
-    enunciado = registro.get("trecho_enunciado", "") or ""
+    enunciado = ((registro.get("trecho_enunciado", "") or "") + " " + (texto_extra or "")).strip()
 
     tags_norm = normalizar_texto(tags)
     enun_norm = normalizar_texto(enunciado)
@@ -372,6 +435,7 @@ def classificar_csv_arquivo(
     instituicao_padrao: Optional[str] = None,
     sobrescrever: bool = False,
     min_score: float = 3.0,
+    blocos_pdf_completos: Optional[Dict[str, str]] = None,
 ) -> Dict[str, int]:
     """Lê um CSV bruto (SPEC-006 ou legado), pré-classifica e grava no formato SPEC-006."""
     inst_fallback = instituicao_padrao or normalizar_instituicao_arquivo(caminho_entrada)
@@ -422,6 +486,21 @@ def classificar_csv_arquivo(
             classificadas += 1
         else:
             cls = classificar_registro(row_spec, catalogo, min_score=min_score)
+            # 2º passe: se ficou pendente ou parcial, usa enunciado completo + alternativas do PDF
+            if (not cls["grande_area"] or not cls["subtema"]) and blocos_pdf_completos:
+                bloco_full = blocos_pdf_completos.get(questao_num, "")
+                if bloco_full:
+                    cls_full = classificar_registro(
+                        row_spec,
+                        catalogo,
+                        min_score=max(2.0, min_score - 0.5),
+                        texto_extra=bloco_full,
+                    )
+                    if cls_full["grande_area"] and cls_full["subtema"]:
+                        cls = cls_full
+                    elif cls_full["grande_area"] and not cls["grande_area"]:
+                        cls = cls_full
+
             row_spec["grande_area"] = cls["grande_area"]
             row_spec["especialidade"] = cls["especialidade"]
             row_spec["tema_central"] = cls["tema_central"]
@@ -477,6 +556,11 @@ def main() -> None:
         help="Pontuação mínima de confiança para atribuir subtema (padrão: 3.0).",
     )
     parser.add_argument(
+        "--pdfs",
+        default="",
+        help="Pasta opcional com os PDFs originais (ex.: entrada) para reler enunciado completo + alternativas de pendentes/parciais.",
+    )
+    parser.add_argument(
         "--sobrescrever",
         action="store_true",
         help="Reclassifica também linhas que já tenham classificação manual.",
@@ -507,12 +591,19 @@ def main() -> None:
         nome_limpo = re.sub(r"\s+", "_", nome_limpo.strip().lower())
         destino = os.path.join(args.saida, f"{hoje}_{nome_limpo}_classificado.csv")
 
+        blocos_pdf: Optional[Dict[str, str]] = None
+        if args.pdfs:
+            pdf_match = localizar_pdf_correspondente(arq, args.pdfs)
+            if pdf_match:
+                blocos_pdf = extrair_blocos_completos_pdf(pdf_match)
+
         res = classificar_csv_arquivo(
             arq,
             destino,
             catalogo,
             sobrescrever=args.sobrescrever,
             min_score=args.min_score,
+            blocos_pdf_completos=blocos_pdf,
         )
         tot_q += res["total"]
         tot_cls += res["classificadas"]

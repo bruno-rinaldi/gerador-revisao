@@ -15,8 +15,9 @@ python -m pip install -r requirements.txt
 # 1. Coloque os PDFs em pdf-extractor\entrada\ e extraia para CSV:
 python extrair_provas.py
 
-# 2. Pré-classifique em lote usando o catálogo oficial exportado do app (CSV ou JSON):
-python classificar_provas.py --catalogo ..\resources\2026-12-27_catalogo_cronograma.csv --entrada saida --saida classificados
+# 2. Pré-classifique em lote usando o catálogo oficial exportado do app (CSV ou JSON).
+#    Passe `--pdfs entrada` para reler enunciado completo + alternativas dos PDFs nas pendentes/parciais:
+python classificar_provas.py --catalogo ..\resources\2026-12-27_catalogo_cronograma.csv --entrada saida --saida classificados --pdfs entrada
 ```
 
 - Os CSVs extraídos são salvos em `pdf-extractor\saida\AAAA-MM-DD_<banca>.csv`.

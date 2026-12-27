@@ -196,7 +196,7 @@ python -m pip install -r requirements.txt
 python extrair_provas.py
 
 # 2. (Opcional) Pré-classifique em lote com o catálogo oficial SPEC-009 exportado em /importar:
-python classificar_provas.py --catalogo <caminho-do-catalogo.csv> --entrada saida --saida classificados
+python classificar_provas.py --catalogo <caminho-do-catalogo.csv> --entrada saida --saida classificados --pdfs entrada
 ```
 
 Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-extractor\saida\AAAA-MM-DD_<banca>.csv` e o pré-classificador grava `pdf-extractor\classificados\AAAA-MM-DD_<banca>_classificado.csv` já no cabeçalho oficial da [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md) alinhado aos subtemas ativos da [`SPEC-009`](./docs/specs/09-contrato-catalogo-trilha.md).
