@@ -1,11 +1,12 @@
-import { ModulePlaceholder } from "@/components/module-placeholder";
+import { AgendaWorkspace } from "@/components/agenda-workspace";
+import { carregarPainelAgenda } from "@/lib/agenda-service";
+import { requireUser } from "@/lib/auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default function AgendaPage() {
-  return (
-    <ModulePlaceholder
-      title="Agenda & Cronograma"
-      description="Agenda Fixa, divisão Revisão × Estudo Novo com sugestão inteligente, prioridades de provas-alvo, janela de 28 dias e exportação .ICS."
-      stage="Estágio 5"
-    />
-  );
+export default async function AgendaPage() {
+  const user = await requireUser();
+  const supabase = await createSupabaseServerClient();
+  const painel = await carregarPainelAgenda(supabase, user.id);
+
+  return <AgendaWorkspace painel={painel} />;
 }

@@ -1,11 +1,12 @@
-import { ModulePlaceholder } from "@/components/module-placeholder";
+import { EstatisticasDashboard } from "@/components/estatisticas-dashboard";
+import { requireUser } from "@/lib/auth";
+import { carregarEstatisticasUsuario } from "@/lib/estatisticas-service";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default function EstatisticasPage() {
-  return (
-    <ModulePlaceholder
-      title="Estatísticas & Provas"
-      description="Incidência real por banca (base CSV compartilhada), Matriz de Quadrantes (65% / 500 questões), evolução e predição personalizada."
-      stage="Estágio 5"
-    />
-  );
+export default async function EstatisticasPage() {
+  const user = await requireUser();
+  const supabase = await createSupabaseServerClient();
+  const data = await carregarEstatisticasUsuario(supabase, user.id);
+
+  return <EstatisticasDashboard data={data} />;
 }

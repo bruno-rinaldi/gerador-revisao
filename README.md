@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 5A + Contrato 3 (`SPEC-009`) Concluídos** (App Web na Vercel `https://gerador-revisao.vercel.app` + Supabase `gerador_revisao` ativo com 5 migrations + Catálogo Oficial `cronograma.pdf` de 199 tarefas gerido pelo Admin + **Hoje `/`, 6 Grandes Áreas `/areas` e Importar `/importar` funcionais** + `collector/` v4.0.1 e `pdf-extractor/` v2.0). Próximo marco: **Estágio 5B — Estatísticas & Provas, Agenda & Cronograma (`.ICS`), Regras de Bolso e E2E Playwright**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 5 Concluído (v1 Completa em Produção)** — App Web completo na Vercel (`https://gerador-revisao.vercel.app`) + Supabase `gerador_revisao` (5 migrations) + Auth Server-Only + `npm run admin:senha` + todos os 6 módulos do Workspace Google Apps (**Hoje**, **6 Grandes Áreas**, **Importar**, **Estatísticas & Provas**, **Agenda & Cronograma + `.ICS`** e **Regras de Bolso**) + `collector/` v4.0.1 e `pdf-extractor/` v2.0. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -158,7 +158,7 @@ Na **Vercel**, cadastre as mesmas variáveis com `APP_URL=https://gerador-revisa
 
 ## 6. Guia do Usuário — Como Iniciar o Sistema
 
-> *Nota de ciclo de vida: o App Web (Auth, `/admin/usuarios`, **Hoje `/`, 6 Grandes Áreas `/areas`, Importar `/importar`**, API de fila e `npm run admin:senha`), o coletor [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e o extrator [`pdf-extractor/extrair_provas.py`](./pdf-extractor/extrair_provas.py) já estão **operacionais em produção** (`https://gerador-revisao.vercel.app`); os módulos `/estatisticas`, `/agenda` e `/regras` entram no **Estágio 5B** ([`docs/STATUS.md`](./docs/STATUS.md)).*
+> *Nota de ciclo de vida: todos os módulos do App Web (**Hoje**, **6 Grandes Áreas**, **Importar**, **Estatísticas & Provas**, **Agenda & Cronograma + `.ICS`**, **Regras de Bolso**, `/admin/usuarios`, APIs e `npm run admin:senha`), o coletor [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e o extrator [`pdf-extractor/extrair_provas.py`](./pdf-extractor/extrair_provas.py) estão **operacionais em produção** (`https://gerador-revisao.vercel.app`).*
 
 ### 6.1 Primeiro Acesso na Web (Usuário Convidado)
 1. Aguarde o convite enviado pelo Admin para o seu e-mail.

@@ -1,7 +1,7 @@
 # Status do Projeto — Gerador de Revisão
 
 > **Última atualização:** 2026-12-27
-> **Estágio atual:** **Estágio 5A + Contrato 3 (`SPEC-009`) Concluídos** — Migration `0005` aplicada no Supabase remoto com catálogo universal de **199 tarefas ativas** de `cronograma.pdf`, exportação `.CSV`/`.JSON`, upload com prévia do Admin, vínculo estrito (`codigo → subtema_principal → aliases → null`) e novo visual de **Hoje (`/`)**. Próximo: **Estágio 5B (`/estatisticas`, `/agenda` + `.ICS`, `/regras` e E2E Playwright)**.
+> **Estágio atual:** **Estágio 5 Concluído (v1 Completa)** — Todos os 6 módulos do Workspace Google Apps (`/` Hoje, `/areas`, `/importar`, `/estatisticas`, `/agenda` + `.ICS`, `/regras`) + `/admin/usuarios` + Contrato 3 (`SPEC-009` com 199 tarefas de `cronograma.pdf`) + Coletor `v4.0.1` + Extrator Python `v2.0` implementados e validados. Próxima evolução futura (pós-testes reais): automação da fila `fila_ingestao_usuario` via Vercel Cron.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.
@@ -22,14 +22,20 @@
   - Migration `supabase/migrations/0005_catalogo_contrato_spec009.sql` aplicada no Supabase remoto (`199` tarefas ativas de `resources/cronograma.pdf`, `116` antigas preservadas com `ativo = false`).
   - `src/lib/parsers/catalogo-trilha.ts` + `src/lib/catalogo-service.ts` + `GET /api/catalogo/export` + `src/components/catalogo-trilha-card.tsx` + `tests/unit/catalogo-trilha.test.ts` (6 testes TDD).
   - Página **Hoje (`/`)**: título = `subtema_principal` (desdobrado por `+`), subtítulo = `tema_central` sem numeral final, Grande Área em CAIXA ALTA com 6 cores exclusivas e aviso `"Tarefas iniciais. Resolva questões para atualizar."` quando `totalRespostas === 0`.
+- [x] **Estágio 5B (Estatísticas, Agenda 28d/`.ICS`, Regras de Bolso e E2E):**
+  - `/estatisticas`: Matriz de Quadrantes (`65% / 500 questões`), radiografia de erros `[1]..[5]`, evolução semanal, top fraquezas e incidência nas provas compartilhadas (`src/lib/estatisticas-service.ts` + `src/components/estatisticas-dashboard.tsx`).
+  - `/agenda`: configuração individual de provas-alvo + pesos, Agenda Fixa semanal, modo da trilha, divisão Revisão × Estudo Novo com sugestão automática, cadernos ignorados, projeção de 28 dias e download `.ICS` em `GET /api/agenda/ics` (`src/lib/agenda-service.ts` + `src/components/agenda-workspace.tsx`).
+  - `/regras`: CRUD completo estilo Google Keep em `regras_bolso_usuario` com busca e filtro por Grande Área (`src/lib/regras-service.ts` + `src/components/regras-bolso-board.tsx`).
+  - Testes TDD (`tests/unit/bloco-5b.test.ts`) + E2E Playwright ampliado (`tests/e2e/auth.spec.ts`).
 
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
-- **Estágio 3:** ~~Núcleo puro em TDD (`src/lib/`) + Seed SQL dos 202 subtemas~~ *(Concluído)*
-- **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python)~~ *(Concluído)*
-- **Estágio 5A:** ~~Telas diárias funcionais (`/importar`, `/` Hoje e `/areas`) + Infra Produção (Supabase + Vercel)~~ *(Concluído)*
-- **Estágio 5B (Próximo):** `/estatisticas` (Matriz de Quadrantes + Incidência), `/agenda` (Agenda Fixa + Provas-alvo + 28d + `.ICS`), `/regras` (Regras de Bolso estilo Keep) e testes E2E Playwright.
+- **Estágio 3:** ~~Núcleo puro em TDD (`src/lib/`) + Seed SQL~~ *(Concluído)*
+- **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
+- **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
+- **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
+- **Próximo (Opcional / Pós-testes reais):** automação da fila `fila_ingestao_usuario` via Vercel Cron e classificação/carga dos 12 CSVs de `resources/provas-csv/`.
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

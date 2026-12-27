@@ -5,6 +5,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Estágio 5B concluído (v1 Completa — `/estatisticas`, `/agenda` + `.ICS`, `/regras` e E2E):**
+  - `src/lib/estatisticas-service.ts` + `src/components/estatisticas-dashboard.tsx`: Matriz de Quadrantes (`65% / 500q`), radiografia de erros `[1]..[5]`, evolução semanal, top fraquezas e incidência das provas compartilhadas cruzada com o desempenho do usuário.
+  - `src/lib/agenda-service.ts` + `src/components/agenda-workspace.tsx` + `src/app/(workspace)/agenda/actions.ts` + `GET /api/agenda/ics`: Agenda Fixa semanal, provas-alvo + pesos, modo da trilha, divisão Revisão × Estudo Novo com sugestão automática, projeção de 28 dias e exportação RFC-5545 `.ICS`.
+  - `src/lib/regras-service.ts` + `src/components/regras-bolso-board.tsx` + `src/app/(workspace)/regras/actions.ts`: Regras de Bolso estilo Google Keep com CRUD completo, busca e filtros.
+  - Suíte TDD `tests/unit/bloco-5b.test.ts` (4 testes) + `tests/e2e/auth.spec.ts` ampliado para todas as rotas e endpoints protegidos.
 - **Contrato 3 (`SPEC-009` — Catálogo Canônico Universal da Trilha `cronograma.pdf`):**
   - Migration `supabase/migrations/0005_catalogo_contrato_spec009.sql` (`subtema_secundario`, `aliases`, `ativo`, `updated_at`) aplicada no Supabase remoto com 199 tarefas ativas de `resources/cronograma.pdf` (preservando 116 antigos como `ativo = false`).
   - `src/lib/parsers/catalogo-trilha.ts` (`limparNumeralTemaCentral`, desdobramento por `+`, parser/exportador CSV e JSON) + `src/lib/catalogo-service.ts` (`vincularSubtemaEstrito`, `previewCatalogoAdmin`, `sincronizarCatalogoAdmin`) + `tests/unit/catalogo-trilha.test.ts` (6 testes TDD).
