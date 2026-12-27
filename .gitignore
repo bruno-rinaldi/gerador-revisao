@@ -49,6 +49,7 @@ resources/versão original/
 # Pastas de trabalho local do extrator Python (PDFs grandes e CSVs gerados)
 pdf-extractor/entrada/
 pdf-extractor/saida/
+pdf-extractor/classificados/
 pdf-extractor/__pycache__/
 
 # Sistema Operacional / IDEs

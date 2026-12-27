@@ -37,6 +37,9 @@
   - `src/lib/estatisticas-service.ts` + `src/components/estatisticas-dashboard.tsx`: suavização Bayesiana (`m = 5`), perfis calibrados das bancas e fallback por `caderno_nome` para *"Na própria banca"* (mantendo estritamente zero dados fictícios).
   - `src/lib/prompt-socratico.ts`, `src/lib/hoje-service.ts`, `src/components/hoje-queue-board.tsx`, `src/lib/areas-view-service.ts` e `src/components/areas-tree-explorer.tsx`: persistência FSRS ao concluir blocos, alertas `⚠ Execução` / `⚠ Base teórica`, e ações **Copiar IDs de Erros** + **Prompt Socrático** (6 turnos blindados, zero dependência de API externa) + `tests/unit/etapa-b-fsrs.test.ts`.
 
+- [x] **Pré-Classificador em Lote (`pdf-extractor/classificar_provas.py`):**
+  - Utilitário Python stdlib (zero dependências extras) guiado pelo catálogo oficial `SPEC-009` (`.csv` ou `.json`) que converte CSVs extraídos (`SPEC-006`) ou legados para o contrato `SPEC-006 v1.0`, preservando linhas já classificadas manualmente e validado por `pdf-extractor/test_classificar_provas.py` (6 testes TDD).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*

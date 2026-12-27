@@ -185,18 +185,21 @@ Acesse **`http://localhost:3000`** no navegador.
 3. No App Web, abra **Importar**, clique em **Gerar Token Pessoal** e copie o **Token (`gr_...`)** e a **URL do Endpoint** (`http://localhost:3000/api/coletor/respostas` em desenvolvimento ou `https://gerador-revisao.vercel.app/api/coletor/respostas` em produção).
 4. Na plataforma de questões, clique no botão **MT** → **⚙ Config**, escolha o preset **Produção (Vercel)** ou **Local (localhost)**, cole seu Token e salve. *(Pode repetir com o mesmo token em múltiplos dispositivos; seus dados nunca se misturam com os de outros usuários.)*
 
-### 6.4 Executar o Extrator de Provas PDF (`pdf-extractor/` — Admin)
+### 6.4 Executar o Extrator e Pré-Classificador de Provas (`pdf-extractor/` — Admin)
 No **PowerShell**, dentro da pasta `pdf-extractor/`:
 
 ```powershell
 cd pdf-extractor
 python -m pip install -r requirements.txt
 
-# Coloque os PDFs em pdf-extractor\entrada\ e execute:
+# 1. Coloque os PDFs em pdf-extractor\entrada\ e gere CSVs leves (SPEC-006):
 python extrair_provas.py
+
+# 2. (Opcional) Pré-classifique em lote com o catálogo oficial SPEC-009 exportado em /importar:
+python classificar_provas.py --catalogo <caminho-do-catalogo.csv> --entrada saida --saida classificados
 ```
 
-Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-extractor\saida\AAAA-MM-DD_<banca>.csv` já no cabeçalho oficial da [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md).
+Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-extractor\saida\AAAA-MM-DD_<banca>.csv` e o pré-classificador grava `pdf-extractor\classificados\AAAA-MM-DD_<banca>_classificado.csv` já no cabeçalho oficial da [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md) alinhado aos subtemas ativos da [`SPEC-009`](./docs/specs/09-contrato-catalogo-trilha.md).
 
 ---
 
@@ -224,7 +227,7 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 
 ### 7.4 Gerenciar Catálogo Oficial (`SPEC-009`) e Base de Provas (`SPEC-006` — Admin)
 1. **Catálogo da Trilha (`SPEC-009`):** em **Importar**, o Admin atualiza o arquivo único universal (`.csv` ou `.json`, originado de `cronograma.pdf`) com prévia antes de gravar — termos separados por `+` em `subtema_principal` viram tarefas distintas, numerais finais em `tema_central` são removidos automaticamente e itens ausentes viram `ativo = false` preservando todo o histórico. Qualquer usuário pode clicar em **Exportar Catálogo (`.CSV` / `.JSON`)** para usar como vocabulário controlado na classificação das provas.
-2. **Base de Provas (`SPEC-006`):** execute `pdf-extractor/` localmente sobre os PDFs desejados, classifique externamente usando o catálogo exportado e envie o `.csv` em **Importar** (seção de Base de Provas visível ao Admin). A base fica imediatamente disponível em leitura para todos os usuários.
+2. **Base de Provas (`SPEC-006`):** execute `extrair_provas.py` localmente sobre os PDFs desejados, rode `classificar_provas.py` usando o catálogo exportado (`SPEC-009`) para pré-classificar em lote (revisando eventuais pendentes na planilha) e envie o `.csv` final em **Importar** (seção de Base de Provas visível ao Admin). A base fica imediatamente disponível em leitura para todos os usuários.
 
 ### 7.5 Estudar no Painel (Módulos Estilo Google Apps)
 - **Hoje:** consulte os blocos prioritários (padrão `45 min`) que cabem na sua Agenda Fixa do dia — com justificativa do score FSRS, alertas de *Execução* / *Base teórica*, botões rápidos **Copiar IDs** (para refazer os erros direto no banco de questões) e **Prompt Socrático** (prompt blindado de 6 turnos para colar na IA de sua preferência, sem API paga) — e marque concluídos.
@@ -307,7 +310,7 @@ Gerador_de_Revisão/
 │       ├── 0006_historico_evolucao_usuario.sql # Snapshots individuais de evolução (Acerto Geral × Nota Média Q1)
 │       └── 0007_fsrs_e_marcos_agenda.sql      # Estabilidade/Dificuldade FSRS e marcos da agenda (45 min, 18/09, terços)
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
-├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
+├── pdf-extractor/                             # Utilitário Python isolado (extrair_provas.py + classificar_provas.py — SPEC-006/009)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)
 └── resources/                                 # Referências de entrada (arquivos pessoais ignorados no Git)
 ```

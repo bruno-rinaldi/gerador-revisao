@@ -5,6 +5,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Pré-Classificador em Lote (`pdf-extractor/classificar_provas.py` — v2.1):**
+  - Pré-classificação determinística em Python stdlib guiada pelo catálogo oficial `SPEC-009` (`.csv` ou `.json`), com pontuação IDF por raridade, expansão de siglas médicas, compatibilidade com CSVs legados e `SPEC-006`, preservação de revisões manuais (`--sobrescrever` opcional) e suíte TDD `pdf-extractor/test_classificar_provas.py` (6 testes).
 - **Etapa B concluída (Motor FSRS $S/D/R$, Agenda Evoluída, Refino Bayesiano e Prompt Socrático):**
   - Migration `supabase/migrations/0007_fsrs_e_marcos_agenda.sql` aplicada no Supabase remoto (`estabilidade_dias`, `dificuldade_fsrs` em `progresso_subtema_usuario`; `minutos_por_bloco`, `meta_questoes_dia`, `data_inicio_preparacao`, `data_limite_materia_nova`, `descanso_progressivo` em `config_estudo_usuario`).
   - `src/lib/algoritmo.ts`: `chute = 0.0`, motor `calcularEstadoFsrs` (Estabilidade $S$, Dificuldade $D$, Recuperabilidade $R$, Erros de Execução `interpretacao`/`atencao` sem penalizar $S$, alertas de execução/teoria, teto 45d + teto dinâmico `~20%` na reta final) e `calcularRegimeDescansoTerco`.
