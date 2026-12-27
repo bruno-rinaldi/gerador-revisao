@@ -52,6 +52,10 @@ pdf-extractor/saida/
 pdf-extractor/classificados/
 pdf-extractor/__pycache__/
 
+# Sessões socráticas locais e plugin pessoal do Admin (prompts, referências, conversas e MCP local)
+sessoes-socraticas/
+.agents/plugins/preceptor-socratico/
+
 # Sistema Operacional / IDEs
 .DS_Store
 Thumbs.db

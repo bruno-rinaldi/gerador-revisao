@@ -28,9 +28,14 @@ function getGrandeAreaStyle(grandeArea: string): string {
 interface HojeQueueBoardProps {
   resumo: ResumoPainelHoje;
   userEmail: string;
+  canUseSocraticPrompt?: boolean;
 }
 
-export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
+export function HojeQueueBoard({
+  resumo,
+  userEmail,
+  canUseSocraticPrompt = false,
+}: HojeQueueBoardProps) {
   const [filtro, setFiltro] = useState<FiltroHoje>("todos");
   const [showEmDia, setShowEmDia] = useState(false);
   const [concluidosLocais, setConcluidosLocais] = useState<Set<string>>(
@@ -351,7 +356,7 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                       </button>
                     )}
 
-                    {bloco.temErroTeorico && (
+                    {canUseSocraticPrompt && bloco.temErroTeorico && (
                       <button
                         type="button"
                         onClick={() =>
@@ -361,6 +366,7 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                               subtemaNome: bloco.subtemaNome,
                               temaCentral: bloco.blocoTema,
                               grandeArea: bloco.grandeArea,
+                              caminhosQuestoes: bloco.caminhosErrosTeoricos,
                               motivo: bloco.motivoDominante,
                             }),
                           )

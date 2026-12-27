@@ -1,19 +1,108 @@
-import type { MotivoResposta } from "@/lib/parsers/respostas-json";
+import type { UserRole } from "@/lib/auth-rules";
+import {
+  splitTopicPath,
+  type MotivoResposta,
+} from "@/lib/parsers/respostas-json";
+
+/**
+ * Regra de acesso: o recurso de Prompt Socrático é exclusivo do Admin.
+ */
+export function podeUsarPromptSocratico(
+  role: UserRole | null | undefined,
+): boolean {
+  return role === "admin";
+}
+
+function normSeg(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Monta o caminho completo até o último nível de uma questão a partir de `tema_path`
+ * (ou fallback estruturado de grande_area > especialidade > tema_central > tema).
+ */
+export function construirCaminhoCompletoQuestao(input: {
+  tema_path?: string | null;
+  grande_area?: string | null;
+  especialidade?: string | null;
+  tema_central?: string | null;
+  tema?: string | null;
+}): string | null {
+  const rawSegments = splitTopicPath(input.tema_path);
+  const base =
+    rawSegments.length > 0
+      ? rawSegments
+      : [
+          input.grande_area,
+          input.especialidade,
+          input.tema_central,
+          input.tema,
+        ].filter((v): v is string => Boolean(v && v.trim()));
+
+  const limpos: string[] = [];
+  for (const seg of base) {
+    const label = seg.trim();
+    if (!label || normSeg(label) === "pendente") continue;
+    if (limpos.length > 0 && normSeg(limpos[limpos.length - 1]) === normSeg(label)) {
+      continue;
+    }
+    limpos.push(label);
+  }
+
+  return limpos.length > 0 ? limpos.join(" > ") : null;
+}
 
 /**
  * Gera o Prompt Socrático blindado (máx. 6 turnos, sem entrega prematura de resposta)
- * para micro-sessões cirúrgicas em erros `nao_sei` ou `confundi`.
+ * para micro-sessões cirúrgicas em erros `nao_sei` ou `confundi`, utilizando o caminho
+ * completo dos temas das questões até seu último nível.
  * Zero dependência de API externa: o usuário copia e cola na IA de sua preferência.
  */
 export function gerarPromptSocratico(params: {
   subtemaNome: string;
   temaCentral?: string | null;
   grandeArea?: string | null;
+  caminhoNo?: string | null;
+  caminhosQuestoes?: string[];
   motivo?: MotivoResposta | "nao_sei" | "confundi" | null;
 }): string {
+  const caminhosLimpos: string[] = [];
+  const vistos = new Set<string>();
+  for (const raw of params.caminhosQuestoes ?? []) {
+    const limpo = raw.trim();
+    if (!limpo) continue;
+    const key = normSeg(limpo);
+    if (vistos.has(key)) continue;
+    vistos.add(key);
+    caminhosLimpos.push(limpo);
+  }
+
   const contextoArea = [params.grandeArea, params.temaCentral]
     .filter((x): x is string => Boolean(x && x.trim()))
     .join(" · ");
+
+  const temaLinhaBase =
+    caminhosLimpos.length === 1
+      ? caminhosLimpos[0]
+      : params.caminhoNo && params.caminhoNo.trim()
+        ? params.caminhoNo.trim()
+        : `${params.subtemaNome}${contextoArea ? ` (${contextoArea})` : ""}`;
+
+  const blocoCaminhos =
+    caminhosLimpos.length > 1
+      ? [
+          "Caminhos específicos das questões erradas (até o último nível):",
+          ...caminhosLimpos.slice(0, 10).map((c) => `- ${c}`),
+          ...(caminhosLimpos.length > 10
+            ? [`- (+${caminhosLimpos.length - 10} outros caminhos)`]
+            : []),
+        ]
+      : [];
 
   const focoErro =
     params.motivo === "confundi"
@@ -22,13 +111,14 @@ export function gerarPromptSocratico(params: {
 
   return [
     "Atue como preceptor socrático para preparação de Residência Médica no Brasil.",
-    `Tema/subtema atual: ${params.subtemaNome}${contextoArea ? ` (${contextoArea})` : ""}.`,
+    `Tema/subtema atual: ${temaLinhaBase}.`,
+    ...blocoCaminhos,
     `Tipo de erro predominante: ${focoErro}.`,
     "Regras obrigatórias:",
     "1. NÃO dê a resposta completa nem a conduta final logo de cara. Comece perguntando qual é o meu raciocínio ou apresentando 1 vinheta clínica curta (3–5 linhas) no cenário brasileiro (SUS/diretrizes atuais).",
     "2. Conduza no máximo 6 turnos por conceito, sem repetir perguntas já feitas.",
     "3. A cada resposta minha: avalie o que acertei/errei em 2–3 frases, aponte o ponto cego exato e faça apenas 1 pergunta de aprofundamento que exija discriminar hipóteses ou justificar o próximo passo.",
     '4. Se eu responder "não sei" ou errar duas vezes seguidas, entregue uma síntese estruturada (máx. 8 linhas) e encerre com 1 pergunta de aplicação imediata.',
-    "5. Ao citar doses, pontos de corte ou diretrizes, sinalize quando houver divergência entre sociedades para eu validar no material-base.",
+    "5. Rigor acadêmico e hierarquia Brasil × Internacional: consulte primeiro fontes locais (`sessoes-socraticas/referencias/`), PubMed MCP e diretrizes oficiais (1º MS/CONITEC/PCDT/PNI; 2º Sociedade Brasileira; 3º Guidelines internacionais), sinalizando divergências Brasil × EUA/Europa. Nunca invente citações — marque doses e pontos de corte com [Fonte local], [PubMed MCP: PMID], [Verificado na web] ou [Memória — conferir].",
   ].join("\n");
 }

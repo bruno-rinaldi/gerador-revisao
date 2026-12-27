@@ -38,6 +38,7 @@ export interface DetalheNoArea {
   ultimaData: string | null;
   motivos: Record<MotivoResposta, number>;
   idsErros: string[];
+  caminhosErrosTeoricos: string[];
   recentes: QuestaoRecenteNode[];
 }
 
@@ -91,20 +92,26 @@ function emptyMotivos(): Record<MotivoResposta, number> {
 export function construirDetalhesPorNo(
   respostas: RespostaNormalizada[],
 ): Record<string, DetalheNoArea> {
-  const bucket = new Map<string, RespostaNormalizada[]>();
+  const bucket = new Map<
+    string,
+    Array<{ item: RespostaNormalizada; caminhoCompleto: string }>
+  >();
 
-  const pushTo = (caminho: string, item: RespostaNormalizada) => {
+  const pushTo = (
+    caminho: string,
+    item: RespostaNormalizada,
+    caminhoCompleto: string,
+  ) => {
     let list = bucket.get(caminho);
     if (!list) {
       list = [];
       bucket.set(caminho, list);
     }
-    list.push(item);
+    list.push({ item, caminhoCompleto });
   };
 
   for (const r of respostas) {
     const areaCanon = normalizarGrandeArea(r.grande_area, r.especialidade);
-    pushTo(areaCanon, r);
 
     const rawSegments =
       r.topic_segments.length > 0
@@ -125,7 +132,10 @@ export function construirDetalhesPorNo(
         r.grande_area,
         ...rawSegments,
       );
-      if (!espOutros) continue;
+      if (!espOutros) {
+        pushTo(areaCanon, r, areaCanon);
+        continue;
+      }
       const idxEsp = rawSegments.findIndex((s) => norm(s) === norm(espOutros));
       const rest =
         idxEsp >= 0 ? rawSegments.slice(idxEsp + 1) : rawSegments.slice(1);
@@ -135,25 +145,52 @@ export function construirDetalhesPorNo(
       subPath = firstIsRoot ? rawSegments.slice(1) : rawSegments;
     }
 
+    const caminhosDoItem: string[] = [areaCanon];
     let caminhoAtual: string = areaCanon;
     for (const seg of subPath) {
       const label = seg.trim();
       if (!label || label.toLowerCase() === "pendente") continue;
       caminhoAtual = `${caminhoAtual} > ${label}`;
-      pushTo(caminhoAtual, r);
+      caminhosDoItem.push(caminhoAtual);
+    }
+
+    const caminhoCompleto = caminhosDoItem[caminhosDoItem.length - 1];
+    for (const c of caminhosDoItem) {
+      pushTo(c, r, caminhoCompleto);
     }
   }
 
   const detalhes: Record<string, DetalheNoArea> = {};
 
-  for (const [caminho, lista] of bucket.entries()) {
+  for (const [caminho, entradas] of bucket.entries()) {
+    const lista = entradas.map((e) => e.item);
     const motivos = emptyMotivos();
     let acertos = 0;
+    const freqTeoricos = new Map<string, number>();
+    const freqErros = new Map<string, number>();
 
-    for (const r of lista) {
+    for (const { item: r, caminhoCompleto } of entradas) {
       if (r.acertou) acertos += 1;
       motivos[r.motivo] = (motivos[r.motivo] ?? 0) + 1;
+
+      if (!r.acertou && (r.motivo === "nao_sei" || r.motivo === "confundi")) {
+        freqTeoricos.set(
+          caminhoCompleto,
+          (freqTeoricos.get(caminhoCompleto) ?? 0) + 1,
+        );
+      }
+      if (!r.acertou || r.motivo === "chute") {
+        freqErros.set(
+          caminhoCompleto,
+          (freqErros.get(caminhoCompleto) ?? 0) + 1,
+        );
+      }
     }
+
+    const fonteCaminhos = freqTeoricos.size > 0 ? freqTeoricos : freqErros;
+    const caminhosErrosTeoricos = [...fonteCaminhos.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([path]) => path);
 
     const dEff = calcularDesempenhoEfetivo(
       lista.map((r) => ({
@@ -184,6 +221,7 @@ export function construirDetalhesPorNo(
       ultimaData: ordenadas[0]?.data ?? null,
       motivos,
       idsErros,
+      caminhosErrosTeoricos,
       recentes: ordenadas.slice(0, 12).map((r) => ({
         id_questao: r.id_questao,
         data: r.data,

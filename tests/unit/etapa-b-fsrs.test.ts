@@ -4,8 +4,12 @@ import {
   calcularEstadoFsrs,
   calcularRegimeDescansoTerco,
 } from "@/lib/algoritmo";
-import { gerarPromptSocratico } from "@/lib/prompt-socratico";
+import {
+  gerarPromptSocratico,
+  podeUsarPromptSocratico,
+} from "@/lib/prompt-socratico";
 import { calcularAnaliseDesempenho } from "@/lib/estatisticas-service";
+import { construirDetalhesPorNo } from "@/lib/areas-view-service";
 import { montarResumoHoje } from "@/lib/hoje-service";
 import { gerarProjecao28Dias } from "@/lib/agenda-service";
 import type { CatalogoDbRow } from "@/lib/catalogo-service";
@@ -136,6 +140,90 @@ describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", 
     expect(prompt).toContain("Tromboembolismo Pulmonar (TEP)");
     expect(prompt).toContain("6 turnos");
     expect(prompt).toContain("NÃO dê a resposta completa");
+    expect(prompt).toContain("Brasil × Internacional");
+    expect(prompt).toContain("[PubMed MCP: PMID]");
+  });
+
+  it("restringe a função de Prompt Socrático exclusivamente ao Admin", () => {
+    expect(podeUsarPromptSocratico("admin")).toBe(true);
+    expect(podeUsarPromptSocratico("user")).toBe(false);
+    expect(podeUsarPromptSocratico(null)).toBe(false);
+    expect(podeUsarPromptSocratico(undefined)).toBe(false);
+  });
+
+  it("usa o caminho completo das questões até o último nível ao formar o Prompt Socrático", () => {
+    const promptUnico = gerarPromptSocratico({
+      subtemaNome: "Ginecologia",
+      caminhoNo: "Ginecologia e Obstetrícia > Ginecologia",
+      caminhosQuestoes: [
+        "Ginecologia e Obstetrícia > Ginecologia > Patologia Cervical > Rastreamento do Câncer do Colo do Útero",
+      ],
+      motivo: "nao_sei",
+    });
+
+    expect(promptUnico).toContain(
+      "Tema/subtema atual: Ginecologia e Obstetrícia > Ginecologia > Patologia Cervical > Rastreamento do Câncer do Colo do Útero.",
+    );
+
+    const promptMultiplo = gerarPromptSocratico({
+      subtemaNome: "Ginecologia",
+      caminhoNo: "Ginecologia e Obstetrícia > Ginecologia",
+      caminhosQuestoes: [
+        "Ginecologia e Obstetrícia > Ginecologia > Vulvovaginites > Vaginose Bacteriana",
+        "Ginecologia e Obstetrícia > Ginecologia > Patologia Cervical > Rastreamento do Câncer do Colo do Útero",
+      ],
+      motivo: "confundi",
+    });
+
+    expect(promptMultiplo).toContain(
+      "Tema/subtema atual: Ginecologia e Obstetrícia > Ginecologia.",
+    );
+    expect(promptMultiplo).toContain(
+      "Caminhos específicos das questões erradas (até o último nível):",
+    );
+    expect(promptMultiplo).toContain(
+      "- Ginecologia e Obstetrícia > Ginecologia > Vulvovaginites > Vaginose Bacteriana",
+    );
+    expect(promptMultiplo).toContain(
+      "- Ginecologia e Obstetrícia > Ginecologia > Patologia Cervical > Rastreamento do Câncer do Colo do Útero",
+    );
+  });
+
+  it("propaga os caminhos até o último nível nos detalhes de /areas (mesmo ao clicar em nó pai)", () => {
+    const detalhes = construirDetalhesPorNo([
+      {
+        source: "estrategia-med",
+        id_questao: "q1",
+        data: "2026-12-20",
+        acertou: false,
+        motivo: "nao_sei",
+        grande_area: "Ginecologia",
+        especialidade: "Ginecologia",
+        tema_central: "Patologia Cervical",
+        tema: "Rastreamento do Câncer do Colo do Útero",
+        tema_path:
+          "Ginecologia[$$]Patologia Cervical[$$]Rastreamento do Câncer do Colo do Útero",
+        topic_segments: [
+          "Ginecologia",
+          "Patologia Cervical",
+          "Rastreamento do Câncer do Colo do Útero",
+        ],
+        topicos: [],
+        caderno_id: null,
+        caderno_nome: null,
+        ano_prova: null,
+        dificuldade: "media",
+        dificuldade_raw: null,
+        origem: "QUESTOES",
+        data_origem: "api",
+      },
+    ]);
+
+    const noPai = detalhes["Ginecologia e Obstetrícia > Ginecologia"];
+    expect(noPai).toBeDefined();
+    expect(noPai.caminhosErrosTeoricos).toEqual([
+      "Ginecologia e Obstetrícia > Ginecologia > Patologia Cervical > Rastreamento do Câncer do Colo do Útero",
+    ]);
   });
 
   it("aplica suavização Bayesiana, perfil da banca e fallback por caderno_nome em /estatisticas", () => {

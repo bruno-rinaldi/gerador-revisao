@@ -3,6 +3,7 @@ import { QueueProcessCard } from "@/components/queue-process-card";
 import { requireUser } from "@/lib/auth";
 import { obterResumoFilaUsuario } from "@/lib/fila-ingestao-service";
 import { carregarPainelHoje } from "@/lib/hoje-service";
+import { podeUsarPromptSocratico } from "@/lib/prompt-socratico";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function HojePage() {
@@ -17,7 +18,11 @@ export default async function HojePage() {
   return (
     <div className="space-y-6">
       <QueueProcessCard resumo={resumoFila} />
-      <HojeQueueBoard resumo={painelHoje} userEmail={user.email} />
+      <HojeQueueBoard
+        resumo={painelHoje}
+        userEmail={user.email}
+        canUseSocraticPrompt={podeUsarPromptSocratico(user.role)}
+      />
     </div>
   );
 }
