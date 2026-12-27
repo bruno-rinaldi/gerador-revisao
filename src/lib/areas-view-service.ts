@@ -36,6 +36,7 @@ export interface DetalheNoArea {
   dEffPct: number;
   ultimaData: string | null;
   motivos: Record<MotivoResposta, number>;
+  idsErros: string[];
   recentes: QuestaoRecenteNode[];
 }
 
@@ -164,6 +165,13 @@ export function construirDetalhesPorNo(
 
     const ordenadas = [...lista].sort((a, b) => b.data.localeCompare(a.data));
     const nome = caminho.split(" > ").at(-1) ?? caminho;
+    const idsErros = [
+      ...new Set(
+        ordenadas
+          .filter((r) => !r.acertou || r.motivo === "chute")
+          .map((r) => r.id_questao),
+      ),
+    ];
 
     detalhes[caminho] = {
       caminho,
@@ -174,6 +182,7 @@ export function construirDetalhesPorNo(
       dEffPct: Math.round(dEff * 100),
       ultimaData: ordenadas[0]?.data ?? null,
       motivos,
+      idsErros,
       recentes: ordenadas.slice(0, 12).map((r) => ({
         id_questao: r.id_questao,
         data: r.data,

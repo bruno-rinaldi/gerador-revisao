@@ -29,6 +29,7 @@ describe("Bloco 5A — Serviço puro de Hoje (fila real)", () => {
         modoTrilha: "hibrido",
         pctRevisao: null,
         agendaFixa: { sab: 90 },
+        minutosPorBloco: 30,
       },
       concluidosHojeSlugs: new Set(),
     });

@@ -3,11 +3,14 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   avaliarPrioridadeSubtema,
   calcularDesempenhoEfetivo,
+  calcularEstadoFsrs,
   calcularIncidenciaPonderada,
+  calcularRegimeDescansoTerco,
   ordenarAgendaBase,
   sugerirDivisaoRevisao,
   type ModoTrilha,
   type ProvaAlvoConfig,
+  type RegimeDescansoTerco,
   type TentativaAlgoritmo,
 } from "@/lib/algoritmo";
 import {
@@ -44,6 +47,19 @@ export const configEstudoInputSchema = z.object({
   provas_alvo: z.array(provaAlvoSchema).max(12),
   agenda_fixa: z.record(z.string(), z.number().int().min(0).max(720)),
   cadernos_ignorados: z.array(z.string().trim().min(1).max(100)).max(30),
+  minutos_por_bloco: z.union([z.literal(30), z.literal(45), z.literal(50)]).optional(),
+  meta_questoes_dia: z.number().int().min(10).max(300).optional(),
+  data_inicio_preparacao: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .or(z.literal("")),
+  data_limite_materia_nova: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .or(z.literal("")),
+  descanso_progressivo: z.boolean().optional(),
 });
 
 export type ConfigEstudoInput = z.infer<typeof configEstudoInputSchema>;
@@ -54,7 +70,7 @@ export interface BlocoAgendaDia {
   subtemaNome: string;
   temaCentral: string;
   grandeArea: string;
-  tipo: "revisao" | "estudo_novo";
+  tipo: "revisao" | "estudo_novo" | "simulado";
   minutos: number;
   score: number | null;
   justificativa: string;
@@ -64,11 +80,20 @@ export interface DiaProjecaoAgenda {
   dataIso: string;
   diaSemanaLabel: string;
   minutosDisponiveis: number;
+  emRetaFinal?: boolean;
   blocos: BlocoAgendaDia[];
 }
 
 export interface PainelAgendaData {
-  config: ConfigEstudoHoje & { cadernosIgnorados: string[] };
+  config: ConfigEstudoHoje & {
+    cadernosIgnorados: string[];
+    minutosPorBloco: 30 | 45 | 50;
+    metaQuestoesDia: number;
+    dataInicioPreparacao: string;
+    dataLimiteMateriaNova: string;
+    descansoProgressivo: boolean;
+  };
+  regimeDescanso: RegimeDescansoTerco | null;
   sugestaoDivisao: {
     pctRevisao: number;
     pctNovo: number;
@@ -81,13 +106,13 @@ export interface PainelAgendaData {
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const DEFAULT_AGENDA_FIXA: Record<string, number> = {
-  dom: 60,
-  seg: 120,
-  ter: 120,
-  qua: 120,
-  qui: 120,
-  sex: 120,
-  sab: 180,
+  dom: 180,
+  seg: 180,
+  ter: 180,
+  qua: 180,
+  qui: 180,
+  sex: 180,
+  sab: 0,
 };
 
 function labelDiaSemana(iso: string): string {
@@ -104,7 +129,11 @@ export function gerarProjecao28Dias(params: {
   respostas: RespostaHojeRow[];
   progressoPorSubtemaId: Map<string, ProgressoSubtemaRow>;
   provasQuestoes: Array<{ instituicao: string; subtemaId: string | null }>;
-  config: ConfigEstudoHoje;
+  config: ConfigEstudoHoje & {
+    minutosPorBloco?: 30 | 45 | 50;
+    dataInicioPreparacao?: string | null;
+    dataLimiteMateriaNova?: string | null;
+  };
 }): DiaProjecaoAgenda[] {
   const ativos = params.catalogo.filter((c) => c.ativo);
   const byId = new Map(ativos.map((c) => [c.id, c]));
@@ -130,7 +159,16 @@ export function gerarProjecao28Dias(params: {
     params.config.provasAlvo,
   );
 
-  // Fila de revisões elegíveis (ordenadas por score)
+  const datasProvas = params.config.provasAlvo
+    .map((p) => p.dataProva)
+    .filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d)))
+    .sort();
+  const proximaProva = datasProvas.find((d) => d >= params.inicioIso);
+  const diasAteProva = proximaProva
+    ? diffDaysIso(params.inicioIso, proximaProva)
+    : null;
+
+  // Fila de revisões elegíveis (motor FSRS)
   const estudadosIds = new Set<string>([
     ...tentativasPorSub.keys(),
     ...[...params.progressoPorSubtemaId.values()]
@@ -144,22 +182,26 @@ export function gerarProjecao28Dias(params: {
       if (!sub) return null;
       const tentativas = tentativasPorSub.get(subId) ?? [];
       const prog = params.progressoPorSubtemaId.get(subId);
-      const ultima = [
-        tentativas.map((t) => t.data).sort().at(-1) ?? null,
-        prog?.ultima_revisao_em ?? null,
-      ]
-        .filter((d): d is string => Boolean(d))
-        .sort()
-        .at(-1);
+      const incUser = incidenciaMap.get(sub.slug) ?? 0.5;
+      const fsrs = calcularEstadoFsrs(tentativas, {
+        hojeIso: params.inicioIso,
+        incidenciaUser: incUser,
+        diasAteProvaPrioritaria: diasAteProva,
+      });
 
       const aval = avaliarPrioridadeSubtema({
         subtemaSlug: sub.slug,
         subtemaNome: sub.subtema,
         dEff: calcularDesempenhoEfetivo(tentativas),
         totalQuestoes: tentativas.length,
-        incidenciaUser: incidenciaMap.get(sub.slug) ?? 0.5,
-        diasSemVer: ultima ? diffDaysIso(ultima, params.inicioIso) : 7,
+        incidenciaUser: incUser,
+        diasSemVer: fsrs.diasSemVer,
         ciclosBons: prog?.ciclos_revisao_bons ?? 0,
+        estabilidadeDias: fsrs.estabilidadeDias,
+        dificuldadeFsrs: fsrs.dificuldadeFsrs,
+        recuperabilidade: fsrs.recuperabilidade,
+        errosExecucao: fsrs.errosExecucao,
+        diasAteProvaPrioritaria: diasAteProva,
       });
       return aval.estado === "elegivel" ? { sub, aval } : null;
     })
@@ -176,22 +218,47 @@ export function gerarProjecao28Dias(params: {
   let revIdx = 0;
   let novoIdx = 0;
   const pctRev = (params.config.pctRevisao ?? 50) / 100;
-  const blocoMin = 30;
+  const blocoMin = params.config.minutosPorBloco ?? 45;
+  const dataInicioPrep = params.config.dataInicioPreparacao || null;
+  const dataLimiteNovo = params.config.dataLimiteMateriaNova || null;
   const dias: DiaProjecaoAgenda[] = [];
 
   for (let offset = 0; offset < 28; offset++) {
     const dataIso = addDaysIso(params.inicioIso, offset);
+    const diaSemanaLabel = labelDiaSemana(dataIso);
     const minutosDisponiveis = extrairMinutosDia(
       params.config.agendaFixa,
       dataIso,
     );
+    const emRetaFinal = Boolean(dataLimiteNovo && dataIso > dataLimiteNovo);
+    const isDiaInicio = Boolean(dataInicioPrep && dataIso === dataInicioPrep);
+    const isDomingo = diaSemanaLabel === "Dom";
     const totalBlocos = Math.floor(minutosDisponiveis / blocoMin);
     const blocos: BlocoAgendaDia[] = [];
 
-    if (totalBlocos > 0) {
+    if (minutosDisponiveis > 0 && (isDiaInicio || isDomingo)) {
+      blocos.push({
+        subtemaId: "simulado-domingo",
+        subtemaSlug: isDiaInicio ? "simulado-balizamento" : `simulado-${dataIso}`,
+        subtemaNome: isDiaInicio
+          ? "Simulado de Balizamento (Dia 1)"
+          : emRetaFinal
+            ? "Prova na Íntegra — Banca Prioritária (Reta Final)"
+            : "Simulado / Prova Antiga (Domingo)",
+        temaCentral: isDiaInicio ? "DIAGNÓSTICO INICIAL" : "PROVAS & SIMULADOS",
+        grandeArea: "Clínica Médica",
+        tipo: "simulado",
+        minutos: minutosDisponiveis,
+        score: null,
+        justificativa: isDiaInicio
+          ? "Mapeia lacunas iniciais para calibrar o FSRS"
+          : "Prática em papel reproduzindo condição real de prova",
+      });
+    } else if (totalBlocos > 0) {
+      const pctRevDia = emRetaFinal ? 1.0 : pctRev;
       const restantesRev = filaRevisoes.length - revIdx;
-      const qtdRev = Math.min(restantesRev, Math.round(totalBlocos * pctRev));
-      const qtdNovo = totalBlocos - qtdRev;
+      const qtdRev = Math.min(restantesRev, Math.round(totalBlocos * pctRevDia));
+      const qtdNovo = emRetaFinal ? 0 : totalBlocos - qtdRev;
 
       for (let i = 0; i < qtdRev; i++) {
         const entry = filaRevisoes[revIdx++];
@@ -230,8 +297,9 @@ export function gerarProjecao28Dias(params: {
 
     dias.push({
       dataIso,
-      diaSemanaLabel: labelDiaSemana(dataIso),
+      diaSemanaLabel,
       minutosDisponiveis,
+      emRetaFinal,
       blocos,
     });
   }
@@ -269,7 +337,12 @@ export function gerarCalendarioIcs(dias: DiaProjecaoAgenda[]): string {
     const nextYmd = addDaysIso(dia.dataIso, 1).replace(/-/g, "");
 
     dia.blocos.forEach((bloco, idx) => {
-      const prefixo = bloco.tipo === "revisao" ? "[Revisão]" : "[Novo]";
+      const prefixo =
+        bloco.tipo === "simulado"
+          ? "[Simulado]"
+          : bloco.tipo === "revisao"
+            ? "[Revisão]"
+            : "[Novo]";
       const summary = `${prefixo} ${bloco.subtemaNome} (${bloco.grandeArea.toUpperCase()})`;
       const desc = `${bloco.temaCentral} · ${bloco.justificativa} · ${bloco.minutos} min`;
 
@@ -304,7 +377,7 @@ export async function carregarPainelAgenda(
     db
       .from("config_estudo_usuario")
       .select(
-        "provas_alvo, modo_trilha, pct_revisao, agenda_fixa, cadernos_ignorados",
+        "provas_alvo, modo_trilha, pct_revisao, agenda_fixa, cadernos_ignorados, minutos_por_bloco, meta_questoes_dia, data_inicio_preparacao, data_limite_materia_nova, descanso_progressivo",
       )
       .eq("user_id", userId)
       .maybeSingle(),
@@ -340,14 +413,42 @@ export async function carregarPainelAgenda(
     ? (configRow.cadernos_ignorados as string[])
     : ["mel"];
 
-  const config: ConfigEstudoHoje & { cadernosIgnorados: string[] } = {
+  const minutosPorBlocoRaw = Number(configRow?.minutos_por_bloco ?? 45);
+  const minutosPorBloco: 30 | 45 | 50 =
+    minutosPorBlocoRaw === 30 || minutosPorBlocoRaw === 50
+      ? minutosPorBlocoRaw
+      : 45;
+  const metaQuestoesDia = Number(configRow?.meta_questoes_dia ?? 50);
+  const dataInicioPreparacao = configRow?.data_inicio_preparacao
+    ? String(configRow.data_inicio_preparacao)
+    : "";
+  const dataLimiteMateriaNova = configRow?.data_limite_materia_nova
+    ? String(configRow.data_limite_materia_nova)
+    : "";
+  const descansoProgressivo = configRow?.descanso_progressivo !== false;
+
+  const config: PainelAgendaData["config"] = {
     provasAlvo,
     modoTrilha: (configRow?.modo_trilha ?? "hibrido") as ModoTrilha,
     pctRevisao:
       typeof configRow?.pct_revisao === "number" ? configRow.pct_revisao : null,
     agendaFixa: agendaFixaRaw,
     cadernosIgnorados,
+    minutosPorBloco,
+    metaQuestoesDia,
+    dataInicioPreparacao,
+    dataLimiteMateriaNova,
+    descansoProgressivo,
   };
+
+  const regimeDescanso =
+    descansoProgressivo && dataInicioPreparacao && dataLimiteMateriaNova
+      ? calcularRegimeDescansoTerco({
+          hojeIso: inicioIso,
+          inicioIso: dataInicioPreparacao,
+          fimIso: dataLimiteMateriaNova,
+        })
+      : null;
 
   const respostas: RespostaHojeRow[] = (respostasRows ?? []).map((r) => ({
     id_questao: String(r.id_questao),
@@ -418,11 +519,15 @@ export async function carregarPainelAgenda(
     config: {
       ...config,
       pctRevisao: config.pctRevisao ?? sugestaoDivisao.pctRevisao,
+      minutosPorBloco: config.minutosPorBloco,
+      dataInicioPreparacao: config.dataInicioPreparacao || null,
+      dataLimiteMateriaNova: config.dataLimiteMateriaNova || null,
     },
   });
 
   return {
     config,
+    regimeDescanso,
     sugestaoDivisao,
     horasSemanais,
     bancasDisponiveis,
@@ -449,6 +554,11 @@ export async function salvarConfigEstudoUsuario(
       provas_alvo: provasLimpos,
       agenda_fixa: input.agenda_fixa,
       cadernos_ignorados: input.cadernos_ignorados,
+      minutos_por_bloco: input.minutos_por_bloco ?? 45,
+      meta_questoes_dia: input.meta_questoes_dia ?? 50,
+      data_inicio_preparacao: input.data_inicio_preparacao || null,
+      data_limite_materia_nova: input.data_limite_materia_nova || null,
+      descanso_progressivo: input.descanso_progressivo ?? true,
     },
     { onConflict: "user_id" },
   );

@@ -1,0 +1,326 @@
+import { describe, it, expect } from "vitest";
+import {
+  calcularDesempenhoEfetivo,
+  calcularEstadoFsrs,
+  calcularRegimeDescansoTerco,
+} from "@/lib/algoritmo";
+import { gerarPromptSocratico } from "@/lib/prompt-socratico";
+import { calcularAnaliseDesempenho } from "@/lib/estatisticas-service";
+import { montarResumoHoje } from "@/lib/hoje-service";
+import type { CatalogoDbRow } from "@/lib/catalogo-service";
+
+describe("Etapa B — Motor FSRS (S, D, R) e Etiquetas Cirúrgicas", () => {
+  it("trata 'chute' com peso 0.0 (equivalente a erro) para evitar falso domínio", () => {
+    const chutes = Array.from({ length: 10 }, (_, i) => ({
+      data: `2026-12-${String(10 + i).padStart(2, "0")}`,
+      acertou: true,
+      motivo: "chute" as const,
+      dificuldade: "media" as const,
+    }));
+
+    expect(calcularDesempenhoEfetivo(chutes)).toBe(0);
+  });
+
+  it("separa 'interpretacao' e 'atencao' como Erros de Execução sem derrubar a Estabilidade S", () => {
+    const sessaoSolida = [
+      ...Array.from({ length: 5 }, () => ({
+        data: "2026-12-10",
+        acertou: true,
+        motivo: "acerto_consciente" as const,
+        dificuldade: "media" as const,
+      })),
+      ...Array.from({ length: 5 }, () => ({
+        data: "2026-12-15",
+        acertou: true,
+        motivo: "acerto_consciente" as const,
+        dificuldade: "media" as const,
+      })),
+    ];
+
+    const comErrosExecucao = [
+      ...sessaoSolida,
+      {
+        data: "2026-12-15",
+        acertou: false,
+        motivo: "atencao" as const,
+        dificuldade: "media" as const,
+      },
+      {
+        data: "2026-12-15",
+        acertou: false,
+        motivo: "interpretacao" as const,
+        dificuldade: "media" as const,
+      },
+    ];
+
+    const fsrsLimpo = calcularEstadoFsrs(sessaoSolida, {
+      hojeIso: "2026-12-20",
+    });
+    const fsrsComExec = calcularEstadoFsrs(comErrosExecucao, {
+      hojeIso: "2026-12-20",
+    });
+
+    // Erros de execução NÃO derrubam a Estabilidade S, mas disparam alerta de execução
+    expect(fsrsComExec.estabilidadeDias).toBe(fsrsLimpo.estabilidadeDias);
+    expect(fsrsComExec.errosExecucao).toBe(2);
+    expect(fsrsComExec.alertaExecucao).toBe(true);
+  });
+
+  it("aplica teto dinâmico de ~20% dos dias restantes na reta final", () => {
+    const forte = [
+      ...Array.from({ length: 8 }, () => ({
+        data: "2026-10-01",
+        acertou: true,
+        motivo: "acerto_consciente" as const,
+        dificuldade: "dificil" as const,
+      })),
+      ...Array.from({ length: 8 }, () => ({
+        data: "2026-10-15",
+        acertou: true,
+        motivo: "acerto_consciente" as const,
+        dificuldade: "dificil" as const,
+      })),
+      ...Array.from({ length: 8 }, () => ({
+        data: "2026-11-01",
+        acertou: true,
+        motivo: "acerto_consciente" as const,
+        dificuldade: "dificil" as const,
+      })),
+    ];
+
+    const normal = calcularEstadoFsrs(forte, { hojeIso: "2026-11-05" });
+    const retaFinal = calcularEstadoFsrs(forte, {
+      hojeIso: "2026-11-05",
+      diasAteProvaPrioritaria: 25,
+    });
+
+    expect(retaFinal.intervaloAlvoDias).toBeLessThanOrEqual(5); // 20% de 25d = 5d
+    expect(retaFinal.intervaloAlvoDias).toBeLessThan(normal.intervaloAlvoDias);
+  });
+
+  it("calcula o regime de descanso progressivo por terços da preparação", () => {
+    const t1 = calcularRegimeDescansoTerco({
+      hojeIso: "2027-01-15",
+      inicioIso: "2026-12-27",
+      fimIso: "2027-09-18",
+    });
+    const t2 = calcularRegimeDescansoTerco({
+      hojeIso: "2027-05-10",
+      inicioIso: "2026-12-27",
+      fimIso: "2027-09-18",
+    });
+    const t3Fim = calcularRegimeDescansoTerco({
+      hojeIso: "2027-09-01",
+      inicioIso: "2026-12-27",
+      fimIso: "2027-09-18",
+    });
+
+    expect(t1.terco).toBe(1);
+    expect(t1.extrasMes).toBe(2);
+    expect(t2.terco).toBe(2);
+    expect(t2.extrasMes).toBe(1);
+    expect(t3Fim.terco).toBe(3);
+    expect(t3Fim.frequenciaBase).toBe("quinzenal");
+  });
+});
+
+describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", () => {
+  it("gera prompt socrático com limite de 6 turnos e sem resposta imediata", () => {
+    const prompt = gerarPromptSocratico({
+      subtemaNome: "Tromboembolismo Pulmonar (TEP)",
+      temaCentral: "PNEUMOLOGIA",
+      grandeArea: "Clínica Médica",
+      motivo: "confundi",
+    });
+    expect(prompt).toContain("Tromboembolismo Pulmonar (TEP)");
+    expect(prompt).toContain("6 turnos");
+    expect(prompt).toContain("NÃO dê a resposta completa");
+  });
+
+  it("aplica suavização Bayesiana, perfil da banca e fallback por caderno_nome em /estatisticas", () => {
+    const cat: CatalogoDbRow[] = [
+      {
+        id: "s1",
+        slug: "trauma-choque",
+        grande_area: "Cirurgia",
+        especialidade: "Cirurgia",
+        bloco_tema: "TRAUMA",
+        subtema: "Trauma - Choque",
+        subtema_secundario: null,
+        nivel_complexidade: 1,
+        ordem_pedagogica: 1,
+        aliases: [],
+        ativo: true,
+      },
+    ];
+
+    const res = calcularAnaliseDesempenho({
+      respostas: [
+        {
+          id_questao: "999999",
+          data_resposta: "2026-12-20",
+          acertou: false,
+          motivo: "nao_sei",
+          dificuldade: "dificil",
+          grande_area: "Cirurgia",
+          especialidade: "Cirurgia",
+          tema_central: "TRAUMA",
+          caderno_nome: "USP RP 2026",
+          subtema_id: "s1",
+        },
+        ...Array.from({ length: 10 }, (_, i) => ({
+          id_questao: `g-${i}`,
+          data_resposta: "2026-12-21",
+          acertou: true,
+          motivo: "acerto_consciente" as const,
+          dificuldade: "media" as const,
+          grande_area: "Clínica Médica",
+          especialidade: "Cardiologia",
+          tema_central: "CARDIOLOGIA",
+          caderno_nome: "Revisão Geral",
+          subtema_id: null,
+        })),
+      ],
+      provas: [
+        {
+          instituicao: "USP RP",
+          ano: 2026,
+          id_questao: "4000001",
+          grande_area: "Cirurgia",
+          tema_central: "TRAUMA",
+          subtema_id: "s1",
+        },
+      ],
+      catalogo: cat,
+      provasAlvo: [{ instituicao: "USP RP", peso: 3 }],
+      snapshots: [],
+    });
+
+    const usprp = res.predicoesProvas[0];
+    // Com suavização Bayesiana (m=5), 1 erro isolado em TRAUMA não despenca a nota para 0%
+    expect(usprp.notaEstimadaPct).toBeGreaterThan(40);
+    expect(usprp.perfilDificuldade).toContain("Muito Alta");
+    // Fallback por caderno_nome "USP RP 2026" contabiliza 1 questão na própria banca
+    expect(usprp.naPropriaBanca.total).toBe(1);
+  });
+
+  it("integra FSRS, bloco padrão 45 min, modo Reta Final, alertas e IDs de erro em montarResumoHoje", () => {
+    const cat = [
+      {
+        id: "sub-1",
+        slug: "pneumo-tep",
+        grande_area: "Clínica Médica" as const,
+        especialidade: "Pneumologia",
+        bloco_tema: "PNEUMOLOGIA 1",
+        subtema: "Tromboembolismo Pulmonar",
+        nivel_complexidade: 2 as const,
+        ordem_pedagogica: 1,
+      },
+      {
+        id: "sub-2",
+        slug: "cardio-has",
+        grande_area: "Clínica Médica" as const,
+        especialidade: "Cardiologia",
+        bloco_tema: "CARDIOLOGIA",
+        subtema: "Hipertensão Arterial",
+        nivel_complexidade: 1 as const,
+        ordem_pedagogica: 2,
+      },
+    ];
+
+    const respostas = [
+      {
+        id_questao: "5001",
+        data_resposta: "2026-09-10",
+        acertou: false,
+        motivo: "nao_sei" as const,
+        dificuldade: "media" as const,
+        subtema_id: "sub-1",
+        grande_area: "Clínica Médica",
+        especialidade: "Pneumologia",
+        tema_central: "PNEUMOLOGIA",
+        tema: "Tromboembolismo Pulmonar",
+      },
+      {
+        id_questao: "5002",
+        data_resposta: "2026-09-11",
+        acertou: false,
+        motivo: "nao_sei" as const,
+        dificuldade: "media" as const,
+        subtema_id: "sub-1",
+        grande_area: "Clínica Médica",
+        especialidade: "Pneumologia",
+        tema_central: "PNEUMOLOGIA",
+        tema: "Tromboembolismo Pulmonar",
+      },
+      {
+        id_questao: "5003",
+        data_resposta: "2026-09-12",
+        acertou: false,
+        motivo: "nao_sei" as const,
+        dificuldade: "media" as const,
+        subtema_id: "sub-1",
+        grande_area: "Clínica Médica",
+        especialidade: "Pneumologia",
+        tema_central: "PNEUMOLOGIA",
+        tema: "Tromboembolismo Pulmonar",
+      },
+      {
+        id_questao: "5004",
+        data_resposta: "2026-09-13",
+        acertou: false,
+        motivo: "atencao" as const,
+        dificuldade: "facil" as const,
+        subtema_id: "sub-1",
+        grande_area: "Clínica Médica",
+        especialidade: "Pneumologia",
+        tema_central: "PNEUMOLOGIA",
+        tema: "Tromboembolismo Pulmonar",
+      },
+      {
+        id_questao: "5005",
+        data_resposta: "2026-09-14",
+        acertou: false,
+        motivo: "interpretacao" as const,
+        dificuldade: "facil" as const,
+        subtema_id: "sub-1",
+        grande_area: "Clínica Médica",
+        especialidade: "Pneumologia",
+        tema_central: "PNEUMOLOGIA",
+        tema: "Tromboembolismo Pulmonar",
+      },
+    ];
+
+    // 2026-09-20 é domingo e posterior à data limite 2026-09-18 -> Reta Final
+    const resumo = montarResumoHoje({
+      hojeIso: "2026-09-20",
+      respostas,
+      catalogo: cat,
+      progressoPorSubtemaId: new Map(),
+      provasQuestoes: [],
+      config: {
+        provasAlvo: [{ instituicao: "ENARE", peso: 3, dataProva: "2026-10-15" }],
+        modoTrilha: "hibrido",
+        pctRevisao: 40,
+        agendaFixa: { dom: 90 },
+        dataLimiteMateriaNova: "2026-09-18",
+      },
+      concluidosHojeSlugs: new Set(),
+    });
+
+    expect(resumo.metricas.emRetaFinal).toBe(true);
+    expect(resumo.metricas.pctRevisao).toBe(100);
+    expect(resumo.metricas.minutosPorBloco).toBe(45);
+    expect(resumo.metricas.metaQuestoesDia).toBe(50);
+
+    const tep = resumo.filaHoje.find((b) => b.subtemaSlug === "pneumo-tep");
+    expect(tep).toBeDefined();
+    expect(tep?.minutosEstimados).toBe(45);
+    expect(tep?.errosIds).toHaveLength(5);
+    expect(tep?.temErroTeorico).toBe(true);
+    expect(tep?.motivoDominante).toBe("nao_sei");
+    expect(tep?.alertaExecucao).toBe(true);
+    expect(tep?.alertaTeoria).toBe(true);
+    expect(tep?.estabilidadeDias).toBeGreaterThan(0);
+  });
+});

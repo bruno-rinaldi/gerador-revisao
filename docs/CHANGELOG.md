@@ -5,6 +5,12 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Etapa B concluída (Motor FSRS $S/D/R$, Agenda Evoluída, Refino Bayesiano e Prompt Socrático):**
+  - Migration `supabase/migrations/0007_fsrs_e_marcos_agenda.sql` aplicada no Supabase remoto (`estabilidade_dias`, `dificuldade_fsrs` em `progresso_subtema_usuario`; `minutos_por_bloco`, `meta_questoes_dia`, `data_inicio_preparacao`, `data_limite_materia_nova`, `descanso_progressivo` em `config_estudo_usuario`).
+  - `src/lib/algoritmo.ts`: `chute = 0.0`, motor `calcularEstadoFsrs` (Estabilidade $S$, Dificuldade $D$, Recuperabilidade $R$, Erros de Execução `interpretacao`/`atencao` sem penalizar $S$, alertas de execução/teoria, teto 45d + teto dinâmico `~20%` na reta final) e `calcularRegimeDescansoTerco`.
+  - `src/lib/agenda-service.ts` + `src/components/agenda-workspace.tsx`: presets de 1 clique (*Semana Padrão / Leve / Sprint Final*), blocos `30/45/50 min` (padrão `45`), meta diária `50 q/dia`, marco de início (*Simulado de Balizamento* Dia 1), corte `18/09` (Reta Final automática), domingos reservados a simulados/provas e regime de descanso progressivo por terços.
+  - `src/lib/estatisticas-service.ts` + `src/components/estatisticas-dashboard.tsx`: suavização Bayesiana (`m = 5`), perfis calibrados de dificuldade das bancas e fallback por `caderno_nome` em *"Na própria banca"*, preservando zero dados fictícios.
+  - `src/lib/prompt-socratico.ts`, `src/lib/hoje-service.ts`, `src/components/hoje-queue-board.tsx`, `src/lib/areas-view-service.ts` e `src/components/areas-tree-explorer.tsx`: persistência FSRS ao concluir blocos, badges `⚠ Execução` / `⚠ Base teórica`, e ações rápidas **Copiar IDs de Erros** e **Prompt Socrático** (6 turnos blindados, sem API externa) em `/` e `/areas` + `tests/unit/etapa-b-fsrs.test.ts`.
 - **Etapa A concluída (Nova `/estatisticas` de 4 Blocos + Snapshots + Zero Dados Fictícios):**
   - Migration `supabase/migrations/0006_historico_evolucao_usuario.sql` (`gerador_revisao.historico_evolucao_usuario` com RLS individual) aplicada no Supabase remoto.
   - `SPEC-007` atualizada com os parâmetros aprovados de ciência cognitiva (FSRS, `chute = 0.0`, Erros de Execução, blocos 45 min, marcos `18/09`, descansos progressivos e snapshots).

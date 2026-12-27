@@ -2,6 +2,7 @@ import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   avaliarPrioridadeSubtema,
   calcularDesempenhoEfetivo,
+  calcularEstadoFsrs,
   calcularIncidenciaPonderada,
   calcularIntervaloAlvo,
   montarFilaHoje,
@@ -56,6 +57,8 @@ export interface ProgressoSubtemaRow {
   status: "nao_iniciado" | "em_andamento" | "concluido";
   ciclos_revisao_bons: number;
   ultima_revisao_em: string | null;
+  estabilidade_dias?: number | null;
+  dificuldade_fsrs?: number | null;
 }
 
 export interface ConfigEstudoHoje {
@@ -63,6 +66,11 @@ export interface ConfigEstudoHoje {
   modoTrilha: ModoTrilha;
   pctRevisao: number | null;
   agendaFixa: Record<string, number>;
+  minutosPorBloco?: 30 | 45 | 50;
+  metaQuestoesDia?: number;
+  dataInicioPreparacao?: string | null;
+  dataLimiteMateriaNova?: string | null;
+  descansoProgressivo?: boolean;
 }
 
 export interface BlocoFilaHojeView extends ItemFilaHoje {
@@ -70,6 +78,13 @@ export interface BlocoFilaHojeView extends ItemFilaHoje {
   grandeArea: string;
   blocoTema: string;
   concluidoHoje: boolean;
+  errosIds: string[];
+  temErroTeorico: boolean;
+  motivoDominante: "nao_sei" | "confundi" | null;
+  alertaExecucao: boolean;
+  alertaTeoria: boolean;
+  estabilidadeDias?: number;
+  recuperabilidade?: number;
 }
 
 export interface ResumoPainelHoje {
@@ -82,6 +97,9 @@ export interface ResumoPainelHoje {
     subtemasEstudados: number;
     totalCatalogo: number;
     minutosHoje: number;
+    minutosPorBloco: number;
+    metaQuestoesDia: number;
+    emRetaFinal: boolean;
     pctRevisao: number;
     justificativaDivisao: string;
     concluidosHoje: number;
@@ -188,8 +206,13 @@ export function montarResumoHoje(params: {
     ativo: s.ativo !== false,
   }));
 
-  // 1. Mapeia tentativas do usuário por subtema
+  // 1. Mapeia tentativas, IDs de erros e motivos teóricos por subtema
   const tentativasPorSubtemaId = new Map<string, TentativaAlgoritmo[]>();
+  const errosIdsPorSubtemaId = new Map<string, string[]>();
+  const errosTeoricosPorSubtemaId = new Map<
+    string,
+    { nao_sei: number; confundi: number }
+  >();
   let totalAcertos = 0;
 
   for (const r of params.respostas) {
@@ -213,9 +236,29 @@ export function montarResumoHoje(params: {
       motivo: r.motivo,
       dificuldade: r.dificuldade,
     });
+
+    if (!r.acertou || r.motivo === "chute") {
+      let errs = errosIdsPorSubtemaId.get(subtemaId);
+      if (!errs) {
+        errs = [];
+        errosIdsPorSubtemaId.set(subtemaId, errs);
+      }
+      if (!errs.includes(r.id_questao)) {
+        errs.push(r.id_questao);
+      }
+    }
+
+    if (!r.acertou && (r.motivo === "nao_sei" || r.motivo === "confundi")) {
+      const cur = errosTeoricosPorSubtemaId.get(subtemaId) ?? {
+        nao_sei: 0,
+        confundi: 0,
+      };
+      cur[r.motivo] += 1;
+      errosTeoricosPorSubtemaId.set(subtemaId, cur);
+    }
   }
 
-  // 2. Incidência ponderada nas provas-alvo
+  // 2. Incidência ponderada nas provas-alvo e distância até a próxima prova
   const provasComSlug = params.provasQuestoes.map((q) => ({
     instituicao: q.instituicao,
     subtemaSlug: q.subtemaId ? (byId.get(q.subtemaId)?.slug ?? null) : null,
@@ -225,8 +268,18 @@ export function montarResumoHoje(params: {
     params.config.provasAlvo,
   );
 
-  // 3. Avalia revisões (Frente B) para subtemas já estudados
+  const datasProvas = params.config.provasAlvo
+    .map((p) => p.dataProva)
+    .filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d)))
+    .sort();
+  const proximaProva = datasProvas.find((d) => d >= params.hojeIso);
+  const diasAteProvaPrioritaria = proximaProva
+    ? diffDaysIso(params.hojeIso, proximaProva)
+    : null;
+
+  // 3. Avalia revisões (Frente B — motor FSRS) para subtemas já estudados
   const revisoesAvaliadas: AvaliacaoSubtemaResult[] = [];
+  const avaliacaoPorSlug = new Map<string, AvaliacaoSubtemaResult>();
   const estudadosIds = new Set<string>([
     ...tentativasPorSubtemaId.keys(),
     ...[...params.progressoPorSubtemaId.values()]
@@ -241,6 +294,13 @@ export function montarResumoHoje(params: {
     const tentativas = tentativasPorSubtemaId.get(subId) ?? [];
     const prog = params.progressoPorSubtemaId.get(subId);
     const dEff = calcularDesempenhoEfetivo(tentativas);
+    const incUser = incidenciaMap.get(sub.slug) ?? 0.5;
+
+    const fsrs = calcularEstadoFsrs(tentativas, {
+      hojeIso: params.hojeIso,
+      incidenciaUser: incUser,
+      diasAteProvaPrioritaria,
+    });
 
     const ultimaDataResposta =
       tentativas.length > 0
@@ -259,17 +319,31 @@ export function montarResumoHoje(params: {
       ? diffDaysIso(ultimaReferencia, params.hojeIso)
       : 7;
 
-    revisoesAvaliadas.push(
-      avaliarPrioridadeSubtema({
-        subtemaSlug: sub.slug,
-        subtemaNome: sub.subtema,
-        dEff,
-        totalQuestoes: tentativas.length,
-        incidenciaUser: incidenciaMap.get(sub.slug) ?? 0.5,
-        diasSemVer,
-        ciclosBons: prog?.ciclos_revisao_bons ?? 0,
-      }),
-    );
+    const aval = avaliarPrioridadeSubtema({
+      subtemaSlug: sub.slug,
+      subtemaNome: sub.subtema,
+      dEff,
+      totalQuestoes: tentativas.length,
+      incidenciaUser: incUser,
+      diasSemVer,
+      ciclosBons: prog?.ciclos_revisao_bons ?? 0,
+      estabilidadeDias:
+        tentativas.length > 0
+          ? fsrs.estabilidadeDias
+          : (prog?.estabilidade_dias ?? undefined),
+      dificuldadeFsrs:
+        tentativas.length > 0
+          ? fsrs.dificuldadeFsrs
+          : (prog?.dificuldade_fsrs ?? undefined),
+      recuperabilidade:
+        tentativas.length > 0 ? fsrs.recuperabilidade : undefined,
+      errosExecucao: fsrs.errosExecucao,
+      diasAteProvaPrioritaria,
+    });
+    aval.alertaTeoria = fsrs.alertaTeoria;
+
+    revisoesAvaliadas.push(aval);
+    avaliacaoPorSlug.set(sub.slug, aval);
   }
 
   // 4. Ordena subtemas novos (Frente A) — apenas itens ativos do catálogo SPEC-009
@@ -281,8 +355,15 @@ export function montarResumoHoje(params: {
     params.config.modoTrilha,
   );
 
-  // 5. Calcula carga do dia e divisão Revisão x Estudo Novo
+  // 5. Calcula carga do dia, Reta Final e divisão Revisão x Estudo Novo
   const minutosHoje = extrairMinutosDia(params.config.agendaFixa, params.hojeIso);
+  const minutosPorBloco = params.config.minutosPorBloco ?? 45;
+  const metaQuestoesDia = params.config.metaQuestoesDia ?? 50;
+  const emRetaFinal = Boolean(
+    params.config.dataLimiteMateriaNova &&
+      params.hojeIso > params.config.dataLimiteMateriaNova,
+  );
+
   const taxaAcertoGeral =
     params.respostas.length > 0
       ? Math.round((totalAcertos / params.respostas.length) * 100)
@@ -294,9 +375,11 @@ export function montarResumoHoje(params: {
     calcularHorasSemanais(params.config.agendaFixa),
   );
 
-  const pctRevisao = params.config.pctRevisao ?? sugestao.pctRevisao;
-  const justificativaDivisao =
-    params.config.pctRevisao !== null
+  const pctRevisaoBase = params.config.pctRevisao ?? sugestao.pctRevisao;
+  const pctRevisao = emRetaFinal ? 100 : pctRevisaoBase;
+  const justificativaDivisao = emRetaFinal
+    ? `Modo Reta Final (100% revisão após corte ${params.config.dataLimiteMateriaNova})`
+    : params.config.pctRevisao !== null
       ? `Divisão personalizada: ${pctRevisao}% revisão / ${100 - pctRevisao}% novo (${sugestao.justificativa})`
       : sugestao.justificativa;
 
@@ -305,16 +388,34 @@ export function montarResumoHoje(params: {
     agendaBaseOrdenada,
     minutosDisponiveisHoje: minutosHoje,
     pctRevisao,
+    minutosPorBloco,
   });
 
   const filaHoje: BlocoFilaHojeView[] = itens.map((item) => {
     const sub = bySlug.get(item.subtemaSlug)!;
+    const aval = avaliacaoPorSlug.get(item.subtemaSlug);
+    const errosIds = errosIdsPorSubtemaId.get(sub.id) ?? [];
+    const teoricos = errosTeoricosPorSubtemaId.get(sub.id);
+    const temErroTeorico = Boolean(
+      teoricos && (teoricos.nao_sei > 0 || teoricos.confundi > 0),
+    );
+    const motivoDominante: "nao_sei" | "confundi" | null = temErroTeorico
+      ? (teoricos!.nao_sei >= teoricos!.confundi ? "nao_sei" : "confundi")
+      : null;
+
     return {
       ...item,
       subtemaId: sub.id,
       grandeArea: sub.grande_area,
       blocoTema: limparNumeralTemaCentral(sub.bloco_tema),
       concluidoHoje: params.concluidosHojeSlugs.has(item.subtemaSlug),
+      errosIds,
+      temErroTeorico,
+      motivoDominante,
+      alertaExecucao: Boolean(aval?.alertaExecucao),
+      alertaTeoria: Boolean(aval?.alertaTeoria),
+      estabilidadeDias: aval?.estabilidadeDias,
+      recuperabilidade: aval?.recuperabilidade,
     };
   });
 
@@ -332,6 +433,9 @@ export function montarResumoHoje(params: {
       subtemasEstudados: estudadosIds.size,
       totalCatalogo: catalogoAtivo.length,
       minutosHoje,
+      minutosPorBloco,
+      metaQuestoesDia,
+      emRetaFinal,
       pctRevisao,
       justificativaDivisao,
       concluidosHoje: filaHoje.filter((b) => b.concluidoHoje).length,
@@ -367,11 +471,15 @@ export async function carregarPainelHoje(
       .limit(5000),
     db
       .from("progresso_subtema_usuario")
-      .select("subtema_id, status, ciclos_revisao_bons, ultima_revisao_em")
+      .select(
+        "subtema_id, status, ciclos_revisao_bons, ultima_revisao_em, estabilidade_dias, dificuldade_fsrs",
+      )
       .eq("user_id", userId),
     db
       .from("config_estudo_usuario")
-      .select("provas_alvo, modo_trilha, pct_revisao, agenda_fixa")
+      .select(
+        "provas_alvo, modo_trilha, pct_revisao, agenda_fixa, minutos_por_bloco, meta_questoes_dia, data_inicio_preparacao, data_limite_materia_nova, descanso_progressivo",
+      )
       .eq("user_id", userId)
       .maybeSingle(),
     db.from("provas_questoes").select("instituicao, subtema_id").limit(10000),
@@ -409,8 +517,20 @@ export async function carregarPainelHoje(
       ultima_revisao_em: row.ultima_revisao_em
         ? String(row.ultima_revisao_em)
         : null,
+      estabilidade_dias:
+        typeof row.estabilidade_dias === "number"
+          ? Number(row.estabilidade_dias)
+          : null,
+      dificuldade_fsrs:
+        typeof row.dificuldade_fsrs === "number"
+          ? Number(row.dificuldade_fsrs)
+          : null,
     });
   }
+
+  const rawBloco = Number(configRow?.minutos_por_bloco ?? 45);
+  const minutosPorBloco: 30 | 45 | 50 =
+    rawBloco === 30 || rawBloco === 50 ? rawBloco : 45;
 
   const config: ConfigEstudoHoje = {
     provasAlvo: Array.isArray(configRow?.provas_alvo)
@@ -423,6 +543,15 @@ export async function carregarPainelHoje(
       configRow?.agenda_fixa && typeof configRow.agenda_fixa === "object"
         ? (configRow.agenda_fixa as Record<string, number>)
         : {},
+    minutosPorBloco,
+    metaQuestoesDia: Number(configRow?.meta_questoes_dia ?? 50),
+    dataInicioPreparacao: configRow?.data_inicio_preparacao
+      ? String(configRow.data_inicio_preparacao)
+      : null,
+    dataLimiteMateriaNova: configRow?.data_limite_materia_nova
+      ? String(configRow.data_limite_materia_nova)
+      : null,
+    descansoProgressivo: configRow?.descanso_progressivo !== false,
   };
 
   const concluidosHojeSlugs = new Set<string>();
@@ -525,12 +654,15 @@ export async function concluirBlocoHoje(
   const novosCiclos =
     params.tipo === "revisao" && dEff >= 0.75 ? ciclosAtuais + 1 : ciclosAtuais;
 
-  const intervaloDias = calcularIntervaloAlvo(
-    dEff,
-    tentativas.length,
-    0.5,
-    novosCiclos,
-  );
+  const fsrs = calcularEstadoFsrs(tentativas, {
+    hojeIso,
+    incidenciaUser: 0.5,
+  });
+
+  const intervaloDias =
+    tentativas.length > 0
+      ? fsrs.intervaloAlvoDias
+      : calcularIntervaloAlvo(dEff, tentativas.length, 0.5, novosCiclos);
 
   const { error: upsertErr } = await db
     .from("progresso_subtema_usuario")
@@ -542,6 +674,8 @@ export async function concluirBlocoHoje(
         ciclos_revisao_bons: novosCiclos,
         ultima_revisao_em: hojeIso,
         proxima_revisao_em: addDaysIso(hojeIso, intervaloDias),
+        estabilidade_dias: fsrs.estabilidadeDias,
+        dificuldade_fsrs: fsrs.dificuldadeFsrs,
       },
       { onConflict: "user_id,subtema_id" },
     );

@@ -39,6 +39,7 @@ export interface RespostaEstatisticaRow {
   tema_central: string;
   tema?: string;
   tema_path?: string | null;
+  caderno_nome?: string | null;
   subtema_id: string | null;
 }
 
@@ -71,6 +72,7 @@ export interface PredicaoBancaItem {
   instituicao: string;
   tier: "Q1" | "Q2" | "Q3";
   peso: number;
+  perfilDificuldade: string;
   totalQuestoesBase: number;
   anos: number[];
   notaEstimadaPct: number;
@@ -178,6 +180,104 @@ export interface PainelEstatisticasData {
 
 const LIMIAR_ACERTO_PCT = 65;
 const LIMIAR_VOLUME_Q = 500;
+const BAYES_M_PRIOR = 5;
+
+interface PerfilBancaCalibrado {
+  perfil: string;
+  fatorBanca: number;
+  dist: { facil: number; media: number; dificil: number };
+  aliases: string[];
+}
+
+const PERFIS_BANCAS: Record<string, PerfilBancaCalibrado> = {
+  IPSEMG: {
+    perfil: "Moderada-Alta",
+    fatorBanca: 0.99,
+    dist: { facil: 0.28, media: 0.47, dificil: 0.25 },
+    aliases: ["ipsemg"],
+  },
+  "PSU MG": {
+    perfil: "Alta (Clínica/Casos)",
+    fatorBanca: 0.96,
+    dist: { facil: 0.22, media: 0.48, dificil: 0.3 },
+    aliases: ["psu", "psu mg", "psu-mg"],
+  },
+  SCMSP: {
+    perfil: "Alta",
+    fatorBanca: 0.95,
+    dist: { facil: 0.2, media: 0.48, dificil: 0.32 },
+    aliases: ["scmsp", "santa casa"],
+  },
+  IAMSPE: {
+    perfil: "Moderada-Alta",
+    fatorBanca: 0.98,
+    dist: { facil: 0.25, media: 0.5, dificil: 0.25 },
+    aliases: ["iamspe"],
+  },
+  UNIFESP: {
+    perfil: "Muito Alta",
+    fatorBanca: 0.91,
+    dist: { facil: 0.16, media: 0.44, dificil: 0.4 },
+    aliases: ["unifesp"],
+  },
+  "USP RP": {
+    perfil: "Muito Alta",
+    fatorBanca: 0.9,
+    dist: { facil: 0.15, media: 0.45, dificil: 0.4 },
+    aliases: ["usp rp", "usp-rp", "fmrp"],
+  },
+  FELUMA: {
+    perfil: "Moderada",
+    fatorBanca: 1.02,
+    dist: { facil: 0.32, media: 0.48, dificil: 0.2 },
+    aliases: ["feluma"],
+  },
+  ENAMED: {
+    perfil: "Moderada (Diretrizes)",
+    fatorBanca: 1.01,
+    dist: { facil: 0.3, media: 0.5, dificil: 0.2 },
+    aliases: ["enamed", "inep", "revalida"],
+  },
+  UNICAMP: {
+    perfil: "Muito Alta",
+    fatorBanca: 0.92,
+    dist: { facil: 0.18, media: 0.44, dificil: 0.38 },
+    aliases: ["unicamp"],
+  },
+  EINSTEIN: {
+    perfil: "Alta (Raciocínio)",
+    fatorBanca: 0.93,
+    dist: { facil: 0.2, media: 0.45, dificil: 0.35 },
+    aliases: ["einstein", "hiae"],
+  },
+  UNESP: {
+    perfil: "Moderada-Alta",
+    fatorBanca: 0.97,
+    dist: { facil: 0.24, media: 0.48, dificil: 0.28 },
+    aliases: ["unesp", "botucatu"],
+  },
+  "SUS SP": {
+    perfil: "Moderada (Direta)",
+    fatorBanca: 1.01,
+    dist: { facil: 0.32, media: 0.46, dificil: 0.22 },
+    aliases: ["sus sp", "sus-sp"],
+  },
+};
+
+function buscarPerfilBanca(instituicao: string): PerfilBancaCalibrado {
+  const normInst = instituicao.trim().toUpperCase().replace(/-/g, " ");
+  if (PERFIS_BANCAS[normInst]) return PERFIS_BANCAS[normInst];
+  const low = instituicao.trim().toLowerCase();
+  for (const cfg of Object.values(PERFIS_BANCAS)) {
+    if (cfg.aliases.some((al) => low.includes(al))) return cfg;
+  }
+  return {
+    perfil: "Padrão",
+    fatorBanca: 1.0,
+    dist: { facil: 0.25, media: 0.5, dificil: 0.25 },
+    aliases: [low],
+  };
+}
 
 function classificarQuadranteQ(
   pctAcerto: number,
@@ -386,6 +486,26 @@ export function calcularAnaliseDesempenho(params: {
       ? Number(((totalAcertos / params.respostas.length) * 100).toFixed(1))
       : 0;
 
+  // Estatísticas empíricas por dificuldade (para calibrar rigor das bancas)
+  const statsDif: Record<"facil" | "media" | "dificil", { total: number; pontos: number }> = {
+    facil: { total: 0, pontos: 0 },
+    media: { total: 0, pontos: 0 },
+    dificil: { total: 0, pontos: 0 },
+  };
+  let ptsGlobalSolidos = 0;
+  for (const r of params.respostas) {
+    const pts = r.acertou && r.motivo !== "chute" ? 1 : 0;
+    ptsGlobalSolidos += pts;
+    if (r.dificuldade === "facil" || r.dificuldade === "media" || r.dificuldade === "dificil") {
+      statsDif[r.dificuldade].total += 1;
+      statsDif[r.dificuldade].pontos += pts;
+    }
+  }
+  const priorGlobalFrac =
+    params.respostas.length > 0 ? ptsGlobalSolidos / params.respostas.length : 0.5;
+  const totalDifConhecida =
+    statsDif.facil.total + statsDif.media.total + statsDif.dificil.total;
+
   const provasPorBanca = new Map<string, ProvaEstatisticaRow[]>();
   for (const p of params.provas) {
     const inst = p.instituicao.trim();
@@ -400,17 +520,29 @@ export function calcularAnaliseDesempenho(params: {
   for (const [instituicao, listaProvas] of provasPorBanca.entries()) {
     const peso = pesoPorBanca.get(instituicao.toUpperCase()) ?? 2;
     const tier = resolveTier(peso);
+    const perfilCfg = buscarPerfilBanca(instituicao);
     const anos = [...new Set(listaProvas.map((q) => q.ano))].sort((a, b) => b - a);
 
-    // Cruzamento 1:1 na própria banca via id_questao
+    // Cruzamento 1:1 na própria banca via id_questao + fallback por caderno_nome (sem duplicar)
     let propriaTotal = 0;
     let propriaAcertos = 0;
+    const idsContadosBanca = new Set<string>();
     for (const q of listaProvas) {
       if (!q.id_questao) continue;
       const resp = respostasPorIdQuestao.get(q.id_questao);
-      if (resp) {
+      if (resp && !idsContadosBanca.has(resp.id_questao)) {
+        idsContadosBanca.add(resp.id_questao);
         propriaTotal += 1;
         if (resp.acertou) propriaAcertos += 1;
+      }
+    }
+    for (const r of respostasOrdenadas) {
+      if (!r.caderno_nome || idsContadosBanca.has(r.id_questao)) continue;
+      const cnLow = r.caderno_nome.toLowerCase();
+      if (perfilCfg.aliases.some((al) => al && cnLow.includes(al))) {
+        idsContadosBanca.add(r.id_questao);
+        propriaTotal += 1;
+        if (r.acertou) propriaAcertos += 1;
       }
     }
 
@@ -457,7 +589,6 @@ export function calcularAnaliseDesempenho(params: {
       const incFrac = totalClassificadas > 0 ? info.count / totalClassificadas : 0;
       const incPct = Number((incFrac * 100).toFixed(2));
 
-      // Busca desempenho do usuário neste tema (ou nos subtemas vinculados)
       const statTema = temaStats.get(key);
       let minhasQ = statTema?.total ?? 0;
       let meusAcertos = statTema?.acertos ?? 0;
@@ -473,27 +604,45 @@ export function calcularAnaliseDesempenho(params: {
       }
 
       if (minhasQ > 0) {
-        const accPct = Number(((meusAcertos / minhasQ) * 100).toFixed(1));
-        somaPonderada += incFrac * accPct;
+        // Suavização Bayesiana (m = 5): evita extremos com 1 ou 2 questões
+        const accSuav =
+          (meusAcertos + BAYES_M_PRIOR * priorGlobalFrac) /
+          (minhasQ + BAYES_M_PRIOR);
+        const accRealPct = Number(((meusAcertos / minhasQ) * 100).toFixed(1));
+        somaPonderada += incFrac * (accSuav * 100);
         pesoCoberto += incFrac;
         gargalosCandidatos.push({
           tema: info.label,
-          acertoPct: accPct,
+          acertoPct: accRealPct,
           minhasQuestoes: minhasQ,
           incidenciaPct: incPct,
-          impactoPerda: incFrac * (100 - accPct),
+          impactoPerda: incFrac * (100 - accRealPct),
         });
       }
     }
 
     const coberturaPct = Number((pesoCoberto * 100).toFixed(1));
-    const baseNaoCoberta = taxaAcertoGeral;
+    const notaBase =
+      somaPonderada + (1 - pesoCoberto) * (priorGlobalFrac * 100);
+
+    // Ajuste pelo perfil de dificuldade da banca (+ empírico se >= 10 questões com dificuldade)
+    let fatorDif = perfilCfg.fatorBanca;
+    if (totalDifConhecida >= 10) {
+      let accEsp = 0;
+      for (const k of ["facil", "media", "dificil"] as const) {
+        const s = statsDif[k];
+        const accD = (s.pontos + 3 * priorGlobalFrac) / (s.total + 3);
+        accEsp += perfilCfg.dist[k] * accD;
+      }
+      fatorDif =
+        (accEsp / Math.max(0.15, priorGlobalFrac)) *
+        (0.5 + 0.5 * perfilCfg.fatorBanca);
+    }
+
     const notaEstimadaPct =
       params.respostas.length === 0
         ? 0
-        : Number(
-            (somaPonderada + (1 - pesoCoberto) * baseNaoCoberta).toFixed(1),
-          );
+        : Number(Math.max(0, Math.min(100, notaBase * fatorDif)).toFixed(1));
 
     const margemPct =
       params.respostas.length === 0
@@ -501,12 +650,16 @@ export function calcularAnaliseDesempenho(params: {
         : Number(
             Math.max(
               2.5,
-              Math.min(12, 11 - coberturaPct * 0.06 - Math.min(3, params.respostas.length / 400)),
+              Math.min(
+                12,
+                18 / Math.sqrt(Math.max(1, params.respostas.length)) +
+                  (1 - coberturaPct / 100) * 6,
+              ),
             ).toFixed(1),
           );
 
     const confianca: "Baixa" | "Moderada" | "Alta" =
-      coberturaPct >= 60 && params.respostas.length >= 150
+      coberturaPct >= 60 && params.respostas.length >= 100
         ? "Alta"
         : coberturaPct >= 25 && params.respostas.length >= 20
           ? "Moderada"
@@ -526,6 +679,7 @@ export function calcularAnaliseDesempenho(params: {
       instituicao,
       tier,
       peso,
+      perfilDificuldade: perfilCfg.perfil,
       totalQuestoesBase: listaProvas.length,
       anos,
       notaEstimadaPct,
@@ -792,7 +946,7 @@ export async function carregarAnaliseDesempenhoUsuario(
     db
       .from("respostas_usuario")
       .select(
-        "id_questao, data_resposta, acertou, motivo, dificuldade, grande_area, especialidade, tema_central, tema, tema_path, subtema_id",
+        "id_questao, data_resposta, acertou, motivo, dificuldade, grande_area, especialidade, tema_central, tema, tema_path, caderno_nome, subtema_id",
       )
       .eq("user_id", userId)
       .order("data_resposta", { ascending: false })
@@ -825,6 +979,7 @@ export async function carregarAnaliseDesempenhoUsuario(
     tema_central: String(r.tema_central),
     tema: r.tema ? String(r.tema) : String(r.tema_central),
     tema_path: r.tema_path ? String(r.tema_path) : null,
+    caderno_nome: r.caderno_nome ? String(r.caderno_nome) : null,
     subtema_id: r.subtema_id ? String(r.subtema_id) : null,
   }));
 

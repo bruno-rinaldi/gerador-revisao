@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { concluirBlocoHojeAction } from "@/app/(workspace)/actions";
 import type { ResumoPainelHoje } from "@/lib/hoje-service";
+import { gerarPromptSocratico } from "@/lib/prompt-socratico";
 
 type FiltroHoje = "todos" | "revisao" | "estudo_novo" | "pendentes";
 
@@ -41,8 +42,21 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
       ),
   );
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [copiadoKey, setCopiadoKey] = useState<string | null>(null);
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+
+  async function copiarTexto(chave: string, texto: string) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiadoKey(chave);
+      setTimeout(() => {
+        setCopiadoKey((cur) => (cur === chave ? null : cur));
+      }, 2000);
+    } catch {
+      setFeedback("Não foi possível copiar para a área de transferência.");
+    }
+  }
 
   const blocosComEstado = resumo.filaHoje.map((b) => ({
     ...b,
@@ -85,9 +99,16 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
       <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-medium text-[#202124]">
-              Plano de Hoje ({formatDateBr(resumo.hojeIso)})
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-medium text-[#202124]">
+                Plano de Hoje ({formatDateBr(resumo.hojeIso)})
+              </h1>
+              {resumo.metricas.emRetaFinal && (
+                <span className="rounded-full bg-[#fce8e6] px-2.5 py-0.5 text-xs font-medium text-[#c5221f]">
+                  Reta Final · 100% Revisão
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-sm text-[#5f6368]">
               {resumo.metricas.justificativaDivisao} · Conta{" "}
               <strong className="font-medium text-[#202124]">{userEmail}</strong>
@@ -114,7 +135,9 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
               />
             </div>
             <p className="mt-1.5 text-[11px] text-[#5f6368] tabular-nums">
-              {resumo.metricas.minutosHoje} min disponíveis hoje
+              {resumo.metricas.minutosHoje} min · blocos de{" "}
+              {resumo.metricas.minutosPorBloco} min · meta{" "}
+              {resumo.metricas.metaQuestoesDia} q/dia
             </p>
           </div>
 
@@ -273,6 +296,24 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                       <span className="text-[11px] text-[#5f6368] tabular-nums">
                         {bloco.minutosEstimados} min
                       </span>
+
+                      {bloco.alertaExecucao && (
+                        <span
+                          title="2+ erros recentes de interpretação ou atenção (não derrubam sua Estabilidade FSRS)"
+                          className="rounded-full bg-[#fef7e0] px-2 py-0.5 text-[10px] font-medium text-[#b06000]"
+                        >
+                          ⚠ Execução
+                        </span>
+                      )}
+
+                      {bloco.alertaTeoria && (
+                        <span
+                          title="3+ erros recentes de base teórica (não sei) — considere micro-sessão socrática"
+                          className="rounded-full bg-[#fce8e6] px-2 py-0.5 text-[10px] font-medium text-[#c5221f]"
+                        >
+                          ⚠ Base teórica
+                        </span>
+                      )}
                     </div>
 
                     <p
@@ -292,7 +333,46 @@ export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
                     </p>
                   </div>
 
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {bloco.errosIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copiarTexto(
+                            `ids-${bloco.subtemaSlug}`,
+                            bloco.errosIds.join(", "),
+                          )
+                        }
+                        className="rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3c4043] transition hover:bg-[#f1f3f4]"
+                      >
+                        {copiadoKey === `ids-${bloco.subtemaSlug}`
+                          ? "✓ IDs copiados"
+                          : `Copiar IDs (${bloco.errosIds.length})`}
+                      </button>
+                    )}
+
+                    {bloco.temErroTeorico && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copiarTexto(
+                            `prompt-${bloco.subtemaSlug}`,
+                            gerarPromptSocratico({
+                              subtemaNome: bloco.subtemaNome,
+                              temaCentral: bloco.blocoTema,
+                              grandeArea: bloco.grandeArea,
+                              motivo: bloco.motivoDominante,
+                            }),
+                          )
+                        }
+                        className="rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-2.5 py-1.5 text-xs font-medium text-[#6a1b9a] transition hover:bg-[#e9d5ff]"
+                      >
+                        {copiadoKey === `prompt-${bloco.subtemaSlug}`
+                          ? "✓ Prompt copiado"
+                          : "Prompt Socrático"}
+                      </button>
+                    )}
+
                     {bloco.concluidoHoje ? (
                       <span className="inline-flex items-center rounded-lg bg-[#e6f4ea] px-3 py-1.5 text-xs font-medium text-[#137333]">
                         ✓ Concluído hoje

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { ArvoreAreaNode } from "@/lib/areas";
 import type { DetalheNoArea } from "@/lib/areas-view-service";
 import type { MotivoResposta } from "@/lib/parsers/respostas-json";
+import { gerarPromptSocratico } from "@/lib/prompt-socratico";
 
 interface AreasTreeExplorerProps {
   arvore: ArvoreAreaNode[];
@@ -93,6 +94,9 @@ export function AreasTreeExplorer({
     () => new Set(arvore.filter((a) => a.total > 0).map((a) => a.nome)),
   );
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const [drawerCopied, setDrawerCopied] = useState<"ids" | "prompt" | null>(
+    null,
+  );
 
   const raizesVisiveis = useMemo(() => {
     const base =
@@ -290,6 +294,57 @@ export function AreasTreeExplorer({
                   {detalheAtivo.ultimaData}
                 </strong>
               </p>
+            )}
+
+            {/* Ações rápidas: Copiar IDs de Erros + Prompt Socrático */}
+            {(detalheAtivo.idsErros.length > 0 ||
+              detalheAtivo.motivos.nao_sei > 0 ||
+              detalheAtivo.motivos.confundi > 0) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {detalheAtivo.idsErros.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(
+                        detalheAtivo.idsErros.join(", "),
+                      );
+                      setDrawerCopied("ids");
+                      setTimeout(() => setDrawerCopied(null), 2000);
+                    }}
+                    className="rounded-lg border border-[#dadce0] bg-[#f8f9fa] px-3 py-1.5 text-xs font-medium text-[#202124] hover:bg-[#f1f3f4]"
+                  >
+                    {drawerCopied === "ids"
+                      ? "✓ IDs copiados!"
+                      : `Copiar IDs de Erros (${detalheAtivo.idsErros.length})`}
+                  </button>
+                )}
+
+                {(detalheAtivo.motivos.nao_sei > 0 ||
+                  detalheAtivo.motivos.confundi > 0) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const prompt = gerarPromptSocratico({
+                        subtemaNome: detalheAtivo.nome,
+                        grandeArea: detalheAtivo.caminho.split(" > ")[0],
+                        motivo:
+                          detalheAtivo.motivos.confundi >=
+                          detalheAtivo.motivos.nao_sei
+                            ? "confundi"
+                            : "nao_sei",
+                      });
+                      await navigator.clipboard.writeText(prompt);
+                      setDrawerCopied("prompt");
+                      setTimeout(() => setDrawerCopied(null), 2000);
+                    }}
+                    className="rounded-lg border border-[#1a73e8] bg-[#e8f0fe] px-3 py-1.5 text-xs font-medium text-[#1a73e8] hover:bg-[#d2e3fc]"
+                  >
+                    {drawerCopied === "prompt"
+                      ? "✓ Prompt copiado!"
+                      : "Copiar Prompt Socrático"}
+                  </button>
+                )}
+              </div>
             )}
 
             {/* Distribuição de motivos */}

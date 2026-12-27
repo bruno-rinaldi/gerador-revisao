@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 5 + Etapa A (Análise & Predição) Concluídos** — App Web na Vercel (`https://gerador-revisao.vercel.app`) + Supabase `gerador_revisao` (6 migrations, 10 tabelas com RLS) + Auth Server-Only + `npm run admin:senha` + todos os 6 módulos do Workspace Google Apps (**Hoje**, **6 Grandes Áreas**, **Importar**, **Análise & Predição `/estatisticas`** com 4 blocos + snapshots, **Agenda + `.ICS`** e **Regras de Bolso**) + `collector/` v4.0.1 e `pdf-extractor/` v2.0. Próximo: **Etapa B (FSRS $S/D/R$, perfis de semana, blocos 45 min, marcos `18/09`, descansos por terço e Prompt Socrático)**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 5 + Etapas A e B Concluídas** — App Web na Vercel (`https://gerador-revisao.vercel.app`) + Supabase `gerador_revisao` (7 migrations, 10 tabelas com RLS) + Auth Server-Only + `npm run admin:senha` + todos os 6 módulos do Workspace Google Apps (**Hoje** com FSRS $S/D/R$, blocos de 45 min e ações rápidas **Copiar IDs** / **Prompt Socrático**, **6 Grandes Áreas**, **Importar**, **Análise & Predição `/estatisticas`** com 4 blocos, suavização Bayesiana e snapshots, **Agenda + `.ICS`** com perfis de semana, marcos `18/09`, domingos de simulado e descanso progressivo por terços, e **Regras de Bolso**) + `collector/` v4.0.1 e `pdf-extractor/` v2.0. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -116,10 +116,10 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 - **Unidade de agendamento:** **202 subtemas teóricos** extraídos da coluna `Tarefa` da *Trilha ENARE* (mais subtemas dinâmicos de `Oftalmologia` e `Otorrinolaringologia` em `Outros`), com 3 níveis de complexidade pedagógica — **sem** replicar a divisão fixa de semanas do cronograma original.
 - **Agenda Base (Estudo Novo):** combina progressão de complexidade (`Nível 1 → 2 → 3`) com incidência ponderada pelas provas-alvo do usuário ($I_{\text{user}}$), nos modos `hibrido`, `incidencia` ou `trilha`.
-- **Motor de Revisões (2 camadas):**
-  1. **Desempenho Efetivo ($D_{\text{eff}}$):** janela das últimas 25 tentativas ponderando acerto, dificuldade (`facil` / `media` / `dificil`) e motivo (penalizando `acertou + chute` para detectar falso domínio).
-  2. **Score de Prioridade (`0..100`):** `45% Incidência nas suas provas` + `35% Fraqueza` + `20% Atraso`, protegido pela trava **`Em dia`** (subtema dominado $\ge 80\%$ com menos de `50%` do intervalo não fura a fila).
-- **Divisão Revisão × Estudo Novo:** configurável livremente (`20%` a `85%`), acompanhada de sugestão automática baseada em **momento da preparação**, **desempenho médio** e **carga horária semanal** na Agenda Fixa — sempre sem gerar bola de neve.
+- **Motor de Revisões (FSRS $S/D/R$ + 2 camadas):**
+  1. **Desempenho Efetivo ($D_{\text{eff}}$) e Estabilidade FSRS ($S$, $D$, $R$):** janela das últimas 25 tentativas ponderando acerto, dificuldade (`facil` / `media` / `dificil`) e etiquetas cirúrgicas (`chute = 0.0` para impedir falso domínio; `interpretacao` e `atencao` contabilizados separadamente como **Erros de Execução** sem derrubar $S$, disparando alerta com $\ge 2$; `nao_sei` disparando alerta de base teórica com $\ge 3$). Teto normal de 45 dias + teto dinâmico de `~20%` dos dias restantes na reta final.
+  2. **Score de Prioridade (`0..100`):** `45% Incidência nas suas provas` + `35% Fraqueza` + `20% Atraso/Recuperabilidade (1 - R)`, protegido pela trava **`Em dia`** (subtema dominado $\ge 80\%$ com menos de `50%` do intervalo não fura a fila).
+- **Agenda Inteligente e Divisão Revisão × Estudo Novo:** blocos configuráveis de `30/45/50 min` (padrão clínico `45 min`), meta diária de questões (`50 q/dia`), presets de **Semana Atípica** em 1 clique (*Padrão / Leve / Sprint Final*), data de início (*Simulado de Balizamento* no Dia 1), data-limite de matéria nova (`18/09` → modo automático **Reta Final** 100% revisão), domingos reservados para simulados/provas e **regime de descanso progressivo por terços** — sempre sem gerar bola de neve.
 
 ---
 
@@ -136,7 +136,7 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 ### Configuração Inicial do Supabase (Somente Admin)
 Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
-1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql), [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql), [`0005_catalogo_contrato_spec009.sql`](./supabase/migrations/0005_catalogo_contrato_spec009.sql) e [`0006_historico_evolucao_usuario.sql`](./supabase/migrations/0006_historico_evolucao_usuario.sql) no **SQL Editor**.
+1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql), [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql), [`0005_catalogo_contrato_spec009.sql`](./supabase/migrations/0005_catalogo_contrato_spec009.sql), [`0006_historico_evolucao_usuario.sql`](./supabase/migrations/0006_historico_evolucao_usuario.sql) e [`0007_fsrs_e_marcos_agenda.sql`](./supabase/migrations/0007_fsrs_e_marcos_agenda.sql) no **SQL Editor**.
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
@@ -227,10 +227,10 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 2. **Base de Provas (`SPEC-006`):** execute `pdf-extractor/` localmente sobre os PDFs desejados, classifique externamente usando o catálogo exportado e envie o `.csv` em **Importar** (seção de Base de Provas visível ao Admin). A base fica imediatamente disponível em leitura para todos os usuários.
 
 ### 7.5 Estudar no Painel (Módulos Estilo Google Apps)
-- **Hoje:** consulte os blocos prioritários que cabem na sua Agenda Fixa do dia (com justificativa clara do score) e marque concluídos.
-- **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes no painel lateral.
-- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Matriz de Quadrantes `65% / 500 questões`, incidência por banca, histórico de evolução e predição).
-- **Agenda & Cronograma:** configure provas-alvo, horários semanais (Agenda Fixa), divisão Revisão × Estudo Novo (com sugestão inteligente) e acompanhe a janela de 28 dias + exportação `.ICS` / Google Calendar.
+- **Hoje:** consulte os blocos prioritários (padrão `45 min`) que cabem na sua Agenda Fixa do dia — com justificativa do score FSRS, alertas de *Execução* / *Base teórica*, botões rápidos **Copiar IDs** (para refazer os erros direto no banco de questões) e **Prompt Socrático** (prompt blindado de 6 turnos para colar na IA de sua preferência, sem API paga) — e marque concluídos.
+- **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes, **Copiar IDs de Erros** e **Copiar Prompt Socrático** no painel lateral.
+- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Relatório expansível, Matriz de Quadrantes `65% / 500 questões`, Histórico de Evolução por snapshots, Erros de Execução e Predição Bayesiana por banca com perfil de dificuldade e desempenho na própria banca).
+- **Agenda & Cronograma:** configure provas-alvo, presets de **Semana Atípica** (*Padrão / Leve / Sprint Final*), tamanho do bloco (`30/45/50 min`), meta diária de questões (`50`), marcos reais (início com *Simulado de Balizamento* e corte `18/09` de matéria nova), regime de descanso progressivo por terços e projeção de 28 dias + exportação `.ICS` / Google Calendar.
 - **Regras de Bolso:** registre e pesquise anotações rápidas vinculadas aos seus subtemas e motivos de erro.
 
 ---
@@ -304,7 +304,8 @@ Gerador_de_Revisão/
 │       ├── 0003_collector_token.sql           # Hash SHA-256 do Token Pessoal do coletor em perfis
 │       ├── 0004_fila_ingestao_usuario.sql     # Fila individual de ingestão (processamento manual / futuro Cron)
 │       ├── 0005_catalogo_contrato_spec009.sql # Colunas subtema_secundario, aliases, ativo e updated_at (SPEC-009)
-│       └── 0006_historico_evolucao_usuario.sql # Snapshots individuais de evolução (Acerto Geral × Nota Média Q1)
+│       ├── 0006_historico_evolucao_usuario.sql # Snapshots individuais de evolução (Acerto Geral × Nota Média Q1)
+│       └── 0007_fsrs_e_marcos_agenda.sql      # Estabilidade/Dificuldade FSRS e marcos da agenda (45 min, 18/09, terços)
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)

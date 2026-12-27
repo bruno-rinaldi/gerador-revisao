@@ -23,6 +23,12 @@ export interface AvaliacaoSubtemaInput {
   incidenciaUser: number; // 0..1
   diasSemVer: number;
   ciclosBons: number;
+  /** Campos opcionais do motor FSRS (Etapa B) */
+  estabilidadeDias?: number;
+  dificuldadeFsrs?: number;
+  recuperabilidade?: number; // 0..1
+  errosExecucao?: number;
+  diasAteProvaPrioritaria?: number | null;
 }
 
 export interface AvaliacaoSubtemaResult {
@@ -34,7 +40,31 @@ export interface AvaliacaoSubtemaResult {
   diasSemVer: number;
   dEff: number;
   incidenciaUser: number;
+  estabilidadeDias?: number;
+  dificuldadeFsrs?: number;
+  recuperabilidade?: number;
+  errosExecucao?: number;
+  alertaExecucao?: boolean;
+  alertaTeoria?: boolean;
   justificativa: string;
+}
+
+export interface EstadoFsrsSubtema {
+  estabilidadeDias: number;
+  dificuldadeFsrs: number;
+  recuperabilidade: number; // 0..1
+  intervaloAlvoDias: number;
+  diasSemVer: number;
+  errosExecucao: number;
+  alertaExecucao: boolean;
+  alertaTeoria: boolean;
+}
+
+export interface RegimeDescansoTerco {
+  terco: 1 | 2 | 3;
+  frequenciaBase: "semanal" | "quinzenal";
+  extrasMes: number;
+  descricao: string;
 }
 
 export interface SubtemaAgendaBase {
@@ -64,7 +94,8 @@ function clamp(v: number, min: number, max: number): number {
 
 function pontuacaoMotivo(acertou: boolean, motivo: MotivoResposta): number {
   if (acertou) {
-    return motivo === "chute" ? 0.35 : 1.0;
+    // Etapa B (SPEC-007 Seção 8): chute = 0.0 (equivalente a erro para impedir falso domínio)
+    return motivo === "chute" ? 0.0 : 1.0;
   }
   switch (motivo) {
     case "atencao":
@@ -216,20 +247,237 @@ export function calcularIntervaloAlvo(
   return clamp(dias, 2, TETO_INTERVALO_DIAS);
 }
 
+const RETENCAO_ALVO_FSRS = 0.88;
+
+function diffDaysBetween(fromIso: string, toIso: string): number {
+  const a = Date.parse(`${fromIso}T00:00:00Z`);
+  const b = Date.parse(`${toIso}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
+/**
+ * Motor FSRS (Estabilidade S, Dificuldade D, Recuperabilidade R) por sessão diária (SPEC-007 Seção 8).
+ * - `chute`: peso 0.0 (evita falso domínio)
+ * - `interpretacao` e `atencao`: contabilizados como Erros de Execução sem derrubar S
+ * - `nao_sei`: penalidade teórica forte (dispara `alertaTeoria` com >= 3 erros recentes)
+ * - Teto normal 45 dias + teto dinâmico ~20% dos dias restantes na reta final.
+ */
+export function calcularEstadoFsrs(
+  tentativas: TentativaAlgoritmo[],
+  options: {
+    hojeIso: string;
+    incidenciaUser?: number;
+    diasAteProvaPrioritaria?: number | null;
+  },
+): EstadoFsrsSubtema {
+  const errosExecucao = tentativas.filter(
+    (t) =>
+      !t.acertou && (t.motivo === "interpretacao" || t.motivo === "atencao"),
+  ).length;
+  const errosNaoSeiRecentes = tentativas
+    .slice(-JANELA_TENTATIVAS)
+    .filter((t) => !t.acertou && t.motivo === "nao_sei").length;
+
+  // Tentativas que avaliam domínio teórico/memória (excluindo erros puros de execução)
+  const teoricas = tentativas.filter(
+    (t) =>
+      t.acertou || (t.motivo !== "interpretacao" && t.motivo !== "atencao"),
+  );
+
+  if (teoricas.length === 0) {
+    return {
+      estabilidadeDias: 2.0,
+      dificuldadeFsrs: 5.0,
+      recuperabilidade: 0.9,
+      intervaloAlvoDias: 3,
+      diasSemVer: 0,
+      errosExecucao,
+      alertaExecucao: errosExecucao >= 2,
+      alertaTeoria: false,
+    };
+  }
+
+  // Agrupa por sessão (dia)
+  const sessoes = new Map<string, TentativaAlgoritmo[]>();
+  for (const t of teoricas) {
+    const list = sessoes.get(t.data) ?? [];
+    list.push(t);
+    sessoes.set(t.data, list);
+  }
+
+  const diasOrdenados = [...sessoes.keys()].sort();
+  let estabilidade = 1.0;
+  let dificuldade = 5.0;
+  let ultimaData: string | null = null;
+
+  for (const dia of diasOrdenados) {
+    const itens = sessoes.get(dia)!;
+    let pontos = 0;
+    let temNaoSei = false;
+    for (const item of itens) {
+      if (item.acertou && item.motivo !== "chute") {
+        pontos += 1.0;
+      } else if (!item.acertou && item.motivo === "nao_sei") {
+        temNaoSei = true;
+      }
+    }
+    const accSessao = pontos / itens.length;
+
+    let rating: 1 | 2 | 3 | 4;
+    if (accSessao < 0.5) rating = 1;
+    else if (accSessao < 0.75) rating = 2;
+    else if (accSessao < 0.9) rating = 3;
+    else rating = 4;
+
+    if (ultimaData === null) {
+      estabilidade = { 1: 1.0, 2: 2.5, 3: 5.0, 4: 8.0 }[rating];
+      dificuldade = { 1: 7.5, 2: 6.0, 3: 4.5, 4: 3.0 }[rating];
+    } else {
+      const diasPassados = Math.max(1, diffDaysBetween(ultimaData, dia));
+      const rSessao = Math.pow(1 + diasPassados / (9 * estabilidade), -1);
+
+      dificuldade = clamp(dificuldade - 0.6 * (rating - 3), 1.0, 10.0);
+
+      if (rating === 1) {
+        const fatorQueda = temNaoSei ? 0.4 : 0.55;
+        estabilidade = Math.max(1.0, estabilidade * fatorQueda);
+      } else {
+        const fatorD = (11.0 - dificuldade) / 5.0;
+        const fatorR = Math.exp(0.9 * (1.0 - rSessao));
+        const bonus = { 2: 0.75, 3: 1.0, 4: 1.35 }[rating];
+        estabilidade = Math.min(
+          TETO_INTERVALO_DIAS,
+          estabilidade * (1.0 + 0.55 * fatorD * fatorR * bonus),
+        );
+      }
+    }
+
+    ultimaData = dia;
+  }
+
+  const diasSemVer = ultimaData
+    ? diffDaysBetween(ultimaData, options.hojeIso)
+    : 0;
+  const recuperabilidade = Number(
+    clamp(Math.pow(1 + diasSemVer / (9 * estabilidade), -1), 0, 1).toFixed(4),
+  );
+
+  const inc = clamp(options.incidenciaUser ?? 0.5, 0, 1);
+  const fatorIncidencia = 1.15 - 0.3 * inc;
+  const intervaloBase = Math.round(
+    9 * estabilidade * (1 / RETENCAO_ALVO_FSRS - 1) * fatorIncidencia,
+  );
+
+  // Teto dinâmico de ~20% dos dias restantes na reta final
+  let tetoEfetivo = TETO_INTERVALO_DIAS;
+  if (
+    typeof options.diasAteProvaPrioritaria === "number" &&
+    options.diasAteProvaPrioritaria > 0
+  ) {
+    const tetoRetaFinal = Math.max(
+      2,
+      Math.floor(options.diasAteProvaPrioritaria * 0.2),
+    );
+    tetoEfetivo = Math.min(TETO_INTERVALO_DIAS, tetoRetaFinal);
+  }
+
+  const intervaloAlvoDias = clamp(intervaloBase, 2, tetoEfetivo);
+
+  return {
+    estabilidadeDias: Number(estabilidade.toFixed(2)),
+    dificuldadeFsrs: Number(dificuldade.toFixed(2)),
+    recuperabilidade,
+    intervaloAlvoDias,
+    diasSemVer,
+    errosExecucao,
+    alertaExecucao: errosExecucao >= 2,
+    alertaTeoria: errosNaoSeiRecentes >= 3,
+  };
+}
+
+/**
+ * Regime de descanso progressivo por terços da preparação (SPEC-007 Seção 8):
+ * - 1º terço: descanso semanal fixo + 2 descansos extras/mês
+ * - 2º terço: descanso semanal fixo + 1 descanso extra/mês
+ * - 3º terço (1ª metade): apenas descanso semanal fixo
+ * - 3º terço (2ª metade / sprint): descanso quinzenal
+ */
+export function calcularRegimeDescansoTerco(params: {
+  hojeIso: string;
+  inicioIso: string;
+  fimIso: string;
+}): RegimeDescansoTerco {
+  const totalDias = Math.max(1, diffDaysBetween(params.inicioIso, params.fimIso));
+  const passados = diffDaysBetween(params.inicioIso, params.hojeIso);
+  const frac = clamp(passados / totalDias, 0, 1);
+
+  if (frac < 1 / 3) {
+    return {
+      terco: 1,
+      frequenciaBase: "semanal",
+      extrasMes: 2,
+      descricao: "1º terço da preparação: 1 descanso fixo/semana + 2 descansos extras no mês.",
+    };
+  }
+  if (frac < 2 / 3) {
+    return {
+      terco: 2,
+      frequenciaBase: "semanal",
+      extrasMes: 1,
+      descricao: "2º terço da preparação: 1 descanso fixo/semana + 1 descanso extra no mês.",
+    };
+  }
+  if (frac < 5 / 6) {
+    return {
+      terco: 3,
+      frequenciaBase: "semanal",
+      extrasMes: 0,
+      descricao: "3º terço (1ª metade): manter 1 descanso fixo/semana (sem extras).",
+    };
+  }
+  return {
+    terco: 3,
+    frequenciaBase: "quinzenal",
+    extrasMes: 0,
+    descricao: "3º terço (reta final): descanso passa a ser quinzenal com foco nas provas prioritárias.",
+  };
+}
+
 /**
  * Camada 2: aplica trava "em_dia" e calcula Score (45% Incidência + 35% Fraqueza + 20% Atraso).
+ * Quando dados FSRS (`estabilidadeDias`, `recuperabilidade`) são informados, usa o intervalo FSRS
+ * e teto dinâmico de reta final.
  */
 export function avaliarPrioridadeSubtema(
   input: AvaliacaoSubtemaInput,
 ): AvaliacaoSubtemaResult {
   const inc = clamp(input.incidenciaUser, 0, 1);
   const dEff = clamp(input.dEff, 0, 1);
-  const intervalo = calcularIntervaloAlvo(
-    dEff,
-    input.totalQuestoes,
-    inc,
-    input.ciclosBons,
-  );
+  let intervalo =
+    typeof input.estabilidadeDias === "number"
+      ? clamp(
+          Math.round(
+            9 *
+              input.estabilidadeDias *
+              (1 / RETENCAO_ALVO_FSRS - 1) *
+              (1.15 - 0.3 * inc),
+          ),
+          2,
+          TETO_INTERVALO_DIAS,
+        )
+      : calcularIntervaloAlvo(dEff, input.totalQuestoes, inc, input.ciclosBons);
+
+  if (
+    typeof input.diasAteProvaPrioritaria === "number" &&
+    input.diasAteProvaPrioritaria > 0
+  ) {
+    const tetoRetaFinal = Math.max(
+      2,
+      Math.floor(input.diasAteProvaPrioritaria * 0.2),
+    );
+    intervalo = Math.min(intervalo, tetoRetaFinal);
+  }
 
   // Trava "em_dia": tema dominado (>=80%) com menos de 50% do intervalo não fura fila
   if (dEff >= 0.8 && input.diasSemVer < intervalo * 0.5) {
@@ -242,11 +490,19 @@ export function avaliarPrioridadeSubtema(
       diasSemVer: input.diasSemVer,
       dEff,
       incidenciaUser: inc,
+      estabilidadeDias: input.estabilidadeDias,
+      dificuldadeFsrs: input.dificuldadeFsrs,
+      recuperabilidade: input.recuperabilidade,
+      errosExecucao: input.errosExecucao ?? 0,
+      alertaExecucao: (input.errosExecucao ?? 0) >= 2,
       justificativa: `Em dia (${Math.round(dEff * 100)}% efetivo · próximo ciclo em ${Math.max(1, intervalo - input.diasSemVer)}d)`,
     };
   }
 
-  const urgenciaAtraso = Math.min(input.diasSemVer / intervalo, 1.5) / 1.5;
+  const urgenciaAtraso =
+    typeof input.recuperabilidade === "number"
+      ? clamp(1 - input.recuperabilidade, 0, 1)
+      : Math.min(input.diasSemVer / intervalo, 1.5) / 1.5;
   const fraqueza = 1 - dEff;
   const score = Math.round(45 * inc + 35 * fraqueza + 20 * urgenciaAtraso);
 
@@ -255,6 +511,12 @@ export function avaliarPrioridadeSubtema(
   if (dEff < 0.65) motivos.push(`desempenho ${Math.round(dEff * 100)}%`);
   if (input.diasSemVer >= intervalo) {
     motivos.push(`atrasado ${Math.max(1, input.diasSemVer - intervalo)}d`);
+  }
+  if (typeof input.estabilidadeDias === "number") {
+    motivos.push(`S=${input.estabilidadeDias.toFixed(1)}d`);
+  }
+  if (typeof input.recuperabilidade === "number") {
+    motivos.push(`R=${Math.round(input.recuperabilidade * 100)}%`);
   }
 
   return {
@@ -266,6 +528,11 @@ export function avaliarPrioridadeSubtema(
     diasSemVer: input.diasSemVer,
     dEff,
     incidenciaUser: inc,
+    estabilidadeDias: input.estabilidadeDias,
+    dificuldadeFsrs: input.dificuldadeFsrs,
+    recuperabilidade: input.recuperabilidade,
+    errosExecucao: input.errosExecucao ?? 0,
+    alertaExecucao: (input.errosExecucao ?? 0) >= 2,
     justificativa:
       motivos.length > 0
         ? motivos.join(" · ")

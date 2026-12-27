@@ -1,7 +1,7 @@
 # Status do Projeto — Gerador de Revisão
 
 > **Última atualização:** 2026-12-27
-> **Estágio atual:** **Etapa A Concluída (Nova `/estatisticas` de 4 Blocos + Snapshots)** — Migration `0006` aplicada no Supabase remoto (`gerador_revisao.historico_evolucao_usuario` com RLS), `SPEC-007` atualizada com os parâmetros aprovados, nova página `/estatisticas` com 0 dados fictícios (Relatório expansível por Matéria, Matriz de Quadrantes `65% × 500q`, Evolução por Snapshots, Predição por Banca, Erros de Execução e Copiar IDs de Erros). Próximo: **Etapa B (FSRS $S/D/R$, perfis de semana, blocos 45 min, marcos `18/09`, descansos por terço e Prompt Socrático)**.
+> **Estágio atual:** **Estágio 5 + Etapas A e B Concluídas** — Migration `0007` aplicada no Supabase remoto (`estabilidade_dias`, `dificuldade_fsrs` e marcos de agenda), motor **FSRS ($S, D, R$)** com `chute = 0.0`, Erros de Execução separados de $S$, teto dinâmico de reta final, `/agenda` com perfis de semana atípica, blocos `45 min`, corte `18/09`, domingos de simulado e descanso progressivo por terços, refino Bayesiano (`m = 5`) + perfil das bancas + fallback `caderno_nome` em `/estatisticas`, e botões **Copiar IDs de Erros** / **Prompt Socrático** em `/` (Hoje) e `/areas` (Drawer). Próximo (opcional): pré-classificador em lote no `pdf-extractor/` para os 12 CSVs de `resources/provas-csv/` e/ou automação da fila via Vercel Cron.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.
@@ -30,6 +30,12 @@
 - [x] **Etapa A (Nova `/estatisticas` — 4 Blocos do Protótipo + Snapshots + Zero Dados Fictícios):**
   - Migration `supabase/migrations/0006_historico_evolucao_usuario.sql` aplicada no Supabase remoto (RLS `auth.uid() = user_id`).
   - `src/lib/estatisticas-service.ts` (`calcularAnaliseDesempenho`, `registrarSnapshotEvolucaoUsuario`) + `src/app/(workspace)/estatisticas/actions.ts` + nova `src/components/estatisticas-dashboard.tsx` (Relatório expansível, Matriz SVG `65% × 500q`, Evolução SVG + Snapshot automático/manual, Predição real por banca CSV, Erros de Execução e Copiar IDs de Erros) + `tests/unit/estatisticas-predicao.test.ts`.
+- [x] **Etapa B (Motor FSRS, Agenda Evoluída, Refino Bayesiano e Ações Rápidas):**
+  - Migration `supabase/migrations/0007_fsrs_e_marcos_agenda.sql` aplicada no Supabase remoto (`estabilidade_dias`, `dificuldade_fsrs`, `minutos_por_bloco`, `meta_questoes_dia`, `data_inicio_preparacao`, `data_limite_materia_nova`, `descanso_progressivo`).
+  - `src/lib/algoritmo.ts`: `chute = 0.0`, `calcularEstadoFsrs` ($S, D, R$, `interpretacao`/`atencao` sem derrubar $S$, teto 45d + teto dinâmico `~20%` na reta final), `calcularRegimeDescansoTerco` e `avaliarPrioridadeSubtema` integrado ao FSRS.
+  - `src/lib/agenda-service.ts` + `src/components/agenda-workspace.tsx`: presets de Semana Atípica (*Padrão / Leve / Sprint Final*), blocos `30/45/50 min` (padrão `45`), meta diária `50 q/dia`, Dia 1 = *Simulado de Balizamento*, corte `18/09` (Reta Final automática), domingos = Simulado/Prova e descanso progressivo por terços.
+  - `src/lib/estatisticas-service.ts` + `src/components/estatisticas-dashboard.tsx`: suavização Bayesiana (`m = 5`), perfis calibrados das bancas e fallback por `caderno_nome` para *"Na própria banca"* (mantendo estritamente zero dados fictícios).
+  - `src/lib/prompt-socratico.ts`, `src/lib/hoje-service.ts`, `src/components/hoje-queue-board.tsx`, `src/lib/areas-view-service.ts` e `src/components/areas-tree-explorer.tsx`: persistência FSRS ao concluir blocos, alertas `⚠ Execução` / `⚠ Base teórica`, e ações **Copiar IDs de Erros** + **Prompt Socrático** (6 turnos blindados, zero dependência de API externa) + `tests/unit/etapa-b-fsrs.test.ts`.
 
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*

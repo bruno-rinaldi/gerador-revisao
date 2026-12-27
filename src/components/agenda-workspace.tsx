@@ -24,9 +24,42 @@ const GA_STYLE: Record<string, string> = {
   Outros: "bg-[#f3e8fd] text-[#6a1b9a] border-[#d7aefb]",
 };
 
+const PERFIS_SEMANA: Record<
+  "padrao" | "leve" | "sprint",
+  { label: string; agenda: Record<string, number> }
+> = {
+  padrao: {
+    label: "Semana Padrão (18h + Dom Simulado)",
+    agenda: { dom: 180, seg: 180, ter: 180, qua: 180, qui: 180, sex: 180, sab: 0 },
+  },
+  leve: {
+    label: "Semana Leve / Atípica (12h)",
+    agenda: { dom: 180, seg: 135, ter: 0, qua: 135, qui: 0, sex: 135, sab: 135 },
+  },
+  sprint: {
+    label: "Sprint Reta Final (30h)",
+    agenda: { dom: 180, seg: 270, ter: 270, qua: 270, qui: 270, sex: 270, sab: 270 },
+  },
+};
+
 export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
   const [modoTrilha, setModoTrilha] = useState<ModoTrilha>(
     painel.config.modoTrilha,
+  );
+  const [minutosPorBloco, setMinutosPorBloco] = useState<30 | 45 | 50>(
+    painel.config.minutosPorBloco,
+  );
+  const [metaQuestoesDia, setMetaQuestoesDia] = useState<number>(
+    painel.config.metaQuestoesDia,
+  );
+  const [dataInicioPreparacao, setDataInicioPreparacao] = useState<string>(
+    painel.config.dataInicioPreparacao,
+  );
+  const [dataLimiteMateriaNova, setDataLimiteMateriaNova] = useState<string>(
+    painel.config.dataLimiteMateriaNova,
+  );
+  const [descansoProgressivo, setDescansoProgressivo] = useState<boolean>(
+    painel.config.descansoProgressivo,
   );
   const [usarSugestao, setUsarSugestao] = useState<boolean>(
     painel.config.pctRevisao === null,
@@ -35,13 +68,13 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
     painel.config.pctRevisao ?? painel.sugestaoDivisao.pctRevisao,
   );
   const [agendaFixa, setAgendaFixa] = useState<Record<string, number>>(() => ({
-    dom: painel.config.agendaFixa.dom ?? 60,
-    seg: painel.config.agendaFixa.seg ?? 120,
-    ter: painel.config.agendaFixa.ter ?? 120,
-    qua: painel.config.agendaFixa.qua ?? 120,
-    qui: painel.config.agendaFixa.qui ?? 120,
-    sex: painel.config.agendaFixa.sex ?? 120,
-    sab: painel.config.agendaFixa.sab ?? 180,
+    dom: painel.config.agendaFixa.dom ?? 180,
+    seg: painel.config.agendaFixa.seg ?? 180,
+    ter: painel.config.agendaFixa.ter ?? 180,
+    qua: painel.config.agendaFixa.qua ?? 180,
+    qui: painel.config.agendaFixa.qui ?? 180,
+    sex: painel.config.agendaFixa.sex ?? 180,
+    sab: painel.config.agendaFixa.sab ?? 0,
   }));
   const [provasAlvo, setProvasAlvo] = useState<ProvaAlvoConfig[]>(
     painel.config.provasAlvo,
@@ -110,6 +143,11 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
         })),
         agenda_fixa: agendaFixa,
         cadernos_ignorados: cadernos,
+        minutos_por_bloco: minutosPorBloco,
+        meta_questoes_dia: metaQuestoesDia,
+        data_inicio_preparacao: dataInicioPreparacao,
+        data_limite_materia_nova: dataLimiteMateriaNova,
+        descanso_progressivo: descansoProgressivo,
       });
 
       if (!res.ok) {
@@ -161,16 +199,32 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-medium text-[#202124]">
-              1. Agenda Fixa Semanal (minutos por dia)
+              1. Agenda Fixa Semanal &amp; Perfis de Semana Atípica
             </h2>
             <span className="rounded-full bg-[#e8f0fe] px-3 py-1 text-xs font-medium text-[#1a73e8] tabular-nums">
-              {horasSemanaAtual} h/semana
+              {horasSemanaAtual} h/semana · blocos de {minutosPorBloco} min
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[#5f6368]">
-            Coloque <code>0</code> nos dias de descanso. A fila de Hoje e os 28
-            dias nunca ultrapassam esse tempo.
+            Use <code>0</code> nos dias de descanso. Domingos com tempo &gt; 0
+            são reservados automaticamente para <strong>Simulado / Prova na íntegra</strong>.
           </p>
+
+          {/* Perfis rápidos de 1 clique (Semana Atípica) */}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(Object.keys(PERFIS_SEMANA) as Array<keyof typeof PERFIS_SEMANA>).map(
+              (key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setAgendaFixa({ ...PERFIS_SEMANA[key].agenda })}
+                  className="rounded-full border border-[#dadce0] bg-[#f8f9fa] px-3 py-1 text-xs font-medium text-[#202124] transition hover:border-[#1a73e8] hover:bg-[#e8f0fe] hover:text-[#1a73e8]"
+                >
+                  {PERFIS_SEMANA[key].label}
+                </button>
+              ),
+            )}
+          </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-7">
             {DIAS_SEMANA.map((d) => (
@@ -180,12 +234,13 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
               >
                 <span className="text-xs font-medium text-[#5f6368]">
                   {d.label}
+                  {d.key === "dom" ? " (Sim.)" : ""}
                 </span>
                 <input
                   type="number"
                   min={0}
                   max={720}
-                  step={30}
+                  step={15}
                   value={agendaFixa[d.key] ?? 0}
                   onChange={(e) =>
                     setAgendaFixa((prev) => ({
@@ -196,11 +251,90 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
                   className="mt-1.5 w-full rounded-lg border border-[#dadce0] bg-white px-2 py-1.5 text-sm font-semibold text-[#202124] tabular-nums outline-none focus:border-[#1a73e8]"
                 />
                 <span className="mt-1 text-[10px] text-[#5f6368] tabular-nums">
-                  {Math.floor((agendaFixa[d.key] ?? 0) / 30)} blocos
+                  {d.key === "dom" && (agendaFixa[d.key] ?? 0) > 0
+                    ? "Simulado"
+                    : `${Math.floor((agendaFixa[d.key] ?? 0) / minutosPorBloco)} blocos`}
                 </span>
               </label>
             ))}
           </div>
+
+          {/* Blocos clínicos + Meta diária + Marcos da Preparação */}
+          <div className="mt-4 grid gap-3 border-t border-[#f1f3f4] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">
+                Bloco clínico (min)
+              </span>
+              <select
+                value={minutosPorBloco}
+                onChange={(e) =>
+                  setMinutosPorBloco(Number(e.target.value) as 30 | 45 | 50)
+                }
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs font-medium text-[#202124]"
+              >
+                <option value={30}>30 min (curto)</option>
+                <option value={45}>45 min (clínico recomendado)</option>
+                <option value={50}>50 min (aprofundado)</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">
+                Meta diária de questões
+              </span>
+              <input
+                type="number"
+                min={10}
+                max={300}
+                value={metaQuestoesDia}
+                onChange={(e) =>
+                  setMetaQuestoesDia(
+                    Math.max(10, Math.min(300, Number(e.target.value) || 50)),
+                  )
+                }
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs font-semibold text-[#202124] tabular-nums"
+              />
+            </label>
+
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">
+                Início (Simulado Balizamento)
+              </span>
+              <input
+                type="date"
+                value={dataInicioPreparacao}
+                onChange={(e) => setDataInicioPreparacao(e.target.value)}
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs text-[#202124]"
+              />
+            </label>
+
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">
+                Limite matéria nova (ex.: 18/09)
+              </span>
+              <input
+                type="date"
+                value={dataLimiteMateriaNova}
+                onChange={(e) => setDataLimiteMateriaNova(e.target.value)}
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs text-[#202124]"
+              />
+            </label>
+          </div>
+
+          <label className="mt-3 flex items-center gap-2 text-xs text-[#202124]">
+            <input
+              type="checkbox"
+              checked={descansoProgressivo}
+              onChange={(e) => setDescansoProgressivo(e.target.checked)}
+            />
+            Ativar regime de descanso progressivo por terços da preparação
+          </label>
+
+          {painel.regimeDescanso && (
+            <div className="mt-2 rounded-xl border border-[#fdd663] bg-[#fef7e0] px-3.5 py-2 text-xs font-medium text-[#b06000]">
+              {painel.regimeDescanso.descricao}
+            </div>
+          )}
         </div>
 
         {/* 2. Divisão Revisão x Estudo Novo + Modo da Trilha */}
@@ -495,7 +629,11 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
                       </p>
                       <p className="mt-0.5 text-[10px] text-[#5f6368]">
                         {b.temaCentral} ·{" "}
-                        {b.tipo === "revisao" ? "Revisão" : "Novo"}
+                        {b.tipo === "simulado"
+                          ? "Simulado"
+                          : b.tipo === "revisao"
+                            ? "Revisão"
+                            : "Novo"}
                       </p>
                     </li>
                   ))}

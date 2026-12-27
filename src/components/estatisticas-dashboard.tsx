@@ -540,7 +540,7 @@ export function EstatisticasDashboard({
                       <span className="rounded-full bg-[#e8f0fe] px-2 py-0.5 font-semibold text-[#1a73e8]">
                         {p.tier} (Peso {p.peso})
                       </span>{" "}
-                      · {p.totalQuestoesBase}q na base
+                      · {p.perfilDificuldade} · {p.totalQuestoesBase}q
                     </p>
                   </div>
 

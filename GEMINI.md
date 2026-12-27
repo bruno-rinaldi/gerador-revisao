@@ -57,6 +57,6 @@
   - `.agents/skills/` — Skills: `spec-driven-dev`, `tdd-workflow`, `supabase-nextjs-vercel`, `medtracker-domain-rules`, `qa-verification`.
   - `.agents/hooks.json` — Hook `secret-guard` ativo.
 - **Restrições Invioláveis:**
-  - **Isolamento total do projeto original:** NUNCA acessar, ler, importar ou refatorar código/banco do projeto original. Massas de teste serão fornecidas de forma independente em `tests/fixtures/`.
+  - **Independência do projeto original:** NUNCA copiar, importar ou reutilizar diretamente código/banco do projeto original; permitida **exclusivamente análise conceitual somente-leitura** de arquivos explicitamente colocados em `resources/versão original/` (autorizado pelo usuário em 2026-12-27). Massas de teste permanecem independentes em `tests/fixtures/`.
   - **Schema isolado no Supabase:** todos os objetos SQL pertencem exclusivamente ao schema `gerador_revisao`.
   - **Aprovação por estágio:** não implementar código de funcionalidade sem aprovar primeiro sua especificação detalhada.
