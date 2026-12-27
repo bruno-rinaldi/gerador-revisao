@@ -267,17 +267,45 @@ export function HojeQueueBoard({
           </div>
 
           <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-4">
-            <p className="text-xs font-medium text-[#5f6368]">
-              Questões consolidadas
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#5f6368]">
+                Meta diária de questões
+              </p>
+              {resumo.metricas.pctMetaQuestoesHoje >= 100 && (
+                <span className="rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[10px] font-semibold text-[#137333]">
+                  ✓ Meta batida
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-2xl font-semibold text-[#202124] tabular-nums">
-              {resumo.metricas.totalRespostas}
+              {resumo.metricas.questoesHoje} / {resumo.metricas.metaQuestoesDia}{" "}
+              <span className="text-sm font-medium text-[#5f6368]">q hoje</span>
             </p>
-            <p className="mt-1 text-xs text-[#5f6368] tabular-nums">
-              Acerto geral:{" "}
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#dadce0]">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  resumo.metricas.pctMetaQuestoesHoje >= 100
+                    ? "bg-[#1e8e3e]"
+                    : "bg-[#1a73e8]"
+                }`}
+                style={{ width: `${resumo.metricas.pctMetaQuestoesHoje}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#5f6368] tabular-nums">
+              {resumo.metricas.taxaAcertoHoje !== null ? (
+                <>
+                  Hoje:{" "}
+                  <strong className="text-[#202124]">
+                    {resumo.metricas.taxaAcertoHoje}%
+                  </strong>{" "}
+                  ·{" "}
+                </>
+              ) : null}
+              Total:{" "}
               <strong className="text-[#202124]">
-                {resumo.metricas.taxaAcertoGeral}%
-              </strong>
+                {resumo.metricas.totalRespostas} q
+              </strong>{" "}
+              ({resumo.metricas.taxaAcertoGeral}%)
             </p>
           </div>
 

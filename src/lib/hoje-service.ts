@@ -105,6 +105,10 @@ export interface ResumoPainelHoje {
   metricas: {
     totalRespostas: number;
     taxaAcertoGeral: number;
+    questoesHoje: number;
+    acertosHoje: number;
+    taxaAcertoHoje: number | null;
+    pctMetaQuestoesHoje: number;
     subtemasEstudados: number;
     totalCatalogo: number;
     minutosHoje: number;
@@ -225,9 +229,15 @@ export function montarResumoHoje(params: {
   >();
   const caminhosTeoricosPorSubtemaId = new Map<string, Map<string, number>>();
   let totalAcertos = 0;
+  let questoesHoje = 0;
+  let acertosHoje = 0;
 
   for (const r of params.respostas) {
     if (r.acertou) totalAcertos += 1;
+    if (r.data_resposta === params.hojeIso) {
+      questoesHoje += 1;
+      if (r.acertou) acertosHoje += 1;
+    }
 
     let subtemaId = r.subtema_id;
     if (!subtemaId) {
@@ -530,6 +540,13 @@ export function montarResumoHoje(params: {
     .filter((r) => r.estado === "em_dia")
     .sort((a, b) => b.dEff - a.dEff);
 
+  const taxaAcertoHoje =
+    questoesHoje > 0 ? Math.round((acertosHoje / questoesHoje) * 100) : null;
+  const pctMetaQuestoesHoje = Math.min(
+    100,
+    Math.round((questoesHoje / Math.max(1, metaQuestoesDia)) * 100),
+  );
+
   return {
     hojeIso: params.hojeIso,
     filaHoje,
@@ -537,6 +554,10 @@ export function montarResumoHoje(params: {
     metricas: {
       totalRespostas: params.respostas.length,
       taxaAcertoGeral,
+      questoesHoje,
+      acertosHoje,
+      taxaAcertoHoje,
+      pctMetaQuestoesHoje,
       subtemasEstudados: estudadosIds.size,
       totalCatalogo: catalogoAtivo.length,
       minutosHoje,
