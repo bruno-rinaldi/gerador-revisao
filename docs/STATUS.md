@@ -70,6 +70,9 @@
 - [x] **P16 — Geração de Simulados (Balizamento & Bimestral) + Badge `SIMULADO`:**
   - `src/lib/simulado-generator.ts`, `POST /api/simulados/gerar`, `src/components/simulado-generator-card.tsx` em `/estatisticas`, badge `SIMULADO` + marco bimestral (~2 meses) em `src/lib/agenda-projection.ts`, `src/components/hoje-queue-board.tsx` e `src/components/agenda-workspace.tsx`, coberto por TDD em `tests/unit/p16-geracao-simulados.test.ts`.
 
+- [x] **P17 — Sugestão de Questões por Subdivisão da Lista do Bloco (Opção B — Híbrida):**
+  - `src/lib/lista-bloco-sugestao.ts`, `src/lib/hoje-service.ts` e `src/components/hoje-queue-board.tsx`: painel expansível `Lista (Nq)` em cada card de Hoje (`8/12/15/20/25q`) com distribuição por subdivisões (fraqueza em Revisões / incidência de `tags_estrategia` em Novos), distribuição por Banca-Alvo e split **Pré-teste × Fixação**, coberto por TDD em `tests/unit/p17-sugestao-lista-bloco.test.ts` (5 testes).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -77,7 +80,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P17`, `P18`, `P05`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P18`, `P05`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`, `P17`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.
