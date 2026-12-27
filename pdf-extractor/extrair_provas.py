@@ -79,6 +79,9 @@ PADRAO_MODALIDADE = re.compile(r"(Resid[êe]ncia(?:\s*\([^)]+\))?|Revalida)", re
 
 
 def normalizar_ligaduras(texto: str) -> str:
+    # Remove bytes nulos (\x00) que alguns PDFs emitem e o PostgreSQL rejeita
+    if "\x00" in texto:
+        texto = texto.replace("\x00", "")
     for lig, rep in LIGADURAS.items():
         if lig in texto:
             texto = texto.replace(lig, rep)
@@ -129,6 +132,22 @@ def cortar_antes_alternativas(texto: str) -> str:
     return texto
 
 
+def _normalizar_sigla_instituicao(sigla: str) -> str:
+    clean = limpar_texto(sigla)
+    low = clean.lower()
+    if low == "hiae" or "einstein" in low:
+        return "EINSTEIN"
+    if low in ("psu", "psu mg", "psu-mg"):
+        return "PSU-MG"
+    if low.startswith("unifesp"):
+        return "UNIFESP"
+    if low in ("usp rp", "usp-rp") or "ribeirão preto" in low or "ribeirao preto" in low:
+        return "USP-RP"
+    if low in ("sus sp", "sus-sp"):
+        return "SUS-SP"
+    return clean
+
+
 def _extrair_instituicao_curta(linha: str) -> Tuple[str, str]:
     """Extrai (uf, instituicao_curta) de linhas como 'MG - Instituto ... - IPSEMG Não se aplica'."""
     limpa = re.sub(r"\bN[ãa]o se aplica\b", "", linha, flags=re.IGNORECASE)
@@ -140,7 +159,7 @@ def _extrair_instituicao_curta(linha: str) -> Tuple[str, str]:
     resto = m.group(2).strip(" -")
     partes = [p.strip() for p in resto.split(" - ") if p.strip()]
     sigla = partes[-1] if partes else resto
-    return uf, sigla
+    return uf, _normalizar_sigla_instituicao(sigla)
 
 
 def _eh_linha_tag(linha: str, proxima_linha: Optional[str]) -> bool:

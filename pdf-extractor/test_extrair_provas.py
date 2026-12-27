@@ -92,7 +92,7 @@ class TestExtrairProvasSpec006(unittest.TestCase):
             "2026 Residência (Acesso Direto) Não se aplica\n"
             "SP - USP - USP-SP\n"
             "Fios de Sutura\n"
-            "A escolha do \ufb01o e da in\ufb02amação.\n"
+            "A escolha do \ufb01o\x00 e da in\ufb02amação.\n"
             "A Um\nB Dois\nC Três\nD Quatro\n"
             "4000111222\n"
             "Respostas:\n1 ANULADA\n"
@@ -100,6 +100,7 @@ class TestExtrairProvasSpec006(unittest.TestCase):
         registros = processar_texto_pdf(texto, "USP-SP")
         self.assertEqual(len(registros), 1)
         self.assertIn("fio e da inflamação", registros[0]["trecho_enunciado"])
+        self.assertNotIn("\x00", registros[0]["trecho_enunciado"])
         self.assertEqual(registros[0]["gabarito"], "ANULADA")
         self.assertEqual(registros[0]["anulada"], "true")
 

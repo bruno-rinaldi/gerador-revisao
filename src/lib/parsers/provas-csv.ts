@@ -111,8 +111,34 @@ function optText(raw: string | undefined): string | null {
   return t.length > 0 ? t : null;
 }
 
+/**
+ * Normaliza variações de cabeçalho de PDF para nomes canônicos de banca,
+ * evitando divisão da mesma instituição em duas linhas nas estatísticas.
+ */
+export function normalizarInstituicaoBanca(raw: string): string {
+  const clean = raw.trim().replace(/\s+/g, " ");
+  if (!clean) return "";
+  const low = clean.toLowerCase();
+
+  if (low === "hiae" || low.includes("einstein")) return "EINSTEIN";
+  if (low === "psu" || low === "psu mg" || low === "psu-mg") return "PSU-MG";
+  if (low.startsWith("unifesp")) return "UNIFESP";
+  if (
+    low === "usp rp" ||
+    low === "usp-rp" ||
+    low.includes("ribeirão preto") ||
+    low.includes("ribeirao preto")
+  ) {
+    return "USP-RP";
+  }
+  if (low === "usp sp" || low === "usp-sp") return "USP-SP";
+  if (low === "sus sp" || low === "sus-sp") return "SUS-SP";
+  return clean;
+}
+
 export function parseProvasCsv(rawCsv: string): ParseProvasCsvResult {
-  const cleaned = rawCsv.replace(/^\uFEFF/, "").trim();
+  // Remove BOM e bytes nulos (\u0000), rejeitados pelo PostgreSQL UTF-8
+  const cleaned = rawCsv.replace(/^\uFEFF/, "").replace(/\u0000/g, "").trim();
   if (!cleaned) {
     return {
       delimiter: ";",
@@ -159,7 +185,9 @@ export function parseProvasCsv(rawCsv: string): ParseProvasCsvResult {
 
     const questaoNum = Number((getCell(row, "questao_num", "questao") ?? "").trim());
     const ano = Number((getCell(row, "ano") ?? "").trim());
-    const instituicao = (getCell(row, "instituicao", "banca") ?? "").trim();
+    const instituicao = normalizarInstituicaoBanca(
+      getCell(row, "instituicao", "banca") ?? "",
+    );
 
     if (!Number.isInteger(questaoNum) || questaoNum <= 0) {
       invalidos.push({ line: lineNum, motivo: "questao_num inválido." });

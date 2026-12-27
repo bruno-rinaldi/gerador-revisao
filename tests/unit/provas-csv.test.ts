@@ -58,4 +58,33 @@ describe("provas-csv parser (SPEC-006)", () => {
     expect(merge.novos).toHaveLength(0);
     expect(merge.atualizaveis).toHaveLength(1);
   });
+
+  it("remove bytes nulos (\\u0000) vindos de PDFs para evitar erro UTF-8 no PostgreSQL", () => {
+    const csv =
+      "questao_num;id_questao;ano;instituicao;trecho_enunciado;grande_area;tema_central;subtema\n" +
+      "1;4000269083;2026;SUS SP;Paciente com dor\u0000 abdominal;Cirurgia;ABDOME AGUDO;Abdome Agudo Obstrutivo\n";
+
+    const parsed = parseProvasCsv(csv);
+    expect(parsed.validos).toHaveLength(1);
+    expect(parsed.validos[0].instituicao).toBe("SUS-SP");
+    expect(parsed.validos[0].trecho_enunciado).toBe("Paciente com dor abdominal");
+    expect(parsed.validos[0].trecho_enunciado).not.toContain("\u0000");
+  });
+
+  it("unifica variações de nome de banca vindas de cabeçalhos de PDF", () => {
+    const csv =
+      "questao_num;id_questao;ano;instituicao;grande_area;tema_central;subtema\n" +
+      "1;4000000011;2026;HIAE;Cirurgia;TRAUMA;Trauma -Choque\n" +
+      "2;4000000012;2026;PSU MG;Cirurgia;TRAUMA;Trauma -Choque\n" +
+      "3;4000000013;2026;UNIFESP (Hospital Universitário da UNIFESP);Cirurgia;TRAUMA;Trauma -Choque\n" +
+      "4;4000000014;2026;RP (Hospital das Clínicas da Faculdade de Medicina de Ribeirão Preto da USP);Cirurgia;TRAUMA;Trauma -Choque\n";
+
+    const parsed = parseProvasCsv(csv);
+    expect(parsed.validos.map((v) => v.instituicao)).toEqual([
+      "EINSTEIN",
+      "PSU-MG",
+      "UNIFESP",
+      "USP-RP",
+    ]);
+  });
 });
