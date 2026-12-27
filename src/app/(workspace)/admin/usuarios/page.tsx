@@ -1,3 +1,4 @@
+import { AdminBackupCard } from "@/components/admin-backup-card";
 import {
   AdminUsersPanel,
   type ListedUser,
@@ -25,13 +26,15 @@ export default async function AdminUsuariosPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-medium text-[#202124]">
-          Gestão de Usuários
+          Painel Administrativo
         </h1>
         <p className="mt-1 text-sm text-[#5f6368]">
-          Convide novos usuários por e-mail ou remova contas existentes.
+          Convide ou remova contas e gere backups locais seguros do schema{" "}
+          <code>gerador_revisao</code>.
         </p>
       </div>
 
+      <AdminBackupCard />
       <AdminUsersPanel currentUserId={admin.id} users={users} />
     </div>
   );
