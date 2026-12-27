@@ -28,13 +28,17 @@
 - Para arquivos de saída, relatórios ou backups gerados por scripts, use o padrão de data invertida: `AAAA-MM-DD_nome_do_arquivo.ext`.
 - Ao alterar código existente, faça mudanças pontuais sem refatorar partes não solicitadas.
 
-## 5. Fluxo de Trabalho (Spec-Driven + TDD)
+## 5. Fluxo de Trabalho (Spec-Driven + TDD + Gestão de Melhorias)
 
-1. Leia `docs/STATUS.md` e as especificações em `docs/specs/` antes de propor mudanças.
-2. Siga **Spec-Driven Development** (skill `spec-driven-dev`): toda funcionalidade precisa ser apresentada, discutida e aprovada na spec antes de virar código.
-3. Siga **TDD** (skill `tdd-workflow`): escreva o teste primeiro (Red → Green → Refactor) para regras de negócio, parsers e contratos.
-4. Implemente em passos pequenos e verificáveis, validando com testes e typecheck ao final.
-5. Registre decisões relevantes em `docs/adr/`, mantenha `docs/STATUS.md` atualizado e **reflita toda alteração no `README.md` na raiz do projeto** (abrangendo a totalidade do sistema e mantendo atualizadas as seções de usuário: como iniciar, usar e encerrar o sistema).
+1. Leia `docs/STATUS.md`, `docs/PENDENCIAS.md` e as especificações em `docs/specs/` antes de propor mudanças.
+2. **Protocolo oficial de novas melhorias (`docs/PENDENCIAS.md`):**
+   - Toda nova melhoria ou pendência solicitada deve ser **registrada primeiro em `docs/PENDENCIAS.md`** com ID sequencial (`PXX`), prioridade e objetivo.
+   - Siga a ordem priorizada da lista (salvo reordenação explícita do usuário).
+   - Ao concluir um item, marque `[x]` com data e hash do commit em `docs/PENDENCIAS.md`.
+3. Siga **Spec-Driven Development** (skill `spec-driven-dev`): toda funcionalidade precisa ser apresentada, discutida e aprovada na spec/plano breve antes de virar código.
+4. Siga **TDD** (skill `tdd-workflow`): escreva o teste primeiro (Red → Green → Refactor) para regras de negócio, parsers e contratos.
+5. Implemente em passos pequenos e verificáveis, validando com testes, `typecheck`, `lint`, `build` e guard `ADR-0004` ao final.
+6. Registre decisões relevantes em `docs/adr/`, mantenha `docs/STATUS.md`, `docs/CHANGELOG.md` e **`docs/PENDENCIAS.md`** atualizados, e **reflita toda alteração no `README.md` na raiz do projeto** (abrangendo a totalidade do sistema e mantendo atualizadas as seções de usuário: como iniciar, usar e encerrar o sistema).
 
 ---
 
@@ -54,6 +58,7 @@
   - `docs/specs/` — Especificações vivas (Visão Geral, RFs, RNFs e Matriz de Rastreabilidade).
   - `docs/adr/` — Architecture Decision Records (`0001`, `0002`, `0003`...).
   - `docs/STATUS.md` — Estágio atual, decisões aprovadas e próximos passos.
+  - `docs/PENDENCIAS.md` — Lista oficial viva de pendências e melhorias priorizadas (`P01`..`P10`) a ser seguida e atualizada a cada entrega.
   - `.agents/skills/` — Skills: `spec-driven-dev`, `tdd-workflow`, `supabase-nextjs-vercel`, `medtracker-domain-rules`, `qa-verification`.
   - `.agents/hooks.json` — Hook `secret-guard` ativo.
 - **Restrições Invioláveis:**

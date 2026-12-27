@@ -294,6 +294,7 @@ Gerador_de_Revisão/
 ├── .agents/                                   # Skills sob demanda e hook secret-guard do Antigravity
 ├── docs/
 │   ├── STATUS.md                              # Estágio atual, entregues e próximos passos
+│   ├── PENDENCIAS.md                          # Lista oficial priorizada de pendências e melhorias (P01..P10)
 │   ├── CHANGELOG.md                           # Histórico de mudanças
 │   ├── adr/                                   # Architecture Decision Records (ADR-0001..0005)
 │   └── specs/                                 # Especificações vivas e contratos (SPEC-004..008)
@@ -325,6 +326,7 @@ Gerador_de_Revisão/
 | Documento | Descrição |
 | :--- | :--- |
 | [`docs/STATUS.md`](./docs/STATUS.md) | Painel vivo de estágios, entregas e próximos passos |
+| [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) | Lista oficial de pendências e melhorias priorizadas (`P01`..`P10`) |
 | [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Registro cronológico de alterações |
 | [`docs/specs/00-visao-geral.md`](./docs/specs/00-visao-geral.md) | Índice mestre das especificações |
 | [`docs/specs/01-requisitos-funcionais.md`](./docs/specs/01-requisitos-funcionais.md) | Requisitos funcionais (`RF01`..`RF07`) |
