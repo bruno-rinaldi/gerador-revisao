@@ -49,6 +49,14 @@
 - [ ] **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`)**
   - **Objetivo:** botão em `/importar` para qualquer usuário baixar uma cópia completa das próprias respostas consolidadas e regras de bolso (`AAAA-MM-DD_meu_backup.json`).
 
+- [ ] **P11 — Inclusão de Favicon e Thumbnail (Open Graph) do projeto**
+  - **Objetivo:** criar e configurar `favicon` (ícone da aba do navegador + `apple-icon` para atalho no celular) e imagem de `thumbnail` (*Open Graph* / Twitter Card em `src/app/` e `metadata` de `src/app/layout.tsx`) com a identidade visual do **Gerador de Revisão**.
+
+- [ ] **P12 — Retirar botão de opções da Vercel da tela do usuário**
+  - **Objetivo:** remover o botão/barra flutuante da plataforma da tela do usuário final:
+    - **Produção / Preview (Vercel Toolbar):** desativar no painel da Vercel (*Project Settings → General → Vercel Toolbar → Off* em *Production* e *Pre-Production* + redeploy), pois a Vercel não permite desabilitar a Toolbar via `vercel.json` ou CLI.
+    - **Ambiente local (`npm run dev`, opcional):** caso o botão visto localmente seja o indicador `N` do Next.js no canto inferior esquerdo, adicionar `devIndicators: false` em `next.config.ts`.
+
 ---
 
 ## 3. Prioridade Baixa — Infraestrutura Opcional
