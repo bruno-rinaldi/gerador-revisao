@@ -4,6 +4,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **Exportação automática do Prompt Socrático ao concluir bloco em Hoje (`/`) (exclusivo Admin):**
+  - `src/lib/prompt-socratico.ts` (`gerarArquivoPromptSocratico`), `src/lib/local-folder-export.ts` (File System Access API + `IndexedDB` + resolução automática para `prompts/` + fallback download `.md`) e `src/components/hoje-queue-board.tsx` (botão `Vincular pasta prompts/` + salvamento automático de `AAAA-MM-DD_prompt_<slug>.md` ao concluir bloco com erro teórico), coberto por testes TDD em `tests/unit/etapa-b-fsrs.test.ts`.
 - **Prompt Socrático exclusivo do Admin + `.gitignore` para `sessoes-socraticas/`:**
   - `src/lib/prompt-socratico.ts` (`podeUsarPromptSocratico`), `src/app/(workspace)/page.tsx`, `src/components/hoje-queue-board.tsx`, `src/app/(workspace)/areas/page.tsx` e `src/components/areas-tree-explorer.tsx`: restringe a exibição do botão **Prompt Socrático** exclusivamente para contas com `role = 'admin'`, coberto por teste TDD em `tests/unit/etapa-b-fsrs.test.ts`.
   - `.gitignore`: ignora a pasta local `sessoes-socraticas/` (prompts e conversas socráticas do Admin no Antigravity).

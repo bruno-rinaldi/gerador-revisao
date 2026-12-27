@@ -5,9 +5,11 @@ import {
   calcularRegimeDescansoTerco,
 } from "@/lib/algoritmo";
 import {
+  gerarArquivoPromptSocratico,
   gerarPromptSocratico,
   podeUsarPromptSocratico,
 } from "@/lib/prompt-socratico";
+import { resolverDiretorioPrompts } from "@/lib/local-folder-export";
 import { calcularAnaliseDesempenho } from "@/lib/estatisticas-service";
 import { construirDetalhesPorNo } from "@/lib/areas-view-service";
 import { montarResumoHoje } from "@/lib/hoje-service";
@@ -224,6 +226,50 @@ describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", 
     expect(noPai.caminhosErrosTeoricos).toEqual([
       "Ginecologia e Obstetrícia > Ginecologia > Patologia Cervical > Rastreamento do Câncer do Colo do Útero",
     ]);
+  });
+
+  it("gera arquivo .md padronizado do Prompt Socrático com data invertida, IDs e caminhos completos", () => {
+    const arquivo = gerarArquivoPromptSocratico({
+      dataIso: "2026-12-27",
+      subtemaSlug: "pneumo-tep",
+      subtemaNome: "Tromboembolismo Pulmonar (TEP)",
+      temaCentral: "PNEUMOLOGIA",
+      grandeArea: "Clínica Médica",
+      caminhosQuestoes: [
+        "Clínica Médica > Pneumologia > Doenças Vasculares > Tromboembolismo Pulmonar",
+      ],
+      errosIds: ["5001", "5002"],
+      motivo: "confundi",
+    });
+
+    expect(arquivo.fileName).toBe("2026-12-27_prompt_pneumo-tep.md");
+    expect(arquivo.content).toContain("# Prompt Socrático — Tromboembolismo Pulmonar (TEP)");
+    expect(arquivo.content).toContain("- **Data:** 2026-12-27");
+    expect(arquivo.content).toContain("5001, 5002");
+    expect(arquivo.content).toContain(
+      "Clínica Médica > Pneumologia > Doenças Vasculares > Tromboembolismo Pulmonar",
+    );
+    expect(arquivo.content).toContain("```text");
+  });
+
+  it("resolve a subpasta prompts/ automaticamente ao vincular sessoes-socraticas ou prompts", async () => {
+    const promptsDir = {
+      name: "prompts",
+      getDirectoryHandle: async () => promptsDir,
+    };
+    const rootDir = {
+      name: "sessoes-socraticas",
+      getDirectoryHandle: async (name: string) => {
+        expect(name).toBe("prompts");
+        return promptsDir;
+      },
+    };
+
+    const viaRoot = await resolverDiretorioPrompts(rootDir);
+    const viaPrompts = await resolverDiretorioPrompts(promptsDir);
+
+    expect(viaRoot).toBe(promptsDir);
+    expect(viaPrompts).toBe(promptsDir);
   });
 
   it("aplica suavização Bayesiana, perfil da banca e fallback por caderno_nome em /estatisticas", () => {
