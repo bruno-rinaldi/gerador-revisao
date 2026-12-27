@@ -15,6 +15,7 @@ import {
 } from "@/lib/algoritmo";
 import {
   carregarCatalogoBanco,
+  vincularSubtemaEstrito,
   type CatalogoDbRow,
 } from "@/lib/catalogo-service";
 import {
@@ -26,6 +27,7 @@ import {
   type RespostaHojeRow,
 } from "@/lib/hoje-service";
 import {
+  DEFAULT_AGENDA_FIXA,
   montarProjecao28DiasDeBase,
   type BaseProjecao28Dias,
   type DiaProjecaoAgenda,
@@ -98,16 +100,6 @@ export interface PainelAgendaData {
   dias28: DiaProjecaoAgenda[];
 }
 
-const DEFAULT_AGENDA_FIXA: Record<string, number> = {
-  dom: 180,
-  seg: 180,
-  ter: 180,
-  qua: 180,
-  qui: 180,
-  sex: 180,
-  sab: 0,
-};
-
 /**
  * Monta as filas ranqueadas (FSRS + Incidência) que alimentam a projeção de 28 dias,
  * permitindo tanto o cálculo no servidor quanto a reprojeção instantânea no cliente.
@@ -125,15 +117,20 @@ export function construirBaseProjecao28Dias(params: {
 
   const tentativasPorSub = new Map<string, TentativaAlgoritmo[]>();
   for (const r of params.respostas) {
-    if (!r.subtema_id || !byId.has(r.subtema_id)) continue;
-    const list = tentativasPorSub.get(r.subtema_id) ?? [];
+    let subtemaId = r.subtema_id;
+    if (!subtemaId) {
+      const matched = vincularSubtemaEstrito(r, ativos);
+      subtemaId = matched ? matched.id : null;
+    }
+    if (!subtemaId || !byId.has(subtemaId)) continue;
+    const list = tentativasPorSub.get(subtemaId) ?? [];
     list.push({
       data: r.data_resposta,
       acertou: r.acertou,
       motivo: r.motivo,
       dificuldade: r.dificuldade,
     });
-    tentativasPorSub.set(r.subtema_id, list);
+    tentativasPorSub.set(subtemaId, list);
   }
 
   const incidenciaMap = calcularIncidenciaPonderada(
@@ -200,9 +197,16 @@ export function construirBaseProjecao28Dias(params: {
         incidenciaUser: incUser,
         diasSemVer,
         ciclosBons: prog?.ciclos_revisao_bons ?? 0,
-        estabilidadeDias: fsrs.estabilidadeDias,
-        dificuldadeFsrs: fsrs.dificuldadeFsrs,
-        recuperabilidade: fsrs.recuperabilidade,
+        estabilidadeDias:
+          tentativas.length > 0
+            ? fsrs.estabilidadeDias
+            : (prog?.estabilidade_dias ?? undefined),
+        dificuldadeFsrs:
+          tentativas.length > 0
+            ? fsrs.dificuldadeFsrs
+            : (prog?.dificuldade_fsrs ?? undefined),
+        recuperabilidade:
+          tentativas.length > 0 ? fsrs.recuperabilidade : undefined,
         errosExecucao: fsrs.errosExecucao,
         diasAteProvaPrioritaria: diasAteProva,
         estudadoPelaPrimeiraVezHoje,
@@ -391,7 +395,9 @@ export async function carregarPainelAgenda(
     ),
     db
       .from("progresso_subtema_usuario")
-      .select("subtema_id, status, ciclos_revisao_bons, ultima_revisao_em")
+      .select(
+        "subtema_id, status, ciclos_revisao_bons, ultima_revisao_em, estabilidade_dias, dificuldade_fsrs",
+      )
       .eq("user_id", userId),
     fetchAllSupabaseRows((from, to) =>
       db
@@ -478,6 +484,14 @@ export async function carregarPainelAgenda(
       ultima_revisao_em: p.ultima_revisao_em
         ? String(p.ultima_revisao_em)
         : null,
+      estabilidade_dias:
+        typeof p.estabilidade_dias === "number"
+          ? Number(p.estabilidade_dias)
+          : null,
+      dificuldade_fsrs:
+        typeof p.dificuldade_fsrs === "number"
+          ? Number(p.dificuldade_fsrs)
+          : null,
     });
   }
 

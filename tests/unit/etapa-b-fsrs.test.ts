@@ -426,9 +426,9 @@ describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", 
       },
     ];
 
-    // 2026-09-20 é domingo e posterior à data limite 2026-09-18 -> Reta Final
+    // 2026-09-21 é segunda-feira e posterior à data limite 2026-09-18 -> Reta Final (dia útil)
     const resumo = montarResumoHoje({
-      hojeIso: "2026-09-20",
+      hojeIso: "2026-09-21",
       respostas,
       catalogo: cat,
       progressoPorSubtemaId: new Map(),
@@ -437,7 +437,7 @@ describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", 
         provasAlvo: [{ instituicao: "ENARE", peso: 3, dataProva: "2026-10-15" }],
         modoTrilha: "hibrido",
         pctRevisao: 40,
-        agendaFixa: { dom: 90 },
+        agendaFixa: { seg: 90 },
         dataLimiteMateriaNova: "2026-09-18",
       },
       concluidosHojeSlugs: new Set(),

@@ -242,7 +242,7 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 2. **Base de Provas (`SPEC-006`):** execute `extrair_provas.py` localmente sobre os PDFs desejados, rode `classificar_provas.py` usando o catálogo exportado (`SPEC-009`) para pré-classificar em lote (revisando eventuais pendentes na planilha) e envie o `.csv` final em **Importar** (seção de Base de Provas visível ao Admin). A base fica imediatamente disponível em leitura para todos os usuários.
 
 ### 7.5 Estudar no Painel (Módulos Estilo Google Apps)
-- **Hoje:** consulte os blocos prioritários (padrão `45 min`) que cabem na sua Agenda Fixa do dia — com justificativa do score FSRS, alertas de *Execução* / *Base teórica*, botão rápido **Copiar IDs** (para refazer os erros direto no banco de questões) e **Prompt Socrático** *(exclusivo Admin — prompt blindado de 6 turnos com caminhos completos até o último nível; ao clicar em **Concluir bloco** com erro teórico, salva automaticamente o `.md` na pasta local vinculada `sessoes-socraticas/prompts/` ou faz download automático)* — e marque concluídos.
+- **Hoje:** espelha exatamente os blocos do dia atual na **Projeção Adaptativa** da Agenda (padrão `45 min`: revisões marcadas para hoje, estudos novos do dia ou Simulado de Domingo/Dia 1) — com justificativa do score FSRS, alertas de *Execução* / *Base teórica*, botão rápido **Copiar IDs** (para refazer os erros direto no banco de questões) e **Prompt Socrático** *(exclusivo Admin — prompt blindado de 6 turnos com caminhos completos até o último nível; ao clicar em **Concluir bloco** com erro teórico, salva automaticamente o `.md` na pasta local vinculada `sessoes-socraticas/prompts/` ou faz download automático)* — e marque concluídos.
 - **Pomodoro Inteligente e Tema Claro/Escuro (barra superior):** inicie no app blocos de **45 a 50 min de foco** com **18 min de descanso** (gatilho automático na 1ª questão após 45 min via Tampermonkey ou notificação interativa em Teoria) e alterne a qualquer momento entre **tema claro e escuro** (Google Workspace Dark Mode, salvo no navegador sem piscar ao recarregar).
 - **Resetar Meu Histórico (`/importar`):** qualquer usuário pode zerar exclusivamente o próprio histórico de treinos/testes (exigindo digitar `RESETAR`), preservando a base de provas compartilhada, catálogo oficial, agenda, regras de bolso e token do coletor.
 - **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes, **Copiar IDs de Erros** e **Copiar Prompt Socrático** *(exclusivo Admin)* no painel lateral.
@@ -306,7 +306,7 @@ Gerador_de_Revisão/
 ├── .agents/                                   # Skills sob demanda e hook secret-guard do Antigravity
 ├── docs/
 │   ├── STATUS.md                              # Estágio atual, entregues e próximos passos
-│   ├── PENDENCIAS.md                          # Lista oficial priorizada de pendências e melhorias (P01..P14)
+│   ├── PENDENCIAS.md                          # Lista oficial priorizada de pendências e melhorias (P01..P15)
 │   ├── CHANGELOG.md                           # Histórico de mudanças
 │   ├── adr/                                   # Architecture Decision Records (ADR-0001..0005)
 │   └── specs/                                 # Especificações vivas e contratos (SPEC-004..008)
@@ -338,7 +338,7 @@ Gerador_de_Revisão/
 | Documento | Descrição |
 | :--- | :--- |
 | [`docs/STATUS.md`](./docs/STATUS.md) | Painel vivo de estágios, entregas e próximos passos |
-| [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) | Lista oficial de pendências e melhorias priorizadas (`P01`..`P14`) |
+| [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) | Lista oficial de pendências e melhorias priorizadas (`P01`..`P15`) |
 | [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Registro cronológico de alterações |
 | [`docs/specs/00-visao-geral.md`](./docs/specs/00-visao-geral.md) | Índice mestre das especificações |
 | [`docs/specs/01-requisitos-funcionais.md`](./docs/specs/01-requisitos-funcionais.md) | Requisitos funcionais (`RF01`..`RF07`) |

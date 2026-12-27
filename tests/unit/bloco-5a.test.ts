@@ -7,10 +7,10 @@ import { construirDetalhesPorNo } from "@/lib/areas-view-service";
 import { prepararLinhasProvasUpsert } from "@/lib/importar-provas-service";
 
 describe("Bloco 5A — Serviço puro de Hoje (fila real)", () => {
-  it("extrai minutos do dia da semana da agenda_fixa e usa fallback 120 min quando ausente", () => {
+  it("extrai minutos do dia da semana da agenda_fixa e usa DEFAULT_AGENDA_FIXA (180 min) quando ausente", () => {
     // 2026-12-28 é segunda-feira
     expect(extrairMinutosDia({ seg: 90, ter: 60 }, "2026-12-28")).toBe(90);
-    expect(extrairMinutosDia({}, "2026-12-28")).toBe(120);
+    expect(extrairMinutosDia({}, "2026-12-28")).toBe(180);
     expect(extrairMinutosDia({ seg: 0 }, "2026-12-28")).toBe(0);
   });
 

@@ -47,7 +47,16 @@ export interface BaseProjecao28Dias {
 
 const WEEKDAY_KEYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
-const DEFAULT_MINUTOS_DIA = 120;
+
+export const DEFAULT_AGENDA_FIXA: Record<string, number> = {
+  dom: 180,
+  seg: 180,
+  ter: 180,
+  qua: 180,
+  qui: 180,
+  sex: 180,
+  sab: 0,
+};
 
 function addDaysIsoLocal(baseIso: string, days: number): string {
   const ms = Date.parse(`${baseIso}T00:00:00Z`) + days * 86_400_000;
@@ -63,15 +72,16 @@ function getMinutosDiaLocal(
   agendaFixa: Record<string, number>,
   dataIso: string,
 ): number {
-  if (!agendaFixa || Object.keys(agendaFixa).length === 0) {
-    return DEFAULT_MINUTOS_DIA;
-  }
   const key = WEEKDAY_KEYS[getWeekdayIndex(dataIso)];
-  const raw = agendaFixa[key];
+  const mapa =
+    agendaFixa && Object.keys(agendaFixa).length > 0
+      ? agendaFixa
+      : DEFAULT_AGENDA_FIXA;
+  const raw = mapa[key];
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
     return Math.round(raw);
   }
-  return DEFAULT_MINUTOS_DIA;
+  return DEFAULT_AGENDA_FIXA[key] ?? 180;
 }
 
 /**

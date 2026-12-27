@@ -4,6 +4,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P15 — Paridade 100% entre Fila Prioritária de Hoje (`/`) e Projeção Adaptativa em Agenda (`/agenda`):**
+  - `src/lib/hoje-service.ts`, `src/lib/agenda-projection.ts`, `src/lib/agenda-service.ts`, `src/app/(workspace)/actions.ts` e `src/components/hoje-queue-board.tsx`: **Hoje** agora consome diretamente o Dia 0 de `montarProjecao28DiasDeBase` (mesmos estudos novos, revisões marcadas para o dia, folgas e Simulados de Domingo/Dia 1, com conclusão suportada em `agenda_itens_usuario`). Coberto por TDD em `tests/unit/p15-hoje-agenda-paridade.test.ts`.
 - **P01 — Backup local da base de dados pelo Admin (botão no painel `.json.gz` + CLI `npm run admin:backup`):**
   - `src/lib/admin-backup.ts`, `src/lib/admin-backup-service.ts` e `GET /api/admin/backup`: exportação server-only das 10 tabelas do schema `gerador_revisao` (escopos `completo` e `compartilhado`), paginação sequencial por tabela (respeitando limites do Supabase Free Tier), compactação Gzip `.json.gz` (respeitando o limite de 4,5 MB da Vercel Free Tier), checksum `SHA-256` e omissão de `collector_token_hash` em `perfis`.
   - `src/components/admin-backup-card.tsx` integrado em `/admin/usuarios`.
