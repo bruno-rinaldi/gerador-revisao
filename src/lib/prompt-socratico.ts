@@ -122,3 +122,79 @@ export function gerarPromptSocratico(params: {
     "5. Rigor acadêmico e hierarquia Brasil × Internacional: consulte primeiro fontes locais (`sessoes-socraticas/referencias/`), PubMed MCP e diretrizes oficiais (1º MS/CONITEC/PCDT/PNI; 2º Sociedade Brasileira; 3º Guidelines internacionais), sinalizando divergências Brasil × EUA/Europa. Nunca invente citações — marque doses e pontos de corte com [Fonte local], [PubMed MCP: PMID], [Verificado na web] ou [Memória — conferir].",
   ].join("\n");
 }
+
+function sanitizarSlugArquivo(slug: string): string {
+  const limpo = slug
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return limpo || "subtema";
+}
+
+/**
+ * Gera o arquivo Markdown pronto para arquivamento em `sessoes-socraticas/prompts/`
+ * no padrão de data invertida `AAAA-MM-DD_prompt_<slug>.md`.
+ */
+export function gerarArquivoPromptSocratico(params: {
+  dataIso: string;
+  subtemaSlug: string;
+  subtemaNome: string;
+  temaCentral?: string | null;
+  grandeArea?: string | null;
+  caminhoNo?: string | null;
+  caminhosQuestoes?: string[];
+  errosIds?: string[];
+  motivo?: MotivoResposta | "nao_sei" | "confundi" | null;
+}): { fileName: string; content: string } {
+  const dataLimpa = /^\d{4}-\d{2}-\d{2}$/.test(params.dataIso)
+    ? params.dataIso
+    : new Date().toISOString().slice(0, 10);
+  const slugLimpo = sanitizarSlugArquivo(params.subtemaSlug || params.subtemaNome);
+  const fileName = `${dataLimpa}_prompt_${slugLimpo}.md`;
+
+  const promptTexto = gerarPromptSocratico({
+    subtemaNome: params.subtemaNome,
+    temaCentral: params.temaCentral,
+    grandeArea: params.grandeArea,
+    caminhoNo: params.caminhoNo,
+    caminhosQuestoes: params.caminhosQuestoes,
+    motivo: params.motivo,
+  });
+
+  const motivoLabel =
+    params.motivo === "confundi"
+      ? "[2] Confundi"
+      : params.motivo === "nao_sei"
+        ? "[1] Não sei"
+        : (params.motivo ?? "Lacuna teórica");
+
+  const errosIds = (params.errosIds ?? []).filter(Boolean);
+  const caminhos = (params.caminhosQuestoes ?? []).filter(Boolean);
+
+  const linhas = [
+    `# Prompt Socrático — ${params.subtemaNome}`,
+    "",
+    `- **Data:** ${dataLimpa}`,
+    `- **Grande Área:** ${params.grandeArea ?? "—"}`,
+    ...(params.temaCentral ? [`- **Tema Central:** ${params.temaCentral}`] : []),
+    `- **Motivo predominante:** ${motivoLabel}`,
+    `- **IDs das questões erradas:** ${errosIds.length > 0 ? errosIds.join(", ") : "—"}`,
+    ...(caminhos.length > 0
+      ? [
+          "- **Caminhos das questões (até o último nível):**",
+          ...caminhos.map((c) => `  - ${c}`),
+        ]
+      : []),
+    "",
+    "---",
+    "",
+    "```text",
+    promptTexto,
+    "```",
+    "",
+  ];
+
+  return { fileName, content: linhas.join("\n") };
+}

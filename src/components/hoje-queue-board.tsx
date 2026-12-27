@@ -1,10 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { concluirBlocoHojeAction } from "@/app/(workspace)/actions";
 import type { ResumoPainelHoje } from "@/lib/hoje-service";
-import { gerarPromptSocratico } from "@/lib/prompt-socratico";
+import {
+  desvincularPastaPromptsLocal,
+  garantirPermissaoPastaVinculada,
+  obterNomePastaPromptsVinculada,
+  salvarPromptSocraticoLocal,
+  suportaPastaLocal,
+  vincularPastaPromptsLocal,
+} from "@/lib/local-folder-export";
+import {
+  gerarArquivoPromptSocratico,
+  gerarPromptSocratico,
+} from "@/lib/prompt-socratico";
 
 type FiltroHoje = "todos" | "revisao" | "estudo_novo" | "pendentes";
 
@@ -46,10 +57,46 @@ export function HojeQueueBoard({
           .map((b) => b.subtemaSlug),
       ),
   );
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tipo: "erro" | "sucesso";
+    texto: string;
+  } | null>(null);
+  const [pastaPrompts, setPastaPrompts] = useState<string | null>(null);
+  const [temSuportePasta, setTemSuportePasta] = useState(false);
   const [copiadoKey, setCopiadoKey] = useState<string | null>(null);
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!canUseSocraticPrompt) return;
+    setTemSuportePasta(suportaPastaLocal());
+    void obterNomePastaPromptsVinculada().then(setPastaPrompts);
+  }, [canUseSocraticPrompt]);
+
+  async function handleVincularPasta() {
+    setFeedback(null);
+    try {
+      const label = await vincularPastaPromptsLocal();
+      if (label) {
+        setPastaPrompts(label);
+        setFeedback({
+          tipo: "sucesso",
+          texto: `Pasta vinculada: ${label}. Ao concluir blocos com erro teórico, o prompt será salvo direto lá.`,
+        });
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setFeedback({
+        tipo: "erro",
+        texto: "Não foi possível vincular a pasta local. O navegador fará download automático do .md.",
+      });
+    }
+  }
+
+  async function handleDesvincularPasta() {
+    await desvincularPastaPromptsLocal();
+    setPastaPrompts(null);
+  }
 
   async function copiarTexto(chave: string, texto: string) {
     try {
@@ -59,7 +106,10 @@ export function HojeQueueBoard({
         setCopiadoKey((cur) => (cur === chave ? null : cur));
       }, 2000);
     } catch {
-      setFeedback("Não foi possível copiar para a área de transferência.");
+      setFeedback({
+        tipo: "erro",
+        texto: "Não foi possível copiar para a área de transferência.",
+      });
     }
   }
 
@@ -83,7 +133,14 @@ export function HojeQueueBoard({
   function handleConcluir(bloco: (typeof blocosComEstado)[number]) {
     setFeedback(null);
     setPendingSlug(bloco.subtemaSlug);
+    const deveExportarPrompt = canUseSocraticPrompt && bloco.temErroTeorico;
+
     startTransition(async () => {
+      // Solicita/confirma permissão de gravação ainda no gesto do clique
+      const authorizedHandle = deveExportarPrompt
+        ? await garantirPermissaoPastaVinculada()
+        : null;
+
       const res = await concluirBlocoHojeAction({
         subtemaId: bloco.subtemaId,
         tipo: bloco.tipo,
@@ -91,10 +148,40 @@ export function HojeQueueBoard({
       });
       setPendingSlug(null);
       if (!res.ok) {
-        setFeedback(res.error ?? "Erro ao concluir bloco.");
+        setFeedback({
+          tipo: "erro",
+          texto: res.error ?? "Erro ao concluir bloco.",
+        });
         return;
       }
       setConcluidosLocais((prev) => new Set([...prev, bloco.subtemaSlug]));
+
+      if (deveExportarPrompt) {
+        const arquivo = gerarArquivoPromptSocratico({
+          dataIso: resumo.hojeIso,
+          subtemaSlug: bloco.subtemaSlug,
+          subtemaNome: bloco.subtemaNome,
+          temaCentral: bloco.blocoTema,
+          grandeArea: bloco.grandeArea,
+          caminhosQuestoes: bloco.caminhosErrosTeoricos,
+          errosIds: bloco.errosIds,
+          motivo: bloco.motivoDominante,
+        });
+
+        const saved = await salvarPromptSocraticoLocal({
+          fileName: arquivo.fileName,
+          content: arquivo.content,
+          authorizedHandle,
+        });
+
+        setFeedback({
+          tipo: "sucesso",
+          texto:
+            saved.destino === "pasta"
+              ? `Bloco concluído! Prompt salvo diretamente em ${saved.label}`
+              : `Bloco concluído! Prompt baixado (${saved.label}). Dica: vincule sessoes-socraticas/prompts para salvar direto na pasta.`,
+        });
+      }
     });
   }
 
@@ -119,12 +206,45 @@ export function HojeQueueBoard({
               <strong className="font-medium text-[#202124]">{userEmail}</strong>
             </p>
           </div>
-          <Link
-            href="/agenda"
-            className="rounded-lg border border-[#dadce0] px-3 py-1.5 text-xs font-medium text-[#1a73e8] transition hover:bg-[#e8f0fe]"
-          >
-            Ajustar agenda e provas
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {canUseSocraticPrompt && temSuportePasta && (
+              pastaPrompts ? (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-2.5 py-1.5 text-xs font-medium text-[#6a1b9a]">
+                  <button
+                    type="button"
+                    onClick={handleVincularPasta}
+                    title="Trocar pasta vinculada para salvar prompts socráticos"
+                    className="hover:underline"
+                  >
+                    Pasta: {pastaPrompts}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDesvincularPasta}
+                    aria-label="Desvincular pasta local"
+                    title="Desvincular pasta"
+                    className="ml-0.5 rounded px-1 text-[11px] hover:bg-[#e9d5ff]"
+                  >
+                    ×
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleVincularPasta}
+                  className="rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-3 py-1.5 text-xs font-medium text-[#6a1b9a] transition hover:bg-[#e9d5ff]"
+                >
+                  Vincular pasta prompts/
+                </button>
+              )
+            )}
+            <Link
+              href="/agenda"
+              className="rounded-lg border border-[#dadce0] px-3 py-1.5 text-xs font-medium text-[#1a73e8] transition hover:bg-[#e8f0fe]"
+            >
+              Ajustar agenda e provas
+            </Link>
+          </div>
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-4">
@@ -239,8 +359,14 @@ export function HojeQueueBoard({
         )}
 
         {feedback && (
-          <div className="mt-4 rounded-xl border border-[#d93025]/30 bg-[#fce8e6] p-3 text-sm text-[#c5221f]">
-            {feedback}
+          <div
+            className={`mt-4 rounded-xl border p-3 text-sm ${
+              feedback.tipo === "sucesso"
+                ? "border-[#1e8e3e]/30 bg-[#e6f4ea] text-[#137333]"
+                : "border-[#d93025]/30 bg-[#fce8e6] text-[#c5221f]"
+            }`}
+          >
+            {feedback.texto}
           </div>
         )}
 
