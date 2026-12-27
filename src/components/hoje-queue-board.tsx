@@ -27,6 +27,7 @@ const GRANDE_AREA_STYLES: Record<string, string> = {
   Pediatria: "bg-[#e6f4ea] text-[#137333] border-[#a8dab5]",
   "Medicina Preventiva": "bg-[#fef7e0] text-[#b06000] border-[#fdd663]",
   Outros: "bg-[#f3e8fd] text-[#6a1b9a] border-[#d7aefb]",
+  Simulado: "bg-[#f3e8fd] text-[#6a1b9a] border-[#d7aefb]",
 };
 
 function getGrandeAreaStyle(grandeArea: string): string {
@@ -500,12 +501,20 @@ export function HojeQueueBoard({
 
                   <div className="flex flex-wrap items-center gap-2">
                     {bloco.tipo === "simulado" && (
-                      <Link
-                        href="/estatisticas#simulados"
-                        className="rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-2.5 py-1.5 text-xs font-medium text-[#6a1b9a] transition hover:bg-[#e9d5ff]"
-                      >
-                        Registrar Simulado →
-                      </Link>
+                      <>
+                        <Link
+                          href="/estatisticas#gerador-simulado"
+                          className="rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3c4043] transition hover:bg-[#f1f3f4]"
+                        >
+                          Gerar IDs →
+                        </Link>
+                        <Link
+                          href="/estatisticas#simulados"
+                          className="rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-2.5 py-1.5 text-xs font-medium text-[#6a1b9a] transition hover:bg-[#e9d5ff]"
+                        >
+                          Registrar Simulado →
+                        </Link>
+                      </>
                     )}
 
                     {bloco.errosIds.length > 0 && (

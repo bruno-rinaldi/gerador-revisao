@@ -2,7 +2,7 @@
 
 > **Última atualização:** 2026-12-27  
 > **Versão atual:** **`v1.0.0` (Primeira Versão Estável em Produção — `https://gerador-revisao.vercel.app`)**  
-> **Governança pós-`v1.0.0`:** a branch `main` permanece estável; todas as novas melhorias de [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P15`) devem ser desenvolvidas em **branches dedicadas** e integradas via **Pull Request (PR)**.
+> **Governança pós-`v1.0.0`:** a branch `main` permanece estável; todas as novas melhorias de [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P18`) devem ser desenvolvidas em **branches dedicadas** e integradas via **Pull Request (PR)**.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.
@@ -67,6 +67,9 @@
 - [x] **P04 — Meta Diária de Questões ao Vivo em Hoje (`/`):**
   - `src/lib/hoje-service.ts` (`questoesHoje`, `acertosHoje`, `taxaAcertoHoje`, `pctMetaQuestoesHoje`), `src/components/hoje-queue-board.tsx` (KPI `X / Y q hoje` com barra de progresso própria independente dos blocos) e suíte TDD `tests/unit/p04-meta-questoes-hoje.test.ts` (3 testes).
 
+- [x] **P16 — Geração de Simulados (Balizamento & Bimestral) + Badge `SIMULADO`:**
+  - `src/lib/simulado-generator.ts`, `POST /api/simulados/gerar`, `src/components/simulado-generator-card.tsx` em `/estatisticas`, badge `SIMULADO` + marco bimestral (~2 meses) em `src/lib/agenda-projection.ts`, `src/components/hoje-queue-board.tsx` e `src/components/agenda-workspace.tsx`, coberto por TDD em `tests/unit/p16-geracao-simulados.test.ts`.
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -74,7 +77,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P02` até `P14`, com `P01` e `P15` concluídos).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P17`, `P18`, `P05`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

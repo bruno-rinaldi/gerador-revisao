@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P16 — Geração de Simulados (Balizamento & Bimestral) + Ajuste do badge `SIMULADO` (`P03`):**
+  - `src/lib/simulado-generator.ts`, `POST /api/simulados/gerar` e `src/components/simulado-generator-card.tsx`: geração de listas de IDs de questões ponderadas pelos pesos das Provas-Alvo (ignorando anuladas e priorizando inéditas) nos modos **Balizamento (geral)** e **Bimestral (apenas subtemas já estudados)**, com cópia em 1 clique e exportação `.TXT`.
+  - `src/lib/agenda-projection.ts`, `src/components/hoje-queue-board.tsx` e `src/components/agenda-workspace.tsx`: blocos de simulado passam a exibir **`SIMULADO`** no lugar de Grande Área e domingos a cada ~2 meses são marcados como **Simulado Bimestral (Conteúdo Estudado)**. Coberto por TDD em `tests/unit/p16-geracao-simulados.test.ts`.
 - **P04 — Meta diária de questões ao vivo em Hoje (`/`):**
   - `src/lib/hoje-service.ts` e `src/components/hoje-queue-board.tsx`: contador de questões consolidadas hoje (`X / Y q hoje`), taxa de acerto de hoje e barra de progresso independente da meta de blocos (destaque verde `✓ Meta batida` ao atingir 100%), coberto por TDD em `tests/unit/p04-meta-questoes-hoje.test.ts`.
 - **P03 — Registro de Simulados e Provas na Íntegra (Domingos):**

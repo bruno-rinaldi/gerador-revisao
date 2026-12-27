@@ -126,24 +126,46 @@ export function montarProjecao28DiasDeBase(params: {
     const blocos: BlocoAgendaDia[] = [];
 
     if (minutosDisponiveis > 0 && (isDiaInicio || isDomingo)) {
+      let isBimestral = false;
+      if (isDomingo && !isDiaInicio && !emRetaFinal && dataInicioPrep) {
+        const diffMs =
+          Date.parse(`${dataIso}T00:00:00Z`) -
+          Date.parse(`${dataInicioPrep}T00:00:00Z`);
+        const diasDesdeInicio = Math.round(diffMs / 86_400_000);
+        // A cada 8 semanas (~2 meses) no domingo: Simulado Bimestral de conteúdo estudado
+        if (diasDesdeInicio >= 56 && diasDesdeInicio % 56 < 7) {
+          isBimestral = true;
+        }
+      }
+
       blocos.push({
         subtemaId: "simulado-domingo",
         subtemaSlug: isDiaInicio
           ? "simulado-balizamento"
-          : `simulado-${dataIso}`,
+          : isBimestral
+            ? `simulado-bimestral-${dataIso}`
+            : `simulado-${dataIso}`,
         subtemaNome: isDiaInicio
           ? "Simulado de Balizamento (Dia 1)"
           : emRetaFinal
             ? "Prova na Íntegra — Banca Prioritária (Reta Final)"
-            : "Simulado / Prova Antiga (Domingo)",
-        temaCentral: isDiaInicio ? "DIAGNÓSTICO INICIAL" : "PROVAS & SIMULADOS",
-        grandeArea: "Clínica Médica",
+            : isBimestral
+              ? "Simulado Bimestral (Conteúdo Estudado)"
+              : "Simulado / Prova Antiga (Domingo)",
+        temaCentral: isDiaInicio
+          ? "DIAGNÓSTICO INICIAL"
+          : isBimestral
+            ? "REVISÃO BIMESTRAL · JÁ ESTUDADOS"
+            : "PROVAS & SIMULADOS",
+        grandeArea: "Simulado",
         tipo: "simulado",
         minutos: minutosDisponiveis,
         score: null,
         justificativa: isDiaInicio
-          ? "Mapeia lacunas iniciais para calibrar o FSRS"
-          : "Prática em papel reproduzindo condição real de prova",
+          ? "Mapeia lacunas iniciais para calibrar o FSRS (use o Gerador de Simulados em /estatisticas)"
+          : isBimestral
+            ? "Consolida a cada 2 meses apenas os subtemas já estudados por você"
+            : "Prática em papel reproduzindo condição real de prova",
       });
     } else if (totalBlocos > 0) {
       const pctRevDia = emRetaFinal ? 1.0 : pctRev;
