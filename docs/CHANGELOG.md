@@ -2,7 +2,11 @@
 
 Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
-## [Unreleased] — 2026-12-26
+## [Unreleased]
+
+- Próximas melhorias serão desenvolvidas em branches dedicadas e integradas via **Pull Request** seguindo [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P10`).
+
+## [1.0.0] — 2026-12-27 (Primeira Versão Estável)
 
 ### Adicionado
 - **Pomodoro Inteligente (`45–50 min foco` + `18 min descanso`), Tema Claro/Escuro e Reset Seguro de Histórico:**

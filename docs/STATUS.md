@@ -1,7 +1,8 @@
 # Status do Projeto — Gerador de Revisão
 
-> **Última atualização:** 2026-12-27
-> **Estágio atual:** **Estágio 5 + Etapas A e B Concluídas** — Migration `0007` aplicada no Supabase remoto (`estabilidade_dias`, `dificuldade_fsrs` e marcos de agenda), motor **FSRS ($S, D, R$)** com `chute = 0.0`, Erros de Execução separados de $S$, teto dinâmico de reta final, `/agenda` com perfis de semana atípica, blocos `45 min`, corte `18/09`, domingos de simulado e descanso progressivo por terços, refino Bayesiano (`m = 5`) + perfil das bancas + fallback `caderno_nome` em `/estatisticas`, e botões **Copiar IDs de Erros** / **Prompt Socrático** em `/` (Hoje) e `/areas` (Drawer). Próximo (opcional): pré-classificador em lote no `pdf-extractor/` para os 12 CSVs de `resources/provas-csv/` e/ou automação da fila via Vercel Cron.
+> **Última atualização:** 2026-12-27  
+> **Versão atual:** **`v1.0.0` (Primeira Versão Estável em Produção — `https://gerador-revisao.vercel.app`)**  
+> **Governança pós-`v1.0.0`:** a branch `main` permanece estável; todas as novas melhorias de [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P10`) devem ser desenvolvidas em **branches dedicadas** e integradas via **Pull Request (PR)**.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.

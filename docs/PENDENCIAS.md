@@ -5,13 +5,13 @@
 
 ---
 
-## Protocolo Oficial de Tratamento de Novas Melhorias
+## Protocolo Oficial de Tratamento de Novas Melhorias (Pós-`v1.0.0`)
 
-1. **Entrada na lista (`PXX`):** toda nova demanda ou ideia de melhoria é registrada primeiro aqui em `docs/PENDENCIAS.md` com ID sequencial (`P11`, `P12`...), prioridade (`Alta`, `Média` ou `Baixa`) e objetivo objetivo.
+1. **Entrada na lista (`PXX`):** toda nova demanda ou ideia de melhoria é registrada primeiro aqui em `docs/PENDENCIAS.md` com ID sequencial (`P11`, `P12`...), prioridade (`Alta`, `Média` ou `Baixa`) e objetivo claro.
 2. **Alinhamento antes do código (Spec-First):** antes de codar qualquer item da lista, apresentar um plano breve (escopo, arquivos/tabelas afetadas e comportamento esperado) e aguardar aprovação explícita.
-3. **Execução com TDD:** escrever ou atualizar testes (`Vitest` / `unittest`) junto à implementação, mantendo minimalismo e zero over-engineering.
-4. **QA obrigatório:** validar `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` e a regra `ADR-0004` (Supabase 100% server-only, sem `NEXT_PUBLIC_SUPABASE_*`).
-5. **Fechamento e sincronização:** marcar o item como `[x]` neste arquivo com data e commit, e refletir a entrega em `docs/STATUS.md`, `docs/CHANGELOG.md` e `README.md` antes do `commit & push`.
+3. **Branch dedicada (nunca direto na `main`):** criar branch a partir da `main` estável seguindo o padrão `feat/pXX-nome-curto`, `fix/descricao-curta` ou `docs/descricao-curta`.
+4. **Execução com TDD e QA obrigatório:** escrever/atualizar testes (`Vitest` / `unittest`) e validar `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` e a regra `ADR-0004` (Supabase 100% server-only, sem `NEXT_PUBLIC_SUPABASE_*`).
+5. **Pull Request, fechamento e sincronização:** marcar o item como `[x]` neste arquivo com data, refletir em `docs/STATUS.md`, `docs/CHANGELOG.md` e `README.md`, abrir **Pull Request (PR)** para `main` (validado no *Preview Deployment* da Vercel) e realizar o merge após aprovação.
 
 ---
 

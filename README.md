@@ -1,5 +1,6 @@
 # Gerador de Revisão
 
+[![Versão](https://img.shields.io/badge/Release-v1.0.0%20Est%C3%A1vel-1e8e3e)](#testes-tdd-e-deploy)
 [![Next.js](https://img.shields.io/badge/Next.js-App%20Router-000000?logo=nextdotjs&logoColor=white)](#stack-e-arquitetura)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](#stack-e-arquitetura)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-Google%20Apps%20UI-06B6D4?logo=tailwindcss&logoColor=white)](#stack-e-arquitetura)
@@ -11,7 +12,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 5 + Etapas A e B Concluídas** — App Web na Vercel (`https://gerador-revisao.vercel.app`) + Supabase `gerador_revisao` (7 migrations, 10 tabelas com RLS) + Auth Server-Only + `npm run admin:senha` + todos os 6 módulos do Workspace Google Apps (**Hoje** com FSRS $S/D/R$, blocos de 45 min e ações rápidas **Copiar IDs** / **Prompt Socrático**, **6 Grandes Áreas**, **Importar**, **Análise & Predição `/estatisticas`** com 4 blocos, suavização Bayesiana e snapshots, **Agenda + `.ICS`** com perfis de semana, marcos `18/09`, domingos de simulado e descanso progressivo por terços, e **Regras de Bolso**) + `collector/` v4.0.1 e `pdf-extractor/` v2.0. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Versão Atual:** **`v1.0.0` — Primeira Versão Estável em Produção** (`https://gerador-revisao.vercel.app`) — Supabase `gerador_revisao` (7 migrations, 10 tabelas com RLS, 9.816 questões em 12 bancas unificadas + 199 subtemas `SPEC-009`) + Auth Server-Only + `npm run admin:senha` + Workspace Google Apps completo (**Hoje** com FSRS, regra do 1º dia, Copiar IDs e Prompt Socrático; **6 Grandes Áreas**; **Importar** com fila automática `after()` + Vercel Cron e Reset seguro; **Análise & Predição `/estatisticas`** com 4 blocos, filtro de IDs por dia/tópico e notas de corte históricas 2024–2026 começando em Psiquiatria; **Agenda + `.ICS`** com reprojeção dinâmica; **Regras de Bolso**; **Pomodoro Inteligente `45–50/18`**; **Tema Claro/Escuro**) + `collector/` v4.0.1 e `pdf-extractor/` v2.1. Novas melhorias seguem [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) via **branches e Pull Requests**.
 
 ---
 
@@ -278,9 +279,10 @@ npm run build
 npm run test:e2e
 ```
 
-### Fluxo de Deploy (GitHub → Vercel)
-- Todo `push` validado na branch **`main`** do repositório privado `bruno-rinaldi/gerador-revisao` aciona automaticamente o build e deploy na **Vercel**.
-- Pull Requests geram *Preview Deployments* isolados para validação antes do merge.
+### Fluxo de Deploy e Governança Pós-`v1.0.0` (Branches + Pull Requests → Vercel)
+- A branch **`main`** representa a versão estável em produção (**`v1.0.0+`**).
+- Todas as novas melhorias registradas em [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) devem ser desenvolvidas em **branches dedicadas** (`feat/pXX-...`, `fix/...`, `docs/...`), gerando *Preview Deployments* isolados na Vercel e sendo integradas à `main` exclusivamente via **Pull Request (PR)** após QA completo (`npm test`, `typecheck`, `lint`, `build`).
+- Todo merge validado na **`main`** aciona automaticamente o deploy de produção na **Vercel**.
 
 ---
 

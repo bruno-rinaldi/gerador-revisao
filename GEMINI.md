@@ -28,13 +28,15 @@
 - Para arquivos de saída, relatórios ou backups gerados por scripts, use o padrão de data invertida: `AAAA-MM-DD_nome_do_arquivo.ext`.
 - Ao alterar código existente, faça mudanças pontuais sem refatorar partes não solicitadas.
 
-## 5. Fluxo de Trabalho (Spec-Driven + TDD + Gestão de Melhorias)
+## 5. Fluxo de Trabalho (Spec-Driven + TDD + Gestão de Melhorias + PRs)
 
 1. Leia `docs/STATUS.md`, `docs/PENDENCIAS.md` e as especificações em `docs/specs/` antes de propor mudanças.
-2. **Protocolo oficial de novas melhorias (`docs/PENDENCIAS.md`):**
+2. **Protocolo oficial de novas melhorias pós-`v1.0.0` (`docs/PENDENCIAS.md` + Branches & Pull Request):**
+   - A branch **`main`** representa a versão estável em produção (**`v1.0.0+`**). **Não fazer commits diretos de novas melhorias na `main`.**
    - Toda nova melhoria ou pendência solicitada deve ser **registrada primeiro em `docs/PENDENCIAS.md`** com ID sequencial (`PXX`), prioridade e objetivo.
    - Siga a ordem priorizada da lista (salvo reordenação explícita do usuário).
-   - Ao concluir um item, marque `[x]` com data e hash do commit em `docs/PENDENCIAS.md`.
+   - Para cada pendência, crie uma **branch dedicada** a partir da `main` (ex.: `feat/p01-backup-admin`, `fix/...`, `docs/...`), implemente, valide e abra um **Pull Request (PR)** no GitHub para revisão e merge na `main`.
+   - Ao concluir um item, marque `[x]` com data e hash do commit/PR em `docs/PENDENCIAS.md`.
 3. Siga **Spec-Driven Development** (skill `spec-driven-dev`): toda funcionalidade precisa ser apresentada, discutida e aprovada na spec/plano breve antes de virar código.
 4. Siga **TDD** (skill `tdd-workflow`): escreva o teste primeiro (Red → Green → Refactor) para regras de negócio, parsers e contratos.
 5. Implemente em passos pequenos e verificáveis, validando com testes, `typecheck`, `lint`, `build` e guard `ADR-0004` ao final.
