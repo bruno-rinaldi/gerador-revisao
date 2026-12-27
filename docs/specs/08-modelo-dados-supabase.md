@@ -28,6 +28,8 @@
    - `user_id uuid PK` (`REFERENCES auth.users(id) ON DELETE CASCADE`)
    - `email text NOT NULL UNIQUE`
    - `role text NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user'))`
+   - `collector_token_hash text UNIQUE` *(hash SHA-256 do token pessoal do coletor — `ADR-0005`, migration `0003`)*
+   - `collector_token_updated_at timestamptz`
    - `created_at timestamptz NOT NULL DEFAULT now()`
 2. **`gerador_revisao.subtemas_catalogo`** *(202 subtemas da coluna `Tarefa` da Trilha ENARE + dinâmicos Oftalmo/Otorrino)*
    - `id uuid PK DEFAULT gen_random_uuid()`

@@ -3,16 +3,19 @@
 - **ID:** `SPEC-005`
 - **Data:** `2026-12-26`
 - **Status:** `Aprovada` *(calibrado com `resources/respostas_2026-12-26 (1).json` e `resources/script_tampermonkey.js`)*
-- **Relacionado a:** `RF01`, `RF02`, `RF03`, `ADR-0003`, `ADR-0004`, `SPEC-006`
+- **Relacionado a:** `RF01`, `RF02`, `RF03`, `ADR-0003`, `ADR-0004`, `ADR-0005`, `SPEC-006`
 
 ---
 
 ## 1. Propósito e Desacoplamento
 
-Define a fronteira única entre o **Coletor Isolado (`collector/` — Userscript Tampermonkey)** e a **Central de Importação do App Web (`src/lib/parsers/respostas-json.ts`)**.
+Define o contrato único `v1.0` de respostas do estudante, consumido pelo **serviço compartilhado de servidor (`src/lib/importar-respostas-service.ts`)** por dois canais equivalentes:
 
-- **Escopo estritamente individual (multi-usuário):** cada usuário autenticado (incluindo o Admin) importa e visualiza **exclusivamente seus próprios JSONs** (`user_id` atribuído no servidor Next.js a partir da sessão autenticada — nunca aceito via payload do cliente).
-- Qualquer mudança na página do terceiro é absorvida exclusivamente pelo `collector/`, desde que continue emitindo este contrato.
+1. **Canal Principal (Tempo Real — `ADR-0005`):** o **Coletor Isolado (`collector/` v4.0.0 — Tampermonkey)** envia cada resposta ou classificação (`[1]..[5]`) diretamente via **`GM_xmlhttpRequest` exclusivo** para `POST https://<app-vercel>/api/coletor/respostas` autenticado com `Authorization: Bearer <token-pessoal>`.
+2. **Canal Alternativo / Backup:** upload manual de arquivo `.json` na tela `/importar` do App Web.
+
+- **Isolamento estrito multi-usuário e multi-máquina:** o servidor resolve `user_id` exclusivamente pelo hash SHA-256 do token pessoal (no endpoint) ou pela sessão `HttpOnly` (no upload) — **nunca** aceita `user_id` via payload. Múltiplos usuários em múltiplas máquinas nunca misturam dados; o mesmo usuário em múltiplos dispositivos converge no mesmo `user_id` sem duplicar tentativas.
+- **Segurança no site de terceiro:** o `collector/` opera em leitura 100% passiva (`response.clone()`) e usa exclusivamente `GM_xmlhttpRequest` (sem fallback `window.fetch`) para nunca acionar CSP nem ser detectável pela página.
 
 ---
 
@@ -101,11 +104,12 @@ Para evitar atrito na transição, o importador aceita **dois formatos** e conve
 
 ---
 
-## 5. Escopo do Novo Coletor Isolado (`collector/` — Evolução do `v2.7-rt`)
+## 5. Escopo do Coletor Isolado (`collector/` v4.0.0 — Envio Direto `ADR-0005`)
 
-- **Remover completamente:** `MEDTRACKER_URL`, `GM_xmlhttpRequest`, `@connect 127.0.0.1`, `enviarParaMedTracker`, `enviadasTempoReal`.
-- **Manter:** interceptação passiva `fetch` + `XHR` em `/bff/questions/`, filtro da pasta `"mel"`, parse `[$$]` com fallback de `is_main` raso, correção de data inválida, fila de classificação (botão flutuante `MT` arrastável + atalhos `1..5`), `Copiar Debug` sanitizado e `Baixar JSON`.
-- **Melhorar:** exportar no envelope `schema_version: "1.0"` (nome `AAAA-MM-DD_respostas.json`) e aplicar `.trim()` limpo em todos os segmentos de `tema_path`.
+- **Remover completamente:** qualquer referência a `127.0.0.1` e qualquer fallback `window.fetch()` para o endpoint do app (evita disparo de CSP no site de terceiro).
+- **Envio direto:** `GM_xmlhttpRequest` exclusivo para `POST <APP_URL>/api/coletor/respostas` com `Authorization: Bearer <token-pessoal>`, enviando 1 lote único por caderno e 1 item por resposta individual/classificação `[1]..[5]`.
+- **Sem histórico acumulado na extensão:** mantém apenas fila transitória de retry em `GM_getValue` (isolada por prefixo do token) esvaziada automaticamente ao receber `200 OK`, mais botão discreto de backup JSON em emergência.
+- **Configuração simples (`⚙ Config` no painel `MT`):** usuário cola URL do App + Token Pessoal uma única vez.
 
 ---
 

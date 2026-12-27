@@ -2,7 +2,7 @@
 
 | ID | Requisito | Estágio | Destino Previsto | Status Spec | Status TDD / Código |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RF01** | Ingestão dual (JSON individual `SPEC-005` + CSV compartilhado `SPEC-006` + `collector/` + `pdf-extractor/`) | 1 / 3 / 4 | `src/lib/parsers/`, `collector/`, `pdf-extractor/` | Aprovada | Parsers + TDD concluídos (`Estágio 3`) |
+| **RF01** | Ingestão dual (JSON individual `SPEC-005` + CSV compartilhado `SPEC-006` + `collector/` + `pdf-extractor/`) | 1 / 3 / 4 | `src/lib/parsers/`, `collector/`, `pdf-extractor/` | Aprovada | Parsers + Coletor v3 + Extrator v2 + TDD (`Estágio 4`) |
 | **RF02** | Multi-usuário simples por convite do Admin (login, definir/redefinir senha, excluir) + Supabase server-only oculto | 1 / 2 | `supabase/migrations/`, `src/lib/supabase/`, `src/app/(workspace)/admin/` | Aprovada (`ADR-0004`) | Implementado + TDD (`Estágio 2`) |
 | **RF03** | Agrupamento exato das 6 Grandes Áreas (dinâmico via `tema_path` + 202 subtemas da Trilha ENARE) | 1.2 / 3 | `src/lib/areas.ts`, `src/lib/catalogo-subtemas.ts` | Aprovada (`SPEC-007`) | Núcleo + Seed SQL + TDD (`Estágio 3`) |
 | **RF04** | Novo algoritmo de revisão (45% incid. / 35% fraqueza / 20% atraso + trava "Em dia") + Fila + Regras | 1.2 / 3 / 5 | `src/lib/algoritmo.ts`, `src/app/` | Aprovada (`SPEC-007`) | Motor puro + TDD (`Estágio 3`) |

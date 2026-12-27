@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 3 Concluído** (App Next.js + Auth Server-Only + Shell Google Apps + núcleo puro em TDD: parsers JSON/CSV, 202 subtemas + seed SQL `0002`, 6 Grandes Áreas e algoritmo `SPEC-007`). Próximo marco: **Estágio 4 (`collector/` + `pdf-extractor/`)** e **Estágio 5 (UI completa)**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 4 Concluído** (App Next.js + Auth Server-Only + API direta `POST /api/coletor/respostas` com Token Pessoal + núcleo TDD em `src/lib/` + `collector/` v4.0.0 e `pdf-extractor/` v2.0 prontos e testados). Próximo marco: **Estágio 5 — Interface Web Completa (Google Apps Workspace) + E2E + Produção Vercel**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -51,8 +51,8 @@ A solução organiza-se em **3 módulos independentes** no mesmo repositório, c
 
 ```mermaid
 flowchart TB
-    subgraph COL["1. Coletor Isolado (collector/) — Cada Usuário"]
-        TM["Userscript Tampermonkey (Chrome)"] -->|Exporta JSON individual| C1["Contrato SPEC-005 (.json)"]
+    subgraph COL["1. Coletor Passivo (collector/ v4.0) — Cada Usuário (Multi-máquina)"]
+        TM["Userscript Tampermonkey (GM_xmlhttpRequest exclusivo)"] -->|POST /api/coletor/respostas + Bearer Token| C1["Contrato SPEC-005 (Tempo Real)"]
     end
 
     subgraph EXT["2. Extrator Local (pdf-extractor/) — Admin"]
@@ -133,7 +133,7 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 ### Configuração Inicial do Supabase (Somente Admin)
 Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
-1. Execute [`supabase/migrations/0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql) e [`supabase/migrations/0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql) no **SQL Editor**.
+1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql) e [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql) no **SQL Editor**.
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
@@ -155,7 +155,7 @@ Na **Vercel**, cadastre as mesmas variáveis (ajustando `APP_URL` para a URL de 
 
 ## 6. Guia do Usuário — Como Iniciar o Sistema
 
-> *Nota de ciclo de vida: o App Web (`npm run dev`, login, `/auth/confirm`, `/definir-senha`, `/admin/usuarios` e navegação Google Apps) já está **operacional**; os módulos isolados `collector/` e `pdf-extractor/` entram no **Estágio 4** ([`docs/STATUS.md`](./docs/STATUS.md)).*
+> *Nota de ciclo de vida: o App Web (`npm run dev`, login, `/auth/confirm`, `/definir-senha`, `/admin/usuarios` e navegação Google Apps), o coletor [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e o extrator [`pdf-extractor/extrair_provas.py`](./pdf-extractor/extrair_provas.py) já estão **operacionais**; as telas de dados do painel entram no **Estágio 5** ([`docs/STATUS.md`](./docs/STATUS.md)).*
 
 ### 6.1 Primeiro Acesso na Web (Usuário Convidado)
 1. Aguarde o convite enviado pelo Admin para o seu e-mail.
@@ -176,20 +176,24 @@ npm run dev
 
 Acesse **`http://localhost:3000`** no navegador.
 
-### 6.3 Ativar o Coletor Tampermonkey (`collector/`)
-1. No Google Chrome, abra o painel da extensão **Tampermonkey**.
-2. Instale ou atualize o userscript disponível em [`collector/`](./collector/README.md).
-3. Verifique se o script está **Ativado**; ao abrir a plataforma de questões, o botão flutuante **MT** aparecerá na tela.
+### 6.3 Ativar e Conectar o Coletor Tampermonkey (`collector/` v4.0.0)
+1. No Google Chrome, abra o painel **Tampermonkey** → **Criar novo script**.
+2. Cole [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e salve.
+3. No App Web, abra **Importar**, clique em **Gerar Token Pessoal** e copie a **URL do Endpoint** (`https://<app>/api/coletor/respostas`) e o **Token (`gr_...`)**.
+4. Na plataforma de questões, clique no botão **MT** → **⚙ Config**, cole a URL e o Token e salve. *(Pode repetir com o mesmo token em múltiplos dispositivos; seus dados nunca se misturam com os de outros usuários.)*
 
 ### 6.4 Executar o Extrator de Provas PDF (`pdf-extractor/` — Admin)
 No **PowerShell**, dentro da pasta `pdf-extractor/`:
 
 ```powershell
 cd pdf-extractor
-py extrair_provas.py
+python -m pip install -r requirements.txt
+
+# Coloque os PDFs em pdf-extractor\entrada\ e execute:
+python extrair_provas.py
 ```
 
-Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve (`AAAA-MM-DD_<banca>.csv`) já no cabeçalho oficial da [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md).
+Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-extractor\saida\AAAA-MM-DD_<banca>.csv` já no cabeçalho oficial da [`SPEC-006`](./docs/specs/06-contrato-provas-pdf.md).
 
 ---
 
@@ -202,13 +206,10 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve (`AAAA-M
 ### 7.2 Redefinição de Senha (Qualquer Usuário)
 - Na tela `/login`, clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para cadastrar uma nova senha em `/definir-senha` (também disponível no menu do perfil enquanto autenticado).
 
-### 7.3 Rotina Diária — Capturar e Importar Questões (`SPEC-005`)
-1. Resolva questões normalmente no Chrome com o userscript `collector/` ativo.
-2. Classifique erros (ou acertos no chute) pelo botão flutuante **MT** ou pelas teclas de atalho:
-   - `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute
-3. Clique em **Baixar JSON** no painel **MT** para salvar `AAAA-MM-DD_respostas.json`.
-4. No App Web, clique em **`+ Importar`**, selecione o `.json`, confira a prévia (`Novos`, `Atualizações`, `Ignorados`, `Inválidos`) e clique em **Confirmar Importação**.
-   - *Idempotência:* reimportar o mesmo arquivo nunca duplica registros e preserva classificações existentes.
+### 7.3 Rotina Diária — Sincronização Automática de Questões (`SPEC-005` / `ADR-0005`)
+1. Resolva questões normalmente no Chrome com o userscript `collector/` v4.0.0 conectado. Cada resposta é enviada automaticamente em segundo plano via `GM_xmlhttpRequest` (sem impactar o site original e sem acumular histórico local).
+2. Ao errar (ou acertar no chute), classifique pelo botão flutuante **MT** ou pelas teclas `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute — a atualização é enviada na hora (upsert idempotente, sem duplicar).
+3. Caso a internet oscile, o botão **MT** guarda apenas os pendentes de envio e sincroniza automaticamente na próxima questão (ou clicando em **Reenviar**). Você também pode importar um `.json` manualmente em **Importar** como backup.
 
 ### 7.4 Atualizar Base Estatística de Provas Antigas (Admin — `SPEC-006`)
 1. Execute `pdf-extractor/` localmente sobre os PDFs desejados.
@@ -237,8 +238,8 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve (`AAAA-M
 3. Caso o `pdf-extractor/` esteja rodando, aguarde o término da gravação do CSV (ou interrompa com `Ctrl + C` sem risco aos PDFs originais, abertos apenas em leitura).
 
 ### 8.3 Pausar ou Encerrar o Coletor Tampermonkey (`collector/`)
-1. Antes de limpar o cache/dados do navegador, clique em **Baixar JSON** no botão **MT** para fazer backup do `localStorage`.
-2. Para pausar a captura sem remover o script, desative a chave do userscript no menu da extensão **Tampermonkey** no Chrome (ou utilize **Ignorar esta lista** para cadernos específicos).
+1. Se houver itens pendentes por queda de internet, clique em **Reenviar** (ou **JSON** para backup de emergência) antes de fechar o navegador.
+2. Para pausar a captura, desative o userscript no menu **Tampermonkey** no Chrome (ou clique em **Ignorar lista** para cadernos específicos). Para desconectar um dispositivo permanentemente, clique em **Revogar token** na tela **Importar** do App Web.
 
 ---
 
@@ -288,7 +289,8 @@ Gerador_de_Revisão/
 │   ├── README.md                              # Guia de configuração e aplicação SQL no Supabase
 │   └── migrations/
 │       ├── 0001_schema_gerador_revisao.sql    # 8 tabelas + índices + RLS + is_admin() (exclusivo gerador_revisao)
-│       └── 0002_seed_subtemas_catalogo.sql    # Seed idempotente dos 202 subtemas da Trilha ENARE
+│       ├── 0002_seed_subtemas_catalogo.sql    # Seed idempotente dos 202 subtemas da Trilha ENARE
+│       └── 0003_collector_token.sql           # Hash SHA-256 do Token Pessoal do coletor em perfis
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)
@@ -312,6 +314,6 @@ Gerador_de_Revisão/
 | [`docs/specs/06-contrato-provas-pdf.md`](./docs/specs/06-contrato-provas-pdf.md) | **SPEC-006:** Contrato 2 — Provas antigas (`pdf-extractor/` → CSV → App) |
 | [`docs/specs/07-algoritmo-revisao-e-agenda.md`](./docs/specs/07-algoritmo-revisao-e-agenda.md) | **SPEC-007:** Algoritmo por 202 subtemas, pesos `45/35/20` e divisão sugerida |
 | [`docs/specs/08-modelo-dados-supabase.md`](./docs/specs/08-modelo-dados-supabase.md) | **SPEC-008:** Modelo de dados das 8 tabelas e políticas RLS (`gerador_revisao`) |
-| [`docs/adr/0001..0004`](./docs/adr/0004-multiusuario-simples-supabase-oculto-e-convite.md) | Decisões arquiteturais registradas |
+| [`docs/adr/0001..0005`](./docs/adr/0005-envio-direto-coletor-vercel-token-pessoal.md) | Decisões arquiteturais registradas |
 | [`supabase/README.md`](./supabase/README.md) | Roteiro de setup SQL, Auth e promoção de Admin no Supabase |
 | [`GEMINI.md`](./GEMINI.md) | Regras operacionais do repositório |

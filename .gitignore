@@ -43,6 +43,11 @@ resources/*.pdf
 resources/*.csv
 resources/*.json
 
+# Pastas de trabalho local do extrator Python (PDFs grandes e CSVs gerados)
+pdf-extractor/entrada/
+pdf-extractor/saida/
+pdf-extractor/__pycache__/
+
 # Sistema Operacional / IDEs
 .DS_Store
 Thumbs.db

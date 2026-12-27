@@ -1,25 +1,25 @@
 # Status do Projeto — Gerador de Revisão
 
 > **Última atualização:** 2026-12-26
-> **Estágio atual:** **Estágio 3 Concluído** — Núcleo puro em `src/lib/` (Parsers JSON/CSV, 202 subtemas da Trilha ENARE + seed SQL `0002`, árvore dinâmica das 6 Grandes Áreas e motor do algoritmo `SPEC-007`) 100% coberto por TDD. Próximo: **Estágio 4 (`collector/` Tampermonkey + `pdf-extractor/` Python)** ou **Estágio 5 (UI completa)**.
+> **Estágio atual:** **Estágio 4 Concluído** — Módulos isolados `collector/` (Tampermonkey `v3.0.0`) e `pdf-extractor/` (Python `v2.0` corrigido dos 5 bugs) implementados e validados por testes de contrato. Próximo: **Estágio 5 (Interface Web completa Google Apps + E2E + Produção Vercel)**.
 
 ## 1. Concluído
-- [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0004`) e estrutura minimalista de pastas (`src/`, `supabase/`, `collector/`, `pdf-extractor/`, `tests/`).
-- [x] **Estágio 1:** `SPEC-004..008` aprovadas e migration `supabase/migrations/0001_schema_gerador_revisao.sql` pronta (8 tabelas no schema `gerador_revisao` + RLS).
-- [x] **Estágio 2:** Bootstrap Next.js (App Router) + TypeScript + Tailwind CSS v4 + Vitest + Playwright + `.env.example` (server-only), cliente Supabase 100% server-only (`src/lib/supabase/server.ts` e `admin.ts`), middleware de sessão `HttpOnly`, fluxo `/login`, `/auth/confirm`, `/definir-senha`, gestão de usuários `/admin/usuarios` (convidar + excluir) e App Shell estilo Google Apps.
-- [x] **Estágio 3:** Núcleo puro em TDD (`28 testes Vitest` verdes):
-  - `src/lib/parsers/respostas-json.ts` (`SPEC-005` — envelope `v1.0` + legado `v2.7-rt` + merge sem regressão + filtro `"mel"`)
-  - `src/lib/parsers/provas-csv.ts` (`SPEC-006` — delimitador `;`/`,`, UTF-8 BOM, aspas escapadas, chave determinística e prévia)
-  - `src/lib/catalogo-subtemas.ts` + `supabase/migrations/0002_seed_subtemas_catalogo.sql` (202 subtemas teóricos da Trilha ENARE em 3 níveis)
-  - `src/lib/areas.ts` (6 Grandes Áreas fixas na raiz, GO unificado, Outros com 4 itens, árvore dinâmica pelo `tema_path` e vinculação automática ao catálogo)
-  - `src/lib/algoritmo.ts` (`SPEC-007` — $D_{\text{eff}}$ ponderado por dificuldade/chute, incidência ponderada pelas provas-alvo, trava `em_dia`, Score `45/35/20`, sugestão de divisão e fila anti-bola de neve)
+- [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0004`) e estrutura minimalista de pastas.
+- [x] **Estágio 1:** `SPEC-004..008` aprovadas e migration `0001_schema_gerador_revisao.sql` pronta (8 tabelas + RLS).
+- [x] **Estágio 2:** Bootstrap Next.js + Tailwind v4 + Vitest + Playwright + Auth Server-Only (`/login`, `/auth/confirm`, `/definir-senha`, `/admin/usuarios`) + Shell Google Apps.
+- [x] **Estágio 3:** Núcleo puro em TDD (`src/lib/`): parsers JSON/CSV, catálogo dos 202 subtemas + migration seed `0002`, árvore dinâmica das 6 Grandes Áreas e motor do algoritmo (`SPEC-007`).
+- [x] **Estágio 4:** Módulos auxiliares e API de ingestão direta validados (`ADR-0005`):
+  - Migration `supabase/migrations/0003_collector_token.sql` (`collector_token_hash` SHA-256 `UNIQUE` em `perfis`).
+  - `src/lib/collector-token.ts` + `src/lib/importar-respostas-service.ts` + endpoint `POST /api/coletor/respostas` (isolamento estrito multi-usuário/multi-máquina, gravação direta em `respostas_usuario`) + card de Token Pessoal em `/importar`.
+  - `collector/medtracker-collector.user.js` (`v4.0.0`, envio direto via `GM_xmlhttpRequest` exclusivo sem fallback `fetch`, `⚙ Config`, fila transitória isolada por token esvaziada no `200 OK`) + `tests/unit/collector-contract.test.ts` + `tests/unit/collector-token.test.ts`.
+  - `pdf-extractor/extrair_provas.py` (`v2.0`, 5 bugs corrigidos, 800/800 validado em `ipsemg.pdf`, cabeçalho `SPEC-006 v1.0`) + `pdf-extractor/test_extrair_provas.py`.
 
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
 - **Estágio 3:** ~~Núcleo puro em TDD (`src/lib/`) + Seed SQL dos 202 subtemas~~ *(Concluído)*
-- **Estágio 4 (Próximo):** Implementação isolada e validação de `collector/` (Tampermonkey) e `pdf-extractor/` (Python corrigido dos 5 bugs).
-- **Estágio 5:** Interface Web completa (Google Apps Workspace: Importar, Hoje, 6 Grandes Áreas, Estatísticas, Agenda & Regras de Bolso) + E2E Playwright + Produção Vercel.
+- **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python)~~ *(Concluído)*
+- **Estágio 5 (Próximo):** Interface Web completa (Google Apps Workspace: Importar JSON/CSV com prévia e gravação no Supabase, Hoje, 6 Grandes Áreas, Estatísticas & Provas, Agenda & Cronograma e Regras de Bolso) + E2E Playwright + Produção Vercel.
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

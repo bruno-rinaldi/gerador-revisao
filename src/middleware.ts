@@ -4,7 +4,12 @@ import { isSupabaseConfigured } from "@/lib/env";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
-const PUBLIC_PATHS = ["/login", "/auth/confirm", "/definir-senha"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/auth/confirm",
+  "/definir-senha",
+  "/api/coletor/respostas",
+];
 const isProd = process.env.NODE_ENV === "production";
 
 function isPublicPath(pathname: string): boolean {

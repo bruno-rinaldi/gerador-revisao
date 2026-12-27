@@ -5,6 +5,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Estágio 4 concluído (Coletor v4.0 Direto + API + Extrator Python v2.0):**
+  - `ADR-0005` + migration `supabase/migrations/0003_collector_token.sql` (`collector_token_hash` SHA-256 `UNIQUE` em `gerador_revisao.perfis`).
+  - `src/lib/collector-token.ts`, `src/lib/importar-respostas-service.ts` (serviço compartilhado de ingestão direta em `respostas_usuario`), endpoint `POST /api/coletor/respostas` (isolado por `Bearer <token>` multi-usuário/multi-máquina) e card **Conectar Coletor** na tela `/importar`.
+  - `collector/medtracker-collector.user.js` (`v4.0.0`, `GM_xmlhttpRequest` exclusivo sem fallback `fetch`, `⚙ Config`, fila transitória por token) + `tests/unit/collector-contract.test.ts` + `tests/unit/collector-token.test.ts`.
+  - `pdf-extractor/extrair_provas.py` (`v2.0`, 5 bugs corrigidos, validado 800/800 em `ipsemg.pdf`) + `pdf-extractor/requirements.txt` + `pdf-extractor/test_extrair_provas.py` + `pdf-extractor/README.md`.
 - **Estágio 3 concluído (TDD em `src/lib/`):**
   - `src/lib/parsers/respostas-json.ts` + `tests/unit/respostas-json.test.ts` + `tests/fixtures/respostas-sample.json` (`SPEC-005`).
   - `src/lib/parsers/provas-csv.ts` + `tests/unit/provas-csv.test.ts` + `tests/fixtures/provas-sample.csv` (`SPEC-006`).

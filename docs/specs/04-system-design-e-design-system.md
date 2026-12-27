@@ -3,7 +3,7 @@
 - **ID:** `SPEC-004`
 - **Data:** `2026-12-26`
 - **Status:** `Aprovada`
-- **Relacionado a:** `ADR-0002`, `ADR-0003`, `ADR-0004`, `SPEC-005`, `SPEC-006`
+- **Relacionado a:** `ADR-0002`, `ADR-0003`, `ADR-0004`, `ADR-0005`, `SPEC-005`, `SPEC-006`
 
 ---
 
@@ -13,8 +13,8 @@ O ecossistema é dividido em **3 peças independentes** conectadas exclusivament
 
 ```mermaid
 flowchart TB
-    subgraph COL["1. Coletor Isolado (collector/) — Cada Usuário"]
-        TM["Userscript Tampermonkey (Chrome)"] -->|Exporta JSON individual| C1["Contrato 1: SPEC-005 (.json)"]
+    subgraph COL["1. Coletor Passivo (collector/ v4.0) — Cada Usuário (Multi-máquina)"]
+        TM["Userscript Tampermonkey (GM_xmlhttpRequest exclusivo)"] -->|POST /api/coletor/respostas + Bearer Token| C1["Contrato 1: SPEC-005 (Tempo Real)"]
     end
 
     subgraph EXT["2. Extrator Local Isolado (pdf-extractor/) — Admin"]

@@ -9,6 +9,7 @@
 1. Abra o **SQL Editor** do seu projeto Supabase.
 2. Execute [migrations/0001_schema_gerador_revisao.sql](./migrations/0001_schema_gerador_revisao.sql) (cria o schema `gerador_revisao`, 8 tabelas, índices e RLS).
 3. Execute [migrations/0002_seed_subtemas_catalogo.sql](./migrations/0002_seed_subtemas_catalogo.sql) (popula de forma idempotente os 202 subtemas teóricos da Trilha ENARE).
+4. Execute [migrations/0003_collector_token.sql](./migrations/0003_collector_token.sql) (adiciona coluna `collector_token_hash` em `gerador_revisao.perfis` para envio direto do coletor).
 4. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 5. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos (somente convites do Admin).
 6. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), aponte o link para:

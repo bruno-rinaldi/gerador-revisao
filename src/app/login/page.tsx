@@ -1,6 +1,8 @@
 import { LoginForm } from "@/components/login-form";
 import { isSupabaseConfigured } from "@/lib/env";
 
+export const dynamic = "force-dynamic";
+
 const ERROR_MESSAGES: Record<string, string> = {
   link_invalido: "O link de confirmação é inválido. Solicite um novo convite ou redefinição.",
   link_expirado: "O link expirou ou já foi usado. Solicite um novo link.",
