@@ -11,10 +11,13 @@ const collectorPath = path.resolve(
 );
 
 describe("collector/ contrato Tampermonkey v4.0.0 -> API Vercel (SPEC-005 / ADR-0005)", () => {
-  it("não referencia 127.0.0.1 nem Supabase e usa exclusivamente GM_xmlhttpRequest (sem fallback fetch)", () => {
+  it("não referencia 127.0.0.1 nem Supabase, restringe @connect e usa exclusivamente GM_xmlhttpRequest", () => {
     const src = fs.readFileSync(collectorPath, "utf8");
     expect(src).not.toMatch(/127\.0\.0\.1/);
     expect(src).not.toMatch(/supabase\.co/i);
+    expect(src).not.toMatch(/@connect\s+\*/);
+    expect(src).toMatch(/@connect\s+localhost/);
+    expect(src).toMatch(/@connect\s+gerador-revisao\.vercel\.app/);
     expect(src).toMatch(/@grant\s+GM_xmlhttpRequest/);
     expect(src).toMatch(/@grant\s+GM_getValue/);
     expect(src).toMatch(/@grant\s+GM_setValue/);
@@ -94,7 +97,7 @@ describe("collector/ contrato Tampermonkey v4.0.0 -> API Vercel (SPEC-005 / ADR-
     );
 
     expect(envelope.schema_version).toBe("1.0");
-    expect(envelope.collector_version).toBe("4.0.0");
+    expect(envelope.collector_version).toBe("4.0.1");
 
     const parsed = parseRespostasJson(JSON.stringify(envelope));
     expect(parsed.schemaVersion).toBe("1.0");

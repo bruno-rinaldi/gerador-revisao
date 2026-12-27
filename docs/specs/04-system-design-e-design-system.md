@@ -13,8 +13,8 @@ O ecossistema é dividido em **3 peças independentes** conectadas exclusivament
 
 ```mermaid
 flowchart TB
-    subgraph COL["1. Coletor Passivo (collector/ v4.0) — Cada Usuário (Multi-máquina)"]
-        TM["Userscript Tampermonkey (GM_xmlhttpRequest exclusivo)"] -->|POST /api/coletor/respostas + Bearer Token| C1["Contrato 1: SPEC-005 (Tempo Real)"]
+    subgraph COL["1. Coletor Passivo (collector/ v4.0.1) — Cada Usuário (Multi-máquina)"]
+        TM["Userscript Tampermonkey (GM_xmlhttpRequest exclusivo)"] -->|POST /api/coletor/respostas + Bearer Token| C1["Contrato 1: SPEC-005 (202 Accepted → Fila)"]
     end
 
     subgraph EXT["2. Extrator Local Isolado (pdf-extractor/) — Admin"]
@@ -23,22 +23,25 @@ flowchart TB
         CLASS --> C2["Contrato 2: SPEC-006 (.csv)"]
     end
 
-    subgraph APP["3. App Web Minimalista (Next.js App Router na Vercel — Proxy Único)"]
-        UI["Workspace UI (Estilo Google Apps — Browser)"]
+    subgraph APP["3. App Web Minimalista (localhost:3000 / gerador-revisao.vercel.app)"]
+        UI["Workspace UI (Estilo Google Apps + Botão 'Processar minha fila')"]
         SRV["Servidor Next.js (Server Actions / API / Auth HttpOnly)"]
-        LIB["Núcleo Puro em src/lib/ (Algoritmo, 6 Áreas, Estatísticas, Cascata)"]
+        LIB["Núcleo Puro em src/lib/ (Parsers, Fila, Algoritmo, 6 Áreas, Cascata)"]
     end
 
     subgraph DB["Supabase Free Tier — Invisível ao Browser (schema gerador_revisao + RLS)"]
-        T1[("Dados Individuais por user_id (Respostas, Erros, Progresso, Agenda, Regras)")]
+        T0[("Fila de Ingestão (fila_ingestao_usuario — RLS user_id)")]
+        T1[("Dados Individuais Definitivos (Respostas, Erros, Progresso, Agenda, Regras)")]
         T2[("Base Estatística Compartilhada (Provas CSV — Leitura p/ Todos, Escrita Admin)")]
         AUTH["Supabase Auth (Convite + Senha via /auth/confirm)"]
     end
 
-    C1 --> UI
+    C1 --> SRV
     C2 --> UI
     UI <-->|Cookies HttpOnly (mesmo domínio Vercel)| SRV
     SRV <--> LIB
+    SRV <-->|202 Accepted / Processar manual ou Cron futuro| T0
+    T0 -->|Processar minha fila| T1
     SRV <-->|Server-Only Env Vars| T1
     SRV <-->|Server-Only Env Vars| T2
     SRV <-->|Server-Only Env Vars| AUTH
@@ -69,9 +72,9 @@ Implementado diretamente com **Tailwind CSS** (tokens simples em um único arqui
 ### 2.1 Estrutura Visual (App Shell)
 - **Topbar fixa (56px):** menu recolhível, título do módulo atual, busca rápida, botão primário `+ Importar` e menu do usuário (`Redefinir senha` / `Sair`).
 - **Sidebar esquerda recolhível (240px → 64px):** navegação clara onde cada item tem um único propósito (inspiração Google Workspace):
-  1. **Hoje** *(estilo Google Tasks — v1)*: fila prioritária de revisão e meta do dia (individual).
+  1. **Hoje** *(estilo Google Tasks — v1)*: fila prioritária de revisão, meta do dia e card com botão **Processar minha fila** (individual).
   2. **6 Grandes Áreas** *(árvore expansível dos 53 temas — v1, individual)*.
-  3. **Importar** *(estilo Google Drive — v1)*: upload de `.json` individual (`SPEC-005`) para todos os usuários + aba/seção de upload de `.csv` compartilhado (`SPEC-006`) visível apenas ao Admin.
+  3. **Importar** *(estilo Google Drive — v1)*: Token Pessoal do coletor + card **Processar minha fila** + upload manual de `.json` individual (`SPEC-005`) para todos os usuários + aba/seção de upload de `.csv` compartilhado (`SPEC-006`) visível apenas ao Admin.
   4. **Estatísticas & Provas** *(estilo Looker/Sheets — v1/v2)*: incidência global (CSVs compartilhados) cruzada com desempenho individual, Matriz de Quadrantes (65%/500q), evolução e 12 provas.
   5. **Agenda & Cronograma** *(estilo Google Calendar — v2, individual)*: Agenda Fixa → 50 Semanas → 28 dias + `.ICS`/Google Calendar.
   6. **Regras de Bolso** *(estilo Google Keep — v2, individual)*: notas rápidas e erros filtráveis por tema/motivo.

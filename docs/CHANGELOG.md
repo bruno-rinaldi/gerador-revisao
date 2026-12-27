@@ -5,6 +5,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Fila de Ingestão por Usuário + Domínios Oficiais Dev/Prod (`ADR-0005` rev.):**
+  - Migration `supabase/migrations/0004_fila_ingestao_usuario.sql` (tabela `gerador_revisao.fila_ingestao_usuario` com RLS `auth.uid() = user_id` e índice para automação futura via Cron).
+  - `src/lib/fila-ingestao-service.ts` + `tests/unit/fila-ingestao.test.ts`: validação de payload, enfileiramento (`202 Accepted` em `POST /api/coletor/respostas`), contagem pendente e processamento em lote por usuário (`processMyQueueAction`).
+  - Componente `src/components/queue-process-card.tsx` (botão **Processar minha fila**) integrado em `/` (Hoje) e `/importar`.
+  - `src/lib/env.ts` e `collector/medtracker-collector.user.js` (`v4.0.1`) configurados com domínios oficiais `http://localhost:3000` (dev) e `https://gerador-revisao.vercel.app` (prod), `@connect` restrito (sem `@connect *`) e presets de 1 clique em `⚙ Config`.
 - **Estágio 4 concluído (Coletor v4.0 Direto + API + Extrator Python v2.0):**
   - `ADR-0005` + migration `supabase/migrations/0003_collector_token.sql` (`collector_token_hash` SHA-256 `UNIQUE` em `gerador_revisao.perfis`).
   - `src/lib/collector-token.ts`, `src/lib/importar-respostas-service.ts` (serviço compartilhado de ingestão direta em `respostas_usuario`), endpoint `POST /api/coletor/respostas` (isolado por `Bearer <token>` multi-usuário/multi-máquina) e card **Conectar Coletor** na tela `/importar`.

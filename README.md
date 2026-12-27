@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 4 Concluído** (App Next.js + Auth Server-Only + API direta `POST /api/coletor/respostas` com Token Pessoal + núcleo TDD em `src/lib/` + `collector/` v4.0.0 e `pdf-extractor/` v2.0 prontos e testados). Próximo marco: **Estágio 5 — Interface Web Completa (Google Apps Workspace) + E2E + Produção Vercel**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 4 Concluído** (App Next.js + Auth Server-Only + API `POST /api/coletor/respostas` com Token Pessoal e **fila de ingestão por usuário** + botão **Processar minha fila** + núcleo TDD em `src/lib/` + `collector/` v4.0.1 e `pdf-extractor/` v2.0 prontos e testados). Próximo marco: **Estágio 5 — Interface Web Completa (Google Apps Workspace) + E2E + Produção Vercel (`https://gerador-revisao.vercel.app`)**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -51,8 +51,8 @@ A solução organiza-se em **3 módulos independentes** no mesmo repositório, c
 
 ```mermaid
 flowchart TB
-    subgraph COL["1. Coletor Passivo (collector/ v4.0) — Cada Usuário (Multi-máquina)"]
-        TM["Userscript Tampermonkey (GM_xmlhttpRequest exclusivo)"] -->|POST /api/coletor/respostas + Bearer Token| C1["Contrato SPEC-005 (Tempo Real)"]
+    subgraph COL["1. Coletor Passivo (collector/ v4.0.1) — Cada Usuário (Multi-máquina)"]
+        TM["Userscript Tampermonkey (GM_xmlhttpRequest exclusivo)"] -->|POST /api/coletor/respostas + Bearer Token| C1["Contrato SPEC-005 (202 Accepted → Fila)"]
     end
 
     subgraph EXT["2. Extrator Local (pdf-extractor/) — Admin"]
@@ -61,22 +61,25 @@ flowchart TB
         CLASS --> C2["Contrato SPEC-006 (.csv)"]
     end
 
-    subgraph APP["3. App Web (src/) — Next.js App Router na Vercel"]
-        UI["Workspace UI (Tailwind — Google Apps)"]
+    subgraph APP["3. App Web (src/) — Next.js App Router (localhost / gerador-revisao.vercel.app)"]
+        UI["Workspace UI (Tailwind — Google Apps + Botão 'Processar minha fila')"]
         SRV["Servidor Next.js (Server Actions / API / Cookies HttpOnly)"]
-        LIB["Núcleo Puro em src/lib/ (Parsers, Algoritmo, 6 Áreas, Agenda)"]
+        LIB["Núcleo Puro em src/lib/ (Parsers, Fila, Algoritmo, 6 Áreas, Agenda)"]
     end
 
     subgraph DB["Supabase PostgreSQL Free Tier — Oculto do Browser (schema gerador_revisao)"]
-        T1[("5 Tabelas Individuais (RLS auth.uid() = user_id)")]
+        T0[("Fila de Ingestão (fila_ingestao_usuario — RLS por user_id)")]
+        T1[("Tabelas Individuais Definitivas (RLS auth.uid() = user_id)")]
         T2[("Base Compartilhada (Catálogo 202 Subtemas + Provas CSV)")]
         AUTH["Supabase Auth (Convite e Senha via /auth/confirm)"]
     end
 
-    C1 --> UI
+    C1 --> SRV
     C2 --> UI
     UI <-->|Domínio único Vercel| SRV
     SRV <--> LIB
+    SRV <-->|Enfileira 202 / Processa manual ou Cron futuro| T0
+    T0 -->|Processar minha fila| T1
     SRV <-->|Server-Only Env Vars| T1
     SRV <-->|Server-Only Env Vars| T2
     SRV <-->|Server-Only Env Vars| AUTH
@@ -87,8 +90,8 @@ flowchart TB
 | Camada | Tecnologia | Responsabilidade |
 | :--- | :--- | :--- |
 | **Aplicação Web** | Next.js (App Router), TypeScript, Tailwind CSS | UI estilo Google Apps, autenticação server-only, importação JSON/CSV e motor puro em `src/lib/` |
-| **Banco & Auth** | Supabase PostgreSQL (Free Tier) | Persistência encapsulada no schema dedicado `gerador_revisao` (8 tabelas + RLS) e Supabase Auth |
-| **Hospedagem & CI** | Vercel + GitHub | Deploy contínuo a partir da branch `main` |
+| **Banco & Auth** | Supabase PostgreSQL (Free Tier) | Persistência encapsulada no schema dedicado `gerador_revisao` (9 tabelas incluindo fila de ingestão + RLS) e Supabase Auth |
+| **Hospedagem & CI** | Vercel + GitHub | Deploy contínuo a partir da branch `main` (`https://gerador-revisao.vercel.app`) |
 | **Qualidade (TDD)** | Vitest + Playwright | Testes unitários/contrato de domínio e parsers + E2E dos fluxos críticos |
 | **Coletor Isolado** | Userscript Tampermonkey (`collector/`) | Captura passiva no Chrome, classificação de erros (`1..5`) e exportação `.json` (`SPEC-005`) |
 | **Extrator de PDFs** | Python + PyMuPDF (`pdf-extractor/`) | Conversão local de PDFs grandes (até 26+ MB com imagens) em `.csv` compacto (`SPEC-006`) |
@@ -133,13 +136,13 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 ### Configuração Inicial do Supabase (Somente Admin)
 Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
-1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql) e [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql) no **SQL Editor**.
+1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql) e [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql) no **SQL Editor**.
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
 5. Crie sua conta inicial no Supabase Auth e promova seu usuário a `admin` em `gerador_revisao.perfis`.
 
-### Variáveis de Ambiente (Server-Only — a partir do Estágio 2)
+### Variáveis de Ambiente (Server-Only)
 Copie `.env.example` para `.env.local` *(nunca versionar)* e preencha **somente variáveis de servidor** (sem prefixo `NEXT_PUBLIC_`):
 
 ```env
@@ -149,7 +152,7 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 APP_URL=http://localhost:3000
 ```
 
-Na **Vercel**, cadastre as mesmas variáveis (ajustando `APP_URL` para a URL de produção).
+Na **Vercel**, cadastre as mesmas variáveis com `APP_URL=https://gerador-revisao.vercel.app` (padrão automático em produção).
 
 ---
 
@@ -176,11 +179,11 @@ npm run dev
 
 Acesse **`http://localhost:3000`** no navegador.
 
-### 6.3 Ativar e Conectar o Coletor Tampermonkey (`collector/` v4.0.0)
+### 6.3 Ativar e Conectar o Coletor Tampermonkey (`collector/` v4.0.1)
 1. No Google Chrome, abra o painel **Tampermonkey** → **Criar novo script**.
 2. Cole [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e salve.
-3. No App Web, abra **Importar**, clique em **Gerar Token Pessoal** e copie a **URL do Endpoint** (`https://<app>/api/coletor/respostas`) e o **Token (`gr_...`)**.
-4. Na plataforma de questões, clique no botão **MT** → **⚙ Config**, cole a URL e o Token e salve. *(Pode repetir com o mesmo token em múltiplos dispositivos; seus dados nunca se misturam com os de outros usuários.)*
+3. No App Web, abra **Importar**, clique em **Gerar Token Pessoal** e copie o **Token (`gr_...`)** e a **URL do Endpoint** (`http://localhost:3000/api/coletor/respostas` em desenvolvimento ou `https://gerador-revisao.vercel.app/api/coletor/respostas` em produção).
+4. Na plataforma de questões, clique no botão **MT** → **⚙ Config**, escolha o preset **Produção (Vercel)** ou **Local (localhost)**, cole seu Token e salve. *(Pode repetir com o mesmo token em múltiplos dispositivos; seus dados nunca se misturam com os de outros usuários.)*
 
 ### 6.4 Executar o Extrator de Provas PDF (`pdf-extractor/` — Admin)
 No **PowerShell**, dentro da pasta `pdf-extractor/`:
@@ -206,10 +209,11 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-
 ### 7.2 Redefinição de Senha (Qualquer Usuário)
 - Na tela `/login`, clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para cadastrar uma nova senha em `/definir-senha` (também disponível no menu do perfil enquanto autenticado).
 
-### 7.3 Rotina Diária — Sincronização Automática de Questões (`SPEC-005` / `ADR-0005`)
-1. Resolva questões normalmente no Chrome com o userscript `collector/` v4.0.0 conectado. Cada resposta é enviada automaticamente em segundo plano via `GM_xmlhttpRequest` (sem impactar o site original e sem acumular histórico local).
-2. Ao errar (ou acertar no chute), classifique pelo botão flutuante **MT** ou pelas teclas `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute — a atualização é enviada na hora (upsert idempotente, sem duplicar).
-3. Caso a internet oscile, o botão **MT** guarda apenas os pendentes de envio e sincroniza automaticamente na próxima questão (ou clicando em **Reenviar**). Você também pode importar um `.json` manualmente em **Importar** como backup.
+### 7.3 Rotina Diária — Coleta em Fila e Processamento (`SPEC-005` / `ADR-0005`)
+1. Resolva questões normalmente no Chrome com o userscript `collector/` v4.0.1 conectado. Cada resposta é enviada automaticamente em segundo plano via `GM_xmlhttpRequest` (sem impactar o site original e sem acumular histórico local) e gravada com resposta `202 Accepted` na sua fila individual (`gerador_revisao.fila_ingestao_usuario`).
+2. Ao errar (ou acertar no chute), classifique pelo botão flutuante **MT** ou pelas teclas `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute — a atualização também é enfileirada na hora (idempotente, sem duplicar).
+3. No App Web (na tela **Hoje** `/` ou em **Importar** `/importar`), clique em **Processar minha fila** para consolidar seus lotes pendentes na tabela definitiva `respostas_usuario` com o mesmo motor de validação e deduplicação do upload JSON. *(Nesta fase inicial o disparo é manual por usuário; após testes em produção, poderá ser automatizado via Cron.)*
+4. Caso a internet oscile, o botão **MT** guarda apenas os pendentes de envio e sincroniza automaticamente na próxima questão (ou clicando em **Reenviar**). Você também pode importar um `.json` manualmente em **Importar** como backup.
 
 ### 7.4 Atualizar Base Estatística de Provas Antigas (Admin — `SPEC-006`)
 1. Execute `pdf-extractor/` localmente sobre os PDFs desejados.
@@ -228,7 +232,7 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-
 ## 8. Guia do Usuário — Como Encerrar o Sistema com Segurança
 
 ### 8.1 Encerrar no Uso Web (Produção — Vercel)
-1. Aguarde a confirmação visual (*toast*) de qualquer importação ou alteração em andamento.
+1. Se houver lotes aguardando na sua fila de coleta, clique em **Processar minha fila** (ou deixe-os seguros na fila do Supabase para processar depois) e aguarde a confirmação visual.
 2. Clique em **Sair** no canto superior direito para revogar a sessão e limpar o cookie `HttpOnly`.
 3. Feche a aba do navegador normalmente — todos os dados permanecem persistidos no Supabase.
 
@@ -279,18 +283,19 @@ Gerador_de_Revisão/
 ├── docs/
 │   ├── STATUS.md                              # Estágio atual, entregues e próximos passos
 │   ├── CHANGELOG.md                           # Histórico de mudanças
-│   ├── adr/                                   # Architecture Decision Records (ADR-0001..0004)
+│   ├── adr/                                   # Architecture Decision Records (ADR-0001..0005)
 │   └── specs/                                 # Especificações vivas e contratos (SPEC-004..008)
 ├── src/                                       # App Web Next.js (App Router — proxy server-only para Supabase)
 │   ├── app/                                   # Páginas, layouts, auth (/login, /auth/confirm, /admin) e /api
 │   ├── components/                            # Componentes React (Tailwind — Google Apps)
-│   └── lib/                                   # Funções puras (parsers, algoritmo, áreas, agenda) e cliente Supabase
+│   └── lib/                                   # Funções puras (parsers, fila, algoritmo, áreas) e cliente Supabase
 ├── supabase/
 │   ├── README.md                              # Guia de configuração e aplicação SQL no Supabase
 │   └── migrations/
-│       ├── 0001_schema_gerador_revisao.sql    # 8 tabelas + índices + RLS + is_admin() (exclusivo gerador_revisao)
+│       ├── 0001_schema_gerador_revisao.sql    # 8 tabelas base + índices + RLS + is_admin() (exclusivo gerador_revisao)
 │       ├── 0002_seed_subtemas_catalogo.sql    # Seed idempotente dos 202 subtemas da Trilha ENARE
-│       └── 0003_collector_token.sql           # Hash SHA-256 do Token Pessoal do coletor em perfis
+│       ├── 0003_collector_token.sql           # Hash SHA-256 do Token Pessoal do coletor em perfis
+│       └── 0004_fila_ingestao_usuario.sql     # Fila individual de ingestão (processamento manual / futuro Cron)
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)
@@ -313,7 +318,7 @@ Gerador_de_Revisão/
 | [`docs/specs/05-contrato-json-respostas.md`](./docs/specs/05-contrato-json-respostas.md) | **SPEC-005:** Contrato 1 — JSON de respostas (`collector/` → App) |
 | [`docs/specs/06-contrato-provas-pdf.md`](./docs/specs/06-contrato-provas-pdf.md) | **SPEC-006:** Contrato 2 — Provas antigas (`pdf-extractor/` → CSV → App) |
 | [`docs/specs/07-algoritmo-revisao-e-agenda.md`](./docs/specs/07-algoritmo-revisao-e-agenda.md) | **SPEC-007:** Algoritmo por 202 subtemas, pesos `45/35/20` e divisão sugerida |
-| [`docs/specs/08-modelo-dados-supabase.md`](./docs/specs/08-modelo-dados-supabase.md) | **SPEC-008:** Modelo de dados das 8 tabelas e políticas RLS (`gerador_revisao`) |
+| [`docs/specs/08-modelo-dados-supabase.md`](./docs/specs/08-modelo-dados-supabase.md) | **SPEC-008:** Modelo de dados das 9 tabelas (incluindo fila) e políticas RLS (`gerador_revisao`) |
 | [`docs/adr/0001..0005`](./docs/adr/0005-envio-direto-coletor-vercel-token-pessoal.md) | Decisões arquiteturais registradas |
 | [`supabase/README.md`](./supabase/README.md) | Roteiro de setup SQL, Auth e promoção de Admin no Supabase |
 | [`GEMINI.md`](./GEMINI.md) | Regras operacionais do repositório |

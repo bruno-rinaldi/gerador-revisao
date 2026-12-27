@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         Gerador de Revisão — Coletor Passivo Direto (PC + Celular)
 // @namespace    https://github.com/bruno-rinaldi/gerador-revisao
-// @version      4.0.0
-// @description  Coletor passivo (SPEC-005 v1.0 / ADR-0005): leitura somente-leitura, envio direto via GM_xmlhttpRequest exclusivo com Token Pessoal (sem histórico local acumulado e sem disparo de CSP no site).
+// @version      4.0.1
+// @description  Coletor passivo (SPEC-005 v1.0 / ADR-0005): leitura somente-leitura, envio direto via GM_xmlhttpRequest exclusivo para localhost ou gerador-revisao.vercel.app com Token Pessoal.
 // @match        https://*.estrategia.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        unsafeWindow
-// @connect      *
+// @connect      localhost
+// @connect      gerador-revisao.vercel.app
 // @run-at       document-start
 // ==/UserScript==
 
@@ -16,9 +17,11 @@
     'use strict';
 
     // 1. CONFIGURAÇÃO
-    const COLLECTOR_VERSION = '4.0.0';
+    const COLLECTOR_VERSION = '4.0.1';
     const SCHEMA_VERSION = '1.0';
     const SOURCE_ID = 'estrategia-med';
+    const PROD_ENDPOINT_URL = 'https://gerador-revisao.vercel.app/api/coletor/respostas';
+    const DEV_ENDPOINT_URL = 'http://localhost:3000/api/coletor/respostas';
 
     const REGEX_RESPOSTA_INDIVIDUAL = /\/bff\/questions\/(\d+)\/answer(?:[?#]|$)/;
     const REGEX_CADERNO_QUESTOES = /\/bff\/questions\/notebooks\/([a-f0-9-]{8,})\/questions(?:[?#]|$)/i;
@@ -71,9 +74,9 @@
     }
 
     function lerConfig() {
-        const cfg = gmGet(CFG_KEY, { endpointUrl: '', token: '' });
+        const cfg = gmGet(CFG_KEY, { endpointUrl: PROD_ENDPOINT_URL, token: '' });
         return {
-            endpointUrl: String(cfg?.endpointUrl || '').trim().replace(/\/+$/, ''),
+            endpointUrl: String(cfg?.endpointUrl || PROD_ENDPOINT_URL).trim().replace(/\/+$/, ''),
             token: String(cfg?.token || '').trim()
         };
     }
@@ -908,7 +911,11 @@
                 </div>
             </div>
             <div id="mt-cfg-box" style="display:none;flex-direction:column;gap:4px;background:#181825;padding:8px;border-radius:6px;border:1px solid #45475a;">
-                <input id="mt-cfg-url" type="url" placeholder="https://seu-app.vercel.app/api/coletor/respostas" style="padding:5px;border-radius:4px;border:1px solid #45475a;background:#11111b;color:#fff;font-size:11px;" />
+                <div style="display:flex;gap:4px;">
+                    <button id="mt-preset-prod" type="button" style="flex:1;background:#313244;color:#89b4fa;border:1px solid #45475a;padding:3px;border-radius:4px;cursor:pointer;font-size:10px;">Produção (Vercel)</button>
+                    <button id="mt-preset-dev" type="button" style="flex:1;background:#313244;color:#f9e2af;border:1px solid #45475a;padding:3px;border-radius:4px;cursor:pointer;font-size:10px;">Local (localhost)</button>
+                </div>
+                <input id="mt-cfg-url" type="url" placeholder="https://gerador-revisao.vercel.app/api/coletor/respostas" style="padding:5px;border-radius:4px;border:1px solid #45475a;background:#11111b;color:#fff;font-size:11px;" />
                 <input id="mt-cfg-token" type="password" placeholder="Token Pessoal (gr_...)" style="padding:5px;border-radius:4px;border:1px solid #45475a;background:#11111b;color:#fff;font-size:11px;" />
                 <button id="mt-cfg-save" style="background:#a6e3a1;color:#111;border:none;padding:5px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px;">Salvar conexão</button>
             </div>
@@ -949,6 +956,13 @@
                 box.style.display = 'none';
             }
             manterUINaTela();
+        };
+
+        bar.querySelector('#mt-preset-prod').onclick = () => {
+            bar.querySelector('#mt-cfg-url').value = PROD_ENDPOINT_URL;
+        };
+        bar.querySelector('#mt-preset-dev').onclick = () => {
+            bar.querySelector('#mt-cfg-url').value = DEV_ENDPOINT_URL;
         };
 
         bar.querySelector('#mt-cfg-save').onclick = () => {

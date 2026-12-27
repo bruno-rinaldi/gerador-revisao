@@ -35,13 +35,21 @@ export function isSupabaseConfigured(
   return Boolean(source.SUPABASE_URL && source.SUPABASE_ANON_KEY);
 }
 
+export const PRODUCTION_APP_URL = "https://gerador-revisao.vercel.app";
+export const DEV_APP_URL = "http://localhost:3000";
+
+function defaultAppUrl(source: Record<string, string | undefined>): string {
+  if (source.APP_URL) return source.APP_URL;
+  return source.NODE_ENV === "production" ? PRODUCTION_APP_URL : DEV_APP_URL;
+}
+
 export function getServerEnv(
   source: Record<string, string | undefined> = process.env,
 ): ServerEnv {
   const parsed = serverEnvSchema.safeParse({
     SUPABASE_URL: source.SUPABASE_URL,
     SUPABASE_ANON_KEY: source.SUPABASE_ANON_KEY,
-    APP_URL: source.APP_URL || "http://localhost:3000",
+    APP_URL: defaultAppUrl(source),
   });
 
   if (!parsed.success) {
@@ -63,7 +71,7 @@ export function getAdminEnv(
     SUPABASE_URL: source.SUPABASE_URL,
     SUPABASE_ANON_KEY: source.SUPABASE_ANON_KEY,
     SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY,
-    APP_URL: source.APP_URL || "http://localhost:3000",
+    APP_URL: defaultAppUrl(source),
   });
 
   if (!parsed.success) {

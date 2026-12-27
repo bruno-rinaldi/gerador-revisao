@@ -102,6 +102,14 @@
    - `id_questao text`, `grande_area text`
    - `titulo text NOT NULL`, `conteudo text NOT NULL`, `motivo_erro text`
    - `created_at`, `updated_at`
+9. **`gerador_revisao.fila_ingestao_usuario`** *(Fila de lotes recebidos do coletor — `ADR-0005`, migration `0004`)*
+   - `id uuid PK DEFAULT gen_random_uuid()`
+   - `user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE`
+   - `origem text NOT NULL DEFAULT 'coletor_api' CHECK (origem IN ('coletor_api','upload_json'))`
+   - `payload jsonb NOT NULL`, `total_itens integer NOT NULL DEFAULT 0`
+   - `status text NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','processado','erro'))`
+   - `resumo jsonb`, `erro_mensagem text`, `created_at`, `processed_at`
+   - **RLS:** `auth.uid() = user_id` (cada usuário vê e processa apenas a própria fila; pronto para Cron futuro).
 
 ---
 

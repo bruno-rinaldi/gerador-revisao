@@ -1,7 +1,9 @@
 import { CollectorTokenCard } from "@/components/collector-token-card";
 import { ModulePlaceholder } from "@/components/module-placeholder";
+import { QueueProcessCard } from "@/components/queue-process-card";
 import { requireUser } from "@/lib/auth";
 import { getServerEnv } from "@/lib/env";
+import { obterResumoFilaUsuario } from "@/lib/fila-ingestao-service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function ImportarPage() {
@@ -9,11 +11,14 @@ export default async function ImportarPage() {
   const { appUrl } = getServerEnv();
   const supabase = await createSupabaseServerClient();
 
-  const { data: perfil } = await supabase
-    .from("perfis")
-    .select("collector_token_hash, collector_token_updated_at")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const [{ data: perfil }, resumoFila] = await Promise.all([
+    supabase
+      .from("perfis")
+      .select("collector_token_hash, collector_token_updated_at")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    obterResumoFilaUsuario(supabase, user.id),
+  ]);
 
   const endpointUrl = `${appUrl}/api/coletor/respostas`;
 
@@ -24,10 +29,12 @@ export default async function ImportarPage() {
           Central de Importação
         </h1>
         <p className="mt-1 text-sm text-[#5f6368]">
-          Conecte o coletor automático para envio em tempo real ou importe
-          arquivos manualmente.
+          Conecte o coletor automático, processe sua fila de respostas ou
+          importe arquivos manualmente.
         </p>
       </div>
+
+      <QueueProcessCard resumo={resumoFila} />
 
       <CollectorTokenCard
         endpointUrl={endpointUrl}

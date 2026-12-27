@@ -11,8 +11,8 @@
 
 Define o contrato único `v1.0` de respostas do estudante, consumido pelo **serviço compartilhado de servidor (`src/lib/importar-respostas-service.ts`)** por dois canais equivalentes:
 
-1. **Canal Principal (Tempo Real — `ADR-0005`):** o **Coletor Isolado (`collector/` v4.0.0 — Tampermonkey)** envia cada resposta ou classificação (`[1]..[5]`) diretamente via **`GM_xmlhttpRequest` exclusivo** para `POST https://<app-vercel>/api/coletor/respostas` autenticado com `Authorization: Bearer <token-pessoal>`.
-2. **Canal Alternativo / Backup:** upload manual de arquivo `.json` na tela `/importar` do App Web.
+1. **Canal Principal (Coleta em Fila — `ADR-0005`):** o **Coletor Isolado (`collector/` v4.0.1 — Tampermonkey)** envia cada resposta ou classificação (`[1]..[5]`) via **`GM_xmlhttpRequest` exclusivo** para `POST /api/coletor/respostas` (`http://localhost:3000` em dev e `https://gerador-revisao.vercel.app` em produção) autenticado com `Authorization: Bearer <token-pessoal>`. O endpoint valida o contrato e grava em `gerador_revisao.fila_ingestao_usuario` respondendo `202 Accepted`. Em seguida, cada usuário dispara o processamento da própria fila pelo botão **Processar minha fila** em `/` ou `/importar` (preparado para automação futura via Cron), executando exatamente `src/lib/importar-respostas-service.ts`.
+2. **Canal Alternativo / Backup:** upload manual de arquivo `.json` na tela `/importar` do App Web (consumindo o mesmo `src/lib/importar-respostas-service.ts`).
 
 - **Isolamento estrito multi-usuário e multi-máquina:** o servidor resolve `user_id` exclusivamente pelo hash SHA-256 do token pessoal (no endpoint) ou pela sessão `HttpOnly` (no upload) — **nunca** aceita `user_id` via payload. Múltiplos usuários em múltiplas máquinas nunca misturam dados; o mesmo usuário em múltiplos dispositivos converge no mesmo `user_id` sem duplicar tentativas.
 - **Segurança no site de terceiro:** o `collector/` opera em leitura 100% passiva (`response.clone()`) e usa exclusivamente `GM_xmlhttpRequest` (sem fallback `window.fetch`) para nunca acionar CSP nem ser detectável pela página.
@@ -104,12 +104,13 @@ Para evitar atrito na transição, o importador aceita **dois formatos** e conve
 
 ---
 
-## 5. Escopo do Coletor Isolado (`collector/` v4.0.0 — Envio Direto `ADR-0005`)
+## 5. Escopo do Coletor Isolado (`collector/` v4.0.1 — Envio em Fila `ADR-0005`)
 
-- **Remover completamente:** qualquer referência a `127.0.0.1` e qualquer fallback `window.fetch()` para o endpoint do app (evita disparo de CSP no site de terceiro).
-- **Envio direto:** `GM_xmlhttpRequest` exclusivo para `POST <APP_URL>/api/coletor/respostas` com `Authorization: Bearer <token-pessoal>`, enviando 1 lote único por caderno e 1 item por resposta individual/classificação `[1]..[5]`.
-- **Sem histórico acumulado na extensão:** mantém apenas fila transitória de retry em `GM_getValue` (isolada por prefixo do token) esvaziada automaticamente ao receber `200 OK`, mais botão discreto de backup JSON em emergência.
-- **Configuração simples (`⚙ Config` no painel `MT`):** usuário cola URL do App + Token Pessoal uma única vez.
+- **Remover completamente:** qualquer referência a `127.0.0.1`, qualquer `@connect *` e qualquer fallback `window.fetch()` para o endpoint do app (evita disparo de CSP no site de terceiro).
+- **Domínios restritos:** apenas `@connect localhost` (dev: `http://localhost:3000/api/coletor/respostas`) e `@connect gerador-revisao.vercel.app` (prod: `https://gerador-revisao.vercel.app/api/coletor/respostas`).
+- **Envio direto para a fila:** `GM_xmlhttpRequest` exclusivo com `Authorization: Bearer <token-pessoal>`, enviando 1 lote único por caderno e 1 item por resposta individual/classificação `[1]..[5]`, recebendo `202 Accepted`.
+- **Sem histórico acumulado na extensão:** mantém apenas fila transitória de retry em `GM_getValue` (isolada por prefixo do token) esvaziada automaticamente ao receber `200`/`202`, mais botão discreto de backup JSON em emergência.
+- **Configuração simples (`⚙ Config` no painel `MT`):** botões de 1 clique **Produção (Vercel)** / **Local (localhost)** + campo de Token Pessoal salvos uma única vez.
 
 ---
 
