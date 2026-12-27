@@ -55,6 +55,9 @@
   - `src/lib/pomodoro.ts`, `src/app/api/pomodoro/ultima-questao/route.ts` e `src/components/pomodoro-timer.tsx` acoplado ao `AppShell`: gatilho automático na 1ª questão concluída após os 45 min + notificação interativa em modo Teoria (ou teto 50 min) aguardando resposta para iniciar os 18 min de descanso + `tests/unit/pomodoro.test.ts`.
   - `resetMyHistoryAction` (`src/app/(workspace)/importar/actions.ts`) + `src/components/reset-history-card.tsx` em `/importar` (confirmação `RESETAR`, RLS individual, preservando provas compartilhadas, catálogo, agenda e token).
 
+- [x] **P01 — Backup Local da Base de Dados pelo Admin (`gerador_revisao`):**
+  - `src/lib/admin-backup.ts`, `src/lib/admin-backup-service.ts`, `GET /api/admin/backup` (compactação `.json.gz` nível 6 + paginação sequencial por tabela + SHA-256 + omissão de `collector_token_hash`), `src/components/admin-backup-card.tsx` em `/admin/usuarios`, comando local `npm run admin:backup` (`scripts/backup-admin.mjs` + `scripts/lib/admin-backup-core.mjs` gravando em `backups/`) e `tests/unit/admin-backup.test.ts` (6 testes TDD).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*

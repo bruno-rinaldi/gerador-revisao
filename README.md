@@ -207,9 +207,19 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-
 
 ## 7. Guia do Usuário — Como Usar o Sistema
 
-### 7.1 Gestão de Usuários (Somente Admin — `/admin/usuarios`)
+### 7.1 Gestão de Usuários e Backup da Base (Somente Admin — `/admin/usuarios`)
 1. **Convidar usuário:** informe o e-mail e clique em **Convidar** — o sistema envia o link de definição de senha.
 2. **Excluir usuário:** selecione a conta na lista, clique em **Excluir** e confirme (remove o acesso e todos os dados individuais daquela conta; o Admin não pode excluir a si mesmo).
+3. **Backup local da base (`P01`):**
+   - **Pelo painel web:** clique em **Baixar backup completo (`.json.gz`)** ou **Somente base compartilhada** no card de backup em `/admin/usuarios` (gera snapshot paginado do schema `gerador_revisao` compactado em Gzip com checksum `SHA-256` e sem `collector_token_hash`, respeitando os limites da Vercel e do Supabase).
+   - **Pelo console local (sem limite de payload/timeout da Vercel):** execute no PowerShell com `.env.local` configurado (salva em `backups/`, já ignorada no `.gitignore`):
+
+```powershell
+npm run admin:backup
+# Opcional: compactado (.json.gz) ou somente base compartilhada (catálogo + provas)
+npm run admin:backup -- --gzip
+npm run admin:backup -- --scope=compartilhado --gzip
+```
 
 ### 7.2 Redefinição de Senha (Usuários e Admin)
 - **Qualquer usuário (via Web):** na tela `/login`, clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para cadastrar uma nova senha em `/definir-senha` (também disponível no menu do perfil enquanto autenticado).
@@ -304,7 +314,7 @@ Gerador_de_Revisão/
 │   ├── app/                                   # Páginas, layouts, auth (/login, /auth/confirm, /admin) e /api
 │   ├── components/                            # Componentes React (Tailwind — Google Apps)
 │   └── lib/                                   # Funções puras (parsers, fila, algoritmo, áreas) e cliente Supabase
-├── scripts/                                   # Comandos locais exclusivos de console (ex.: npm run admin:senha)
+├── scripts/                                   # Comandos locais exclusivos de console (npm run admin:senha, npm run admin:backup)
 ├── supabase/
 │   ├── README.md                              # Guia de configuração e aplicação SQL no Supabase
 │   └── migrations/

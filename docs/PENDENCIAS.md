@@ -17,9 +17,8 @@
 
 ## 1. Prioridade Alta — Impacto Direto no Estudo e Segurança Operacional
 
-- [ ] **P01 — Backup da base de dados pelo Admin**
-  - **Objetivo:** permitir que o Admin gere um backup completo e restaurável do schema `gerador_revisao` (tabelas compartilhadas `subtemas_catalogo`, `provas_questoes`, além dos dados administrativos/individuais conforme necessidade de recuperação de desastre), salvo localmente no padrão `AAAA-MM-DD_backup_gerador_revisao.json` (em pasta ignorada pelo `.gitignore`, nunca versionado no Git).
-  - **Forma recomendada (a confirmar na spec):** comando local exclusivo de console (`npm run admin:backup`, análogo a `npm run admin:senha`, usando `SUPABASE_SERVICE_ROLE_KEY` de `.env.local`) e/ou botão de download para o Admin no painel.
+- [x] **P01 — Backup da base de dados pelo Admin** *(Concluído em 2026-12-27 · branch `feat/p01-backup-admin`)*
+  - **Entregue:** botão no painel Admin (`/admin/usuarios` → `GET /api/admin/backup` compactado em `.json.gz` com SHA-256 para respeitar os limites de 4,5 MB da Vercel e paginação sequencial no Supabase Free Tier) **+** comando local de console `npm run admin:backup` (`scripts/backup-admin.mjs`, salvando direto em `backups/AAAA-MM-DD_backup_gerador_revisao.json[.gz]` sem passar pela Vercel, pasta ignorada no `.gitignore`), omitindo `collector_token_hash` por segurança.
 
 - [ ] **P02 — Sincronizar preferências no perfil (PC ↔ celular)**
   - **Objetivo:** persistir em `gerador_revisao.config_estudo_usuario` a **especialidade prestada** (ex.: `Psiquiatria`) e o **tema claro/escuro**, mantendo a mesma experiência entre computador e celular (hoje salvos apenas em `localStorage`).
@@ -49,7 +48,7 @@
 - [ ] **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`)**
   - **Objetivo:** botão em `/importar` para qualquer usuário baixar uma cópia completa das próprias respostas consolidadas e regras de bolso (`AAAA-MM-DD_meu_backup.json`).
 
-- [ ] **P11 — Inclusão de Favicon e Thumbnail (Open Graph) do projeto**
+- [ ] **P11 — Inclusão de Favicon e Thumbnail (Open Graph) do projeto, thumbnail generico para todas as paginas e um thumbnail especifico para o envio de email**
   - **Objetivo:** criar e configurar `favicon` (ícone da aba do navegador + `apple-icon` para atalho no celular) e imagem de `thumbnail` (*Open Graph* / Twitter Card em `src/app/` e `metadata` de `src/app/layout.tsx`) com a identidade visual do **Gerador de Revisão**.
 
 - [ ] **P12 — Retirar botão de opções da Vercel da tela do usuário**

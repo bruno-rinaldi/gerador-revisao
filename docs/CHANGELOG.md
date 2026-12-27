@@ -4,6 +4,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P01 — Backup local da base de dados pelo Admin (botão no painel `.json.gz` + CLI `npm run admin:backup`):**
+  - `src/lib/admin-backup.ts`, `src/lib/admin-backup-service.ts` e `GET /api/admin/backup`: exportação server-only das 10 tabelas do schema `gerador_revisao` (escopos `completo` e `compartilhado`), paginação sequencial por tabela (respeitando limites do Supabase Free Tier), compactação Gzip `.json.gz` (respeitando o limite de 4,5 MB da Vercel Free Tier), checksum `SHA-256` e omissão de `collector_token_hash` em `perfis`.
+  - `src/components/admin-backup-card.tsx` integrado em `/admin/usuarios`.
+  - `scripts/backup-admin.mjs` + `scripts/lib/admin-backup-core.mjs` (`npm run admin:backup`, com `--gzip`, `--scope=compartilhado`, `--out=backups`): gera backup local direto em `backups/` (ignorado no `.gitignore`) sem passar pela Vercel.
+  - Suíte TDD em `tests/unit/admin-backup.test.ts` (6 testes).
 - **Exportação automática do Prompt Socrático ao concluir bloco em Hoje (`/`) (exclusivo Admin):**
   - `src/lib/prompt-socratico.ts` (`gerarArquivoPromptSocratico`), `src/lib/local-folder-export.ts` (File System Access API + `IndexedDB` + resolução automática para `prompts/` + fallback download `.md`) e `src/components/hoje-queue-board.tsx` (botão `Vincular pasta prompts/` + salvamento automático de `AAAA-MM-DD_prompt_<slug>.md` ao concluir bloco com erro teórico), coberto por testes TDD em `tests/unit/etapa-b-fsrs.test.ts`.
 - **Prompt Socrático exclusivo do Admin + `.gitignore` para `sessoes-socraticas/`:**
