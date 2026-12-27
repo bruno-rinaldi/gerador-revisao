@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P03 — Registro de Simulados e Provas na Íntegra (Domingos):**
+  - Migration `supabase/migrations/0008_simulados_usuario.sql` (`gerador_revisao.simulados_usuario` com RLS individual, incluída no backup `P01` — 11 tabelas).
+  - `src/lib/simulados-service.ts`, `src/app/(workspace)/estatisticas/actions.ts`, `src/components/simulados-modal-section.tsx`, `src/lib/estatisticas-service.ts`, `src/components/estatisticas-dashboard.tsx` e `src/components/hoje-queue-board.tsx`: modal **`+ Registrar Simulado`** (banca, ano, nota total, tempo e acertos por Grande Área), integração na curva de **Evolução** (losangos roxos), soma automática no indicador **"Na própria banca"** e atalho **`Registrar Simulado →`** no card de Simulado em **Hoje**. Coberto por TDD em `tests/unit/simulados-p03.test.ts`.
 - **P15 — Paridade 100% entre Fila Prioritária de Hoje (`/`) e Projeção Adaptativa em Agenda (`/agenda`):**
   - `src/lib/hoje-service.ts`, `src/lib/agenda-projection.ts`, `src/lib/agenda-service.ts`, `src/app/(workspace)/actions.ts` e `src/components/hoje-queue-board.tsx`: **Hoje** agora consome diretamente o Dia 0 de `montarProjecao28DiasDeBase` (mesmos estudos novos, revisões marcadas para o dia, folgas e Simulados de Domingo/Dia 1, com conclusão suportada em `agenda_itens_usuario`). Coberto por TDD em `tests/unit/p15-hoje-agenda-paridade.test.ts`.
 - **P01 — Backup local da base de dados pelo Admin (botão no painel `.json.gz` + CLI `npm run admin:backup`):**

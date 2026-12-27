@@ -14,6 +14,7 @@
 6. Execute [migrations/0005_catalogo_contrato_spec009.sql](./migrations/0005_catalogo_contrato_spec009.sql) (adiciona `subtema_secundario`, `aliases`, `ativo` e `updated_at` em `gerador_revisao.subtemas_catalogo` conforme `SPEC-009`).
 7. Execute [migrations/0006_historico_evolucao_usuario.sql](./migrations/0006_historico_evolucao_usuario.sql) (cria `gerador_revisao.historico_evolucao_usuario` com RLS individual para snapshots de evolução).
 8. Execute [migrations/0007_fsrs_e_marcos_agenda.sql](./migrations/0007_fsrs_e_marcos_agenda.sql) (adiciona `estabilidade_dias` e `dificuldade_fsrs` em `progresso_subtema_usuario`, além de `minutos_por_bloco`, `meta_questoes_dia`, `data_inicio_preparacao`, `data_limite_materia_nova` e `descanso_progressivo` em `config_estudo_usuario`).
+9. Execute [migrations/0008_simulados_usuario.sql](./migrations/0008_simulados_usuario.sql) (cria `gerador_revisao.simulados_usuario` com RLS individual para registro de simulados e provas na íntegra — `P03`).
 9. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 10. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos (somente convites do Admin).
 11. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), aponte o link para:

@@ -9,6 +9,10 @@ import {
   listarDiasComErros,
   listarTopicosComErros,
 } from "@/lib/erros-filter";
+import {
+  SimuladosHistoricoList,
+  SimuladosModalButton,
+} from "@/components/simulados-modal-section";
 import type { AnaliseDesempenhoData } from "@/lib/estatisticas-service";
 import {
   ESPECIALIDADES_ACESSO_DIRETO,
@@ -587,27 +591,33 @@ export function EstatisticasDashboard({
         </div>
       </section>
 
-      {/* BLOCO 3: Histórico de Evolução (Acerto Geral × Nota Média Q1) */}
+      {/* BLOCO 3: Histórico de Evolução (Acerto Geral × Nota Média Q1 × Simulados) */}
       <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-medium text-[#202124]">
-              Histórico de Evolução (Acerto Geral × Nota Média Q1)
+              Histórico de Evolução (Acerto Geral × Nota Média Q1 × Simulados)
             </h2>
             <p className="mt-0.5 text-xs text-[#5f6368]">
               Snapshot salvo automaticamente a cada importação/processamento de
-              questões ou manualmente no botão ao lado.
+              questões, manualmente ou ao registrar simulados/provas em papel.
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={snapPending || data.totalRespostas === 0}
-            onClick={handleRegistrarSnapshot}
-            className="rounded-lg bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557b0] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {snapPending ? "Registrando..." : "Registrar Snapshot Hoje"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SimuladosModalButton
+              bancasSugeridas={data.predicoesProvas.map((p) => p.instituicao)}
+              onSaved={(msg) => setSnapMsg({ ok: true, text: msg })}
+            />
+            <button
+              type="button"
+              disabled={snapPending || data.totalRespostas === 0}
+              onClick={handleRegistrarSnapshot}
+              className="rounded-lg bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557b0] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {snapPending ? "Registrando..." : "Registrar Snapshot Hoje"}
+            </button>
+          </div>
         </div>
 
         {snapMsg && (
@@ -622,16 +632,19 @@ export function EstatisticasDashboard({
           </div>
         )}
 
-        {data.evolucaoSnapshots.length === 0 ? (
+        {data.evolucaoSnapshots.length === 0 && data.simulados.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-[#dadce0] bg-[#f8f9fa] p-8 text-center text-sm text-[#5f6368]">
-            Importe questões ou clique em{" "}
-            <strong>Registrar Snapshot Hoje</strong> (após resolver questões)
-            para iniciar sua curva de evolução.
+            Importe questões, clique em <strong>Registrar Snapshot Hoje</strong>{" "}
+            ou use <strong>+ Registrar Simulado</strong> para iniciar sua curva
+            de evolução.
           </div>
         ) : (
           <>
             <div className="mt-4 overflow-x-auto rounded-xl border border-[#dadce0] bg-white p-3">
-              <EvolucaoSvg snapshots={data.evolucaoSnapshots} />
+              <EvolucaoSvg
+                snapshots={data.evolucaoSnapshots}
+                simulados={data.simulados}
+              />
             </div>
             <div className="mt-2.5 flex flex-wrap gap-5 text-xs text-[#5f6368]">
               <span>
@@ -642,7 +655,12 @@ export function EstatisticasDashboard({
                 <strong className="text-[#137333]">━━●━━</strong> Nota Média Q1
                 (%)
               </span>
+              <span>
+                <strong className="text-[#7627bb]">◆</strong> Simulado / Prova
+                na Íntegra (%)
+              </span>
             </div>
+            <SimuladosHistoricoList simulados={data.simulados} />
           </>
         )}
       </section>
@@ -1271,8 +1289,10 @@ function QuadrantesSvg({
 
 function EvolucaoSvg({
   snapshots,
+  simulados,
 }: {
   snapshots: AnaliseDesempenhoData["evolucaoSnapshots"];
+  simulados: AnaliseDesempenhoData["simulados"];
 }) {
   const W = 900;
   const H = 250;
@@ -1283,24 +1303,47 @@ function EvolucaoSvg({
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const xOf = (i: number) =>
-    padL +
-    (snapshots.length === 1
-      ? plotW / 2
-      : (i / (snapshots.length - 1)) * plotW);
+  const datasUnicas = [
+    ...new Set([
+      ...snapshots.map((s) => s.data_snapshot),
+      ...simulados.map((s) => s.data_realizacao),
+    ]),
+  ].sort();
+
+  const indexPorData = new Map(datasUnicas.map((d, i) => [d, i]));
+  const xOfDate = (dateIso: string) => {
+    const idx = indexPorData.get(dateIso) ?? 0;
+    return (
+      padL +
+      (datasUnicas.length <= 1
+        ? plotW / 2
+        : (idx / (datasUnicas.length - 1)) * plotW)
+    );
+  };
   const yOf = (v: number) => padT + plotH - (v / 100) * plotH;
 
   const ptsAcerto = snapshots
-    .map((s, i) => `${xOf(i)},${yOf(s.acerto_geral_pct)}`)
+    .map((s) => `${xOfDate(s.data_snapshot)},${yOf(s.acerto_geral_pct)}`)
     .join(" ");
 
   const q1Points = snapshots
-    .map((s, i) =>
+    .map((s) =>
       s.nota_media_q1_pct !== null
-        ? { x: xOf(i), y: yOf(s.nota_media_q1_pct), val: s.nota_media_q1_pct, data: s.data_snapshot }
+        ? {
+            x: xOfDate(s.data_snapshot),
+            y: yOf(s.nota_media_q1_pct),
+            val: s.nota_media_q1_pct,
+            data: s.data_snapshot,
+          }
         : null,
     )
     .filter((p): p is NonNullable<typeof p> => p !== null);
+
+  const simPoints = simulados.map((s) => ({
+    ...s,
+    x: xOfDate(s.data_realizacao),
+    y: yOf(s.nota_pct),
+  }));
 
   return (
     <svg
@@ -1350,10 +1393,35 @@ function EvolucaoSvg({
         />
       )}
 
-      {snapshots.map((s, i) => {
-        const x = xOf(i);
+      {simPoints.length > 1 && (
+        <polyline
+          fill="none"
+          stroke="#7627bb"
+          strokeWidth="1.8"
+          strokeDasharray="4 3"
+          points={simPoints.map((p) => `${p.x},${p.y}`).join(" ")}
+        />
+      )}
+
+      {datasUnicas.map((dt) => {
+        const dtLabel = `${dt.slice(8, 10)}/${dt.slice(5, 7)}`;
+        return (
+          <text
+            key={`dt-${dt}`}
+            x={xOfDate(dt)}
+            y={H - 10}
+            textAnchor="middle"
+            fontSize="10.5"
+            fill="#5f6368"
+          >
+            {dtLabel}
+          </text>
+        );
+      })}
+
+      {snapshots.map((s) => {
+        const x = xOfDate(s.data_snapshot);
         const y = yOf(s.acerto_geral_pct);
-        const dtLabel = `${s.data_snapshot.slice(8, 10)}/${s.data_snapshot.slice(5, 7)}`;
         return (
           <g key={s.data_snapshot}>
             <circle
@@ -1375,15 +1443,6 @@ function EvolucaoSvg({
               fill="#1a73e8"
             >
               {s.acerto_geral_pct.toFixed(1)}%
-            </text>
-            <text
-              x={x}
-              y={H - 10}
-              textAnchor="middle"
-              fontSize="10.5"
-              fill="#5f6368"
-            >
-              {dtLabel}
             </text>
           </g>
         );
@@ -1410,6 +1469,29 @@ function EvolucaoSvg({
             fill="#137333"
           >
             {p.val.toFixed(1)}%
+          </text>
+        </g>
+      ))}
+
+      {simPoints.map((s) => (
+        <g key={`sim-${s.id}`}>
+          <polygon
+            points={`${s.x},${s.y - 6.5} ${s.x + 6.5},${s.y} ${s.x},${s.y + 6.5} ${s.x - 6.5},${s.y}`}
+            fill="#7627bb"
+            stroke="#fff"
+            strokeWidth="1.8"
+          >
+            <title>{`${s.data_realizacao} — Simulado ${s.banca}${s.ano ? ` ${s.ano}` : ""}: ${s.nota_pct.toFixed(1)}% (${s.total_acertos}/${s.total_questoes})`}</title>
+          </polygon>
+          <text
+            x={s.x}
+            y={s.y - 10}
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="700"
+            fill="#7627bb"
+          >
+            {s.nota_pct.toFixed(1)}%
           </text>
         </g>
       ))}
