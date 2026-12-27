@@ -49,6 +49,22 @@
 - [ ] **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`)**
   - **Objetivo:** botão em `/importar` para qualquer usuário baixar uma cópia completa das próprias respostas consolidadas e regras de bolso (`AAAA-MM-DD_meu_backup.json`).
 
+- [ ] **P11 — Inclusão de Favicon e Thumbnail (Open Graph) do projeto**
+  - **Objetivo:** criar e configurar `favicon` (ícone da aba do navegador + `apple-icon` para atalho no celular) e imagem de `thumbnail` (*Open Graph* / Twitter Card em `src/app/` e `metadata` de `src/app/layout.tsx`) com a identidade visual do **Gerador de Revisão**.
+
+- [ ] **P12 — Retirar botão de opções da Vercel da tela do usuário**
+  - **Objetivo:** remover o botão/barra flutuante da plataforma da tela do usuário final:
+    - **Produção / Preview (Vercel Toolbar):** desativar no painel da Vercel (*Project Settings → General → Vercel Toolbar → Off* em *Production* e *Pre-Production* + redeploy), pois a Vercel não permite desabilitar a Toolbar via `vercel.json` ou CLI.
+    - **Ambiente local (`npm run dev`, opcional):** caso o botão visto localmente seja o indicador `N` do Next.js no canto inferior esquerdo, adicionar `devIndicators: false` em `next.config.ts`.
+
+- [ ] **P13 — Sincronização das sessões socráticas com `/regras` + Alerta de Reincidência no cronograma (exclusivo Admin)**
+  - **Objetivo:** fechar o ciclo entre as conversas socráticas salvas e o app:
+    - **Importar Regras de Bolso em lote:** ler as seções `## 4. Regra de Bolso` dos arquivos `.md` de `sessoes-socraticas/conversas/` e subir direto para `/regras` sem copiar manualmente.
+    - **Sinal de "Ponto Cego Crônico" na Agenda/FSRS:** se o mesmo subtema gerar 2 ou mais sessões socráticas (ou tiver travamento / 2 erros seguidos), agendar automaticamente uma bateria curta de confirmação em **+48h/+72h** e sinalizar em **Hoje (`/`)** *"Base teórica reincidente — revisar diretriz antes de insistir em novas questões"*.
+
+- [ ] **P14 — Medição de "Antes × Depois" (ROI das sessões socráticas) em `/estatisticas` (exclusivo Admin)**
+  - **Objetivo:** cruzar a data de cada sessão socrática registrada com a taxa de acerto nas questões do mesmo subtema **antes vs. depois** da sessão, evidenciando objetivamente quais pontos cegos foram sanados e quais voltaram a cair.
+
 ---
 
 ## 3. Prioridade Baixa — Infraestrutura Opcional
@@ -65,3 +81,5 @@
 - [x] **Reprojeção dinâmica da Agenda + Filtro de IDs de Erros por Dia e Tópico** (`e705039`).
 - [x] **Notas de corte históricas (2024–2026) + seletor de especialidade (Psiquiatria + 12 Acesso Direto)** (`571a990`).
 - [x] **Pomodoro Inteligente (`45–50/18`), botão seguro de Reset de Histórico e Tema Claro/Escuro** (`934adf4`).
+- [x] **Prompt Socrático exclusivo do Admin + caminho completo dos temas até o último nível + rigor acadêmico Brasil × Internacional + `.gitignore` de `sessoes-socraticas/`** (PR #1 · `b2f6b52` · 2026-12-27).
+- [x] **Exportação automática do Prompt Socrático em `sessoes-socraticas/prompts/` ao concluir bloco com erro teórico em Hoje (`/`) (exclusivo Admin)** (PR #2 · `2d595b9` · 2026-12-27).

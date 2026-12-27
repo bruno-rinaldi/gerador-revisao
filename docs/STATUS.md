@@ -2,7 +2,7 @@
 
 > **Última atualização:** 2026-12-27  
 > **Versão atual:** **`v1.0.0` (Primeira Versão Estável em Produção — `https://gerador-revisao.vercel.app`)**  
-> **Governança pós-`v1.0.0`:** a branch `main` permanece estável; todas as novas melhorias de [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P10`) devem ser desenvolvidas em **branches dedicadas** e integradas via **Pull Request (PR)**.
+> **Governança pós-`v1.0.0`:** a branch `main` permanece estável; todas as novas melhorias de [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P14`) devem ser desenvolvidas em **branches dedicadas** e integradas via **Pull Request (PR)**.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.
@@ -62,7 +62,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01` Backup da base de dados pelo Admin até `P10`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01` Backup da base de dados pelo Admin até `P14`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.
