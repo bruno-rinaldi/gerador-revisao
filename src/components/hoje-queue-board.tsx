@@ -316,8 +316,8 @@ export function HojeQueueBoard({
               Fila Prioritária de Hoje
             </h2>
             <p className="mt-0.5 text-xs text-[#5f6368]">
-              Ordenada por 45% Incidência · 35% Fraqueza · 20% Atraso, limitada
-              ao seu tempo disponível (sem bola de neve).
+              Espelha exatamente os blocos do dia atual na Projeção Adaptativa
+              da Agenda (revisões marcadas, estudos novos e simulados).
             </p>
           </div>
 
@@ -412,10 +412,16 @@ export function HojeQueueBoard({
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           bloco.tipo === "revisao"
                             ? "bg-[#fce8e6] text-[#c5221f]"
-                            : "bg-[#e8f0fe] text-[#1a73e8]"
+                            : bloco.tipo === "simulado"
+                              ? "bg-[#f3e8fd] text-[#6a1b9a]"
+                              : "bg-[#e8f0fe] text-[#1a73e8]"
                         }`}
                       >
-                        {bloco.tipo === "revisao" ? "Revisão" : "Estudo novo"}
+                        {bloco.tipo === "revisao"
+                          ? "Revisão"
+                          : bloco.tipo === "simulado"
+                            ? "Simulado"
+                            : "Estudo novo"}
                       </span>
 
                       {bloco.score !== null && (

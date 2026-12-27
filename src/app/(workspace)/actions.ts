@@ -6,13 +6,13 @@ import { concluirBlocoHoje } from "@/lib/hoje-service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function concluirBlocoHojeAction(input: {
-  subtemaId: string;
-  tipo: "revisao" | "estudo_novo";
+  subtemaId: string | null;
+  tipo: "revisao" | "estudo_novo" | "simulado";
   minutosEstimados: number;
 }): Promise<{ ok: boolean; error?: string }> {
   const user = await requireUser();
 
-  if (!input.subtemaId) {
+  if (input.tipo !== "simulado" && !input.subtemaId) {
     return { ok: false, error: "Subtema inválido." };
   }
 

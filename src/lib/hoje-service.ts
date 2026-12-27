@@ -5,7 +5,6 @@ import {
   calcularEstadoFsrs,
   calcularIncidenciaPonderada,
   calcularIntervaloAlvo,
-  montarFilaHoje,
   ordenarAgendaBase,
   sugerirDivisaoRevisao,
   type AvaliacaoSubtemaResult,
@@ -14,6 +13,13 @@ import {
   type ProvaAlvoConfig,
   type TentativaAlgoritmo,
 } from "@/lib/algoritmo";
+import {
+  DEFAULT_AGENDA_FIXA,
+  montarProjecao28DiasDeBase,
+  type BaseProjecao28Dias,
+  type EstudoNovoProjetavelItem,
+  type RevisaoProjetavelItem,
+} from "@/lib/agenda-projection";
 import {
   carregarCatalogoBanco,
   vincularSubtemaEstrito,
@@ -76,8 +82,9 @@ export interface ConfigEstudoHoje {
   descansoProgressivo?: boolean;
 }
 
-export interface BlocoFilaHojeView extends ItemFilaHoje {
-  subtemaId: string;
+export interface BlocoFilaHojeView extends Omit<ItemFilaHoje, "tipo"> {
+  tipo: "revisao" | "estudo_novo" | "simulado";
+  subtemaId: string | null;
   grandeArea: string;
   blocoTema: string;
   concluidoHoje: boolean;
@@ -111,7 +118,6 @@ export interface ResumoPainelHoje {
 }
 
 const WEEKDAY_KEYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
-const DEFAULT_MINUTOS_DIA = 120;
 
 export function getHojeIso(now = new Date()): string {
   const y = now.getFullYear();
@@ -140,17 +146,17 @@ export function extrairMinutosDia(
   agendaFixa: Record<string, number> | null | undefined,
   hojeIso: string,
 ): number {
-  if (!agendaFixa || Object.keys(agendaFixa).length === 0) {
-    return DEFAULT_MINUTOS_DIA;
-  }
-
   const dt = new Date(`${hojeIso}T12:00:00Z`);
   const key = WEEKDAY_KEYS[dt.getUTCDay()];
-  const raw = agendaFixa[key];
+  const mapa =
+    agendaFixa && Object.keys(agendaFixa).length > 0
+      ? agendaFixa
+      : DEFAULT_AGENDA_FIXA;
+  const raw = mapa[key];
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
     return Math.round(raw);
   }
-  return DEFAULT_MINUTOS_DIA;
+  return DEFAULT_AGENDA_FIXA[key] ?? 180;
 }
 
 function calcularHorasSemanais(agendaFixa: Record<string, number>): number | null {
@@ -402,15 +408,85 @@ export function montarResumoHoje(params: {
       ? `Divisão personalizada: ${pctRevisao}% revisão / ${100 - pctRevisao}% novo (${sugestao.justificativa})`
       : sugestao.justificativa;
 
-  const itens = montarFilaHoje({
-    revisoesAvaliadas,
-    agendaBaseOrdenada,
-    minutosDisponiveisHoje: minutosHoje,
+  // 6. Fonte única de verdade (P15): deriva a fila de Hoje do Dia 0 da Projeção Adaptativa
+  const agendaFixaEfetiva =
+    params.config.agendaFixa && Object.keys(params.config.agendaFixa).length > 0
+      ? params.config.agendaFixa
+      : DEFAULT_AGENDA_FIXA;
+
+  const revisoesProjetaveis: RevisaoProjetavelItem[] = revisoesAvaliadas
+    .filter((aval) => aval.estado === "elegivel")
+    .map((aval): RevisaoProjetavelItem | null => {
+      const sub = bySlug.get(aval.subtemaSlug);
+      if (!sub) return null;
+      return {
+        subtemaId: sub.id,
+        subtemaSlug: sub.slug,
+        subtemaNome: sub.subtema,
+        temaCentral: limparNumeralTemaCentral(sub.bloco_tema),
+        grandeArea: sub.grande_area,
+        score: aval.score,
+        disponivelOffset: 0,
+        prioridadeOrdenacao: aval.score,
+        justificativaAgenda: aval.justificativa,
+      };
+    })
+    .filter((x): x is RevisaoProjetavelItem => x !== null);
+
+  const novosProjetaveis: EstudoNovoProjetavelItem[] = agendaBaseOrdenada
+    .map((n): EstudoNovoProjetavelItem | null => {
+      const sub = bySlug.get(n.slug);
+      if (!sub) return null;
+      return {
+        subtemaId: sub.id,
+        subtemaSlug: sub.slug,
+        subtemaNome: sub.subtema,
+        temaCentral: limparNumeralTemaCentral(sub.bloco_tema),
+        grandeArea: sub.grande_area,
+        nivelComplexidade: sub.nivel_complexidade,
+      };
+    })
+    .filter((x): x is EstudoNovoProjetavelItem => x !== null);
+
+  const baseProjecao: BaseProjecao28Dias = {
+    inicioIso: params.hojeIso,
+    revisoes: revisoesProjetaveis,
+    novos: novosProjetaveis,
+  };
+
+  const diaHoje = montarProjecao28DiasDeBase({
+    base: baseProjecao,
+    agendaFixa: agendaFixaEfetiva,
     pctRevisao,
     minutosPorBloco,
-  });
+    dataInicioPreparacao: params.config.dataInicioPreparacao,
+    dataLimiteMateriaNova: params.config.dataLimiteMateriaNova,
+  })[0];
 
-  const filaHoje: BlocoFilaHojeView[] = itens.map((item) => {
+  const filaHoje: BlocoFilaHojeView[] = (diaHoje?.blocos ?? []).map((item) => {
+    if (item.tipo === "simulado") {
+      return {
+        tipo: "simulado",
+        subtemaId: null,
+        subtemaSlug: item.subtemaSlug,
+        subtemaNome: item.subtemaNome,
+        grandeArea: item.grandeArea,
+        blocoTema: item.temaCentral,
+        score: null,
+        minutosEstimados: item.minutos,
+        justificativa: item.justificativa,
+        concluidoHoje:
+          params.concluidosHojeSlugs.has("simulado") ||
+          params.concluidosHojeSlugs.has(item.subtemaSlug),
+        errosIds: [],
+        caminhosErrosTeoricos: [],
+        temErroTeorico: false,
+        motivoDominante: null,
+        alertaExecucao: false,
+        alertaTeoria: false,
+      };
+    }
+
     const sub = bySlug.get(item.subtemaSlug)!;
     const aval = avaliacaoPorSlug.get(item.subtemaSlug);
     const errosIds = errosIdsPorSubtemaId.get(sub.id) ?? [];
@@ -429,10 +505,15 @@ export function montarResumoHoje(params: {
       : null;
 
     return {
-      ...item,
+      tipo: item.tipo,
       subtemaId: sub.id,
+      subtemaSlug: item.subtemaSlug,
+      subtemaNome: item.subtemaNome,
       grandeArea: sub.grande_area,
       blocoTema: limparNumeralTemaCentral(sub.bloco_tema),
+      score: item.score,
+      minutosEstimados: item.minutos,
+      justificativa: item.justificativa,
       concluidoHoje: params.concluidosHojeSlugs.has(item.subtemaSlug),
       errosIds,
       caminhosErrosTeoricos,
@@ -521,7 +602,7 @@ export async function carregarPainelHoje(
     ),
     db
       .from("agenda_itens_usuario")
-      .select("subtema_id, concluido")
+      .select("subtema_id, tipo, concluido")
       .eq("user_id", userId)
       .eq("data_agendada", hojeIso)
       .eq("concluido", true),
@@ -593,6 +674,9 @@ export async function carregarPainelHoje(
 
   const concluidosHojeSlugs = new Set<string>();
   for (const row of agendaHojeRows ?? []) {
+    if (row.tipo === "simulado") {
+      concluidosHojeSlugs.add("simulado");
+    }
     if (row.subtema_id) {
       const slug = idToSlug.get(String(row.subtema_id));
       if (slug) concluidosHojeSlugs.add(slug);
@@ -621,13 +705,48 @@ export async function concluirBlocoHoje(
   db: ServerDb,
   userId: string,
   params: {
-    subtemaId: string;
-    tipo: "revisao" | "estudo_novo";
+    subtemaId: string | null;
+    tipo: "revisao" | "estudo_novo" | "simulado";
     minutosEstimados: number;
     hojeIso?: string;
   },
 ): Promise<void> {
   const hojeIso = params.hojeIso ?? getHojeIso();
+
+  if (params.tipo === "simulado" || !params.subtemaId) {
+    const { data: existingSimulado } = await db
+      .from("agenda_itens_usuario")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("tipo", "simulado")
+      .eq("data_agendada", hojeIso)
+      .maybeSingle();
+
+    if (existingSimulado?.id) {
+      await db
+        .from("agenda_itens_usuario")
+        .update({
+          concluido: true,
+          concluido_em: new Date().toISOString(),
+        })
+        .eq("id", existingSimulado.id)
+        .eq("user_id", userId);
+    } else {
+      const { error: insertErr } = await db.from("agenda_itens_usuario").insert({
+        user_id: userId,
+        subtema_id: null,
+        data_agendada: hojeIso,
+        tipo: "simulado",
+        minutos_estimados: params.minutosEstimados,
+        concluido: true,
+        concluido_em: new Date().toISOString(),
+      });
+      if (insertErr) {
+        throw new Error(`Falha ao registrar simulado concluído: ${insertErr.message}`);
+      }
+    }
+    return;
+  }
 
   // 1. Verifica se já existe registro hoje para evitar duplicar
   const { data: existingAgenda } = await db

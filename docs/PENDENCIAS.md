@@ -20,11 +20,8 @@
 - [x] **P01 — Backup da base de dados pelo Admin** *(Concluído em 2026-12-27 · branch `feat/p01-backup-admin`)*
   - **Entregue:** botão no painel Admin (`/admin/usuarios` → `GET /api/admin/backup` compactado em `.json.gz` com SHA-256 para respeitar os limites de 4,5 MB da Vercel e paginação sequencial no Supabase Free Tier) **+** comando local de console `npm run admin:backup` (`scripts/backup-admin.mjs`, salvando direto em `backups/AAAA-MM-DD_backup_gerador_revisao.json[.gz]` sem passar pela Vercel, pasta ignorada no `.gitignore`), omitindo `collector_token_hash` por segurança.
 
-- [ ] **P02 — Sincronizar preferências no perfil (PC ↔ celular)**
-  - **Objetivo:** persistir em `gerador_revisao.config_estudo_usuario` a **especialidade prestada** (ex.: `Psiquiatria`) e o **tema claro/escuro**, mantendo a mesma experiência entre computador e celular (hoje salvos apenas em `localStorage`).
-
 - [ ] **P03 — Registro de Simulados e Provas na Íntegra (Domingos)**
-  - **Objetivo:** tela/modal leve para lançar resultados de simulados/provas feitos em papel (banca, ano, acertos por Grande Área, nota total e tempo gasto), integrando esses resultados à curva de **Evolução** e ao indicador *"Na própria banca"* em `/estatisticas`.
+  - **Objetivo:** tela/modal leve para lançar resultados de simulados/provas feitos em papel (banca, ano, acertos por Grande Área, nota total e tempo gasto), integrando esses resultados à curva de **Evolução** e ao indicador *"Na própria banca"* em `/estatisticas`. Na agenda e em fila prioritária em hoje (após P15) os simulados e prova antiga devem constar como "SIMULADO" no lugar de "GRANDE AREA"
 
 - [ ] **P04 — Meta diária de questões ao vivo em Hoje (`/`)**
   - **Objetivo:** exibir no KPI principal de **Hoje** quantas questões já foram consolidadas **hoje** frente à meta diária configurada (ex.: `34 / 50 q hoje`), com barra de progresso independente da meta de blocos.
@@ -63,6 +60,10 @@
 
 - [ ] **P14 — Medição de "Antes × Depois" (ROI das sessões socráticas) em `/estatisticas` (exclusivo Admin)**
   - **Objetivo:** cruzar a data de cada sessão socrática registrada com a taxa de acerto nas questões do mesmo subtema **antes vs. depois** da sessão, evidenciando objetivamente quais pontos cegos foram sanados e quais voltaram a cair.
+
+- [x] **P15 — Ajustar Fila Prioritária em Hoje** *(Concluído em 2026-12-27 · branch `feat/p15-hoje-projecao-agenda`)*
+  - **Entregue:** `montarResumoHoje` (`src/lib/hoje-service.ts`) passou a derivar `filaHoje` diretamente do Dia 0 de `montarProjecao28DiasDeBase` (`src/lib/agenda-projection.ts`), garantindo paridade 100% entre **Hoje (`/`)** e a **Projeção Adaptativa em Agenda (`/agenda`)** (revisões marcadas para o dia, estudos novos, dias de folga e Simulados de Domingo/Dia 1 com conclusão suportada).
+  
 
 ---
 
