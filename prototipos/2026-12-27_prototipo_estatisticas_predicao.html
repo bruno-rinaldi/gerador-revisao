@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protótipo — Análise de Desempenho &amp; Predição (/estatisticas)</title>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #dadce0;
+      --hover: #f1f3f4;
+      --text: #202124;
+      --muted: #5f6368;
+      --blue: #1a73e8;
+      --blue-bg: #e8f0fe;
+      --green: #137333;
+      --green-bg: #e6f4ea;
+      --amber: #b06000;
+      --amber-bg: #fef7e0;
+      --red: #c5221f;
+      --red-bg: #fce8e6;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--blue-bg); color: var(--blue);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .pill-status {
+      background: var(--amber-bg); color: var(--amber);
+      border: 1px solid #fdd663; border-radius: 999px;
+      padding: 5px 12px; font-size: 11.5px; font-weight: 600;
+    }
+
+    main {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); }
+    .sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .seg-btn.active {
+      background: var(--blue-bg);
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:hover { background: var(--hover); }
+    .btn-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1557b0; }
+
+    /* 6 Grandes Áreas em CAIXA ALTA (SPEC-009) */
+    .ga-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2.5px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .ga-clinica    { background: #e8f0fe; color: #174ea6; border-color: #aecbfa; }
+    .ga-cirurgia   { background: #fce8e6; color: #a50e0e; border-color: #f6aea9; }
+    .ga-go         { background: #fce4ec; color: #ad1457; border-color: #f48fb1; }
+    .ga-pediatria  { background: #e6f4ea; color: #137333; border-color: #a8dab5; }
+    .ga-preventiva { background: #fef7e0; color: #b06000; border-color: #fdd663; }
+    .ga-outros     { background: #f3e8fd; color: #6a1b9a; border-color: #d7aefb; }
+
+    /* BLOCO 1: Barras expansíveis */
+    .scale-row {
+      display: grid;
+      grid-template-columns: 270px 1fr 125px;
+      gap: 12px;
+      align-items: center;
+      padding: 6px 10px;
+      font-size: 10.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .scale-row.bottom .scale-ticks {
+      border-bottom: none;
+      border-top: 1px solid var(--border);
+      padding-bottom: 0;
+      padding-top: 4px;
+    }
+
+    .perf-row {
+      display: grid;
+      grid-template-columns: 270px 1fr 125px;
+      gap: 12px;
+      align-items: center;
+      padding: 9px 10px;
+      border-bottom: 1px solid #f1f3f4;
+      transition: background 0.12s;
+    }
+    .perf-row:hover { background: #fafbfc; }
+    .perf-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .exp-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .exp-btn:hover { background: var(--blue-bg); color: var(--blue); border-color: #aecbfa; }
+    .exp-spacer { width: 22px; flex-shrink: 0; }
+    .perf-name {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .perf-track {
+      position: relative;
+      height: 18px;
+      background: #f1f3f4;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .perf-cut65 {
+      position: absolute;
+      left: 65%;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: rgba(32, 33, 36, 0.25);
+      z-index: 2;
+    }
+    .perf-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.25s ease;
+    }
+    .perf-val {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* BLOCO 2: Matriz de Quadrantes */
+    .quad-layout {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .quad-layout { grid-template-columns: 1fr; }
+      .scale-row, .perf-row { grid-template-columns: 190px 1fr 110px; }
+    }
+
+    .svg-box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+      padding: 12px;
+      overflow-x: auto;
+    }
+
+    .legend-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 365px;
+      overflow-y: auto;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.12s ease;
+    }
+    .legend-item:hover, .legend-item.highlight {
+      border-color: var(--blue);
+      background: var(--blue-bg);
+    }
+    .dot-letter {
+      width: 22px; height: 22px; border-radius: 999px;
+      color: #fff; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* BLOCO 4: Predição 12 Provas */
+    .exams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .exam-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s;
+    }
+    .exam-card:hover { border-color: #aecbfa; }
+    .exam-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .exam-title { font-size: 15px; font-weight: 700; margin: 0; }
+    .exam-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .exam-score {
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .exam-subline {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid #eceff1;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .gargalos-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin: 2px 0 4px;
+    }
+    .gargalos-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .gargalos-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge-q {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .q1 { background: var(--blue-bg); color: var(--blue); }
+    .q2 { background: #f3e8fd; color: #6a1b9a; }
+    .q3 { background: var(--hover); color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">GR</div>
+      <div>
+        <h1>Protótipo — Análise de Desempenho &amp; Predição (<code>/estatisticas</code>)</h1>
+        <p>4 blocos baseados na referência (excluindo "53 Temas Centrais") · Estilo Google Apps + cores SPEC-009</p>
+      </div>
+    </div>
+    <span class="pill-status">SOMENTE PROTÓTIPO · BANCO E APP INTACTOS</span>
+  </header>
+
+  <main>
+    <!-- BLOCO 1: Relatório de Desempenho por Matéria e Subdivisões -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>1. Relatório de Desempenho por Matéria e Subdivisões</h2>
+          <p class="sub">Clique no botão <strong>+</strong> de qualquer Grande Área ou subdivisão para abrir o caminho real das suas questões (<code>tema_path</code>).</p>
+        </div>
+        <div class="controls">
+          <div class="seg-group" role="group" aria-label="Modo de visualização">
+            <button id="btn-mode-pct" class="seg-btn active" type="button">Percentual de acertos</button>
+            <button id="btn-mode-tot" class="seg-btn" type="button">Total de questões</button>
+          </div>
+          <button id="btn-expand-all" class="btn" type="button">Expandir Tudo</button>
+          <button id="btn-collapse-all" class="btn" type="button">Recolher Tudo</button>
+        </div>
+      </div>
+
+      <div id="perf-scale-top" class="scale-row"></div>
+      <div id="perf-tree"></div>
+      <div id="perf-scale-bottom" class="scale-row bottom"></div>
+    </section>
+
+    <!-- BLOCO 2: Matriz de Quadrantes — Desempenho × Volume (Corte em 65%) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>2. Matriz de Quadrantes — Desempenho × Volume (Corte em 65%)</h2>
+          <p class="sub">Eixo horizontal de acertos cortado em <strong>65%</strong> e eixo vertical em <strong>500 questões</strong> (Q1 a Q4).</p>
+        </div>
+        <div class="controls">
+          <div class="seg-group" role="group" aria-label="Agrupamento da matriz">
+            <button id="btn-grp-areas" class="seg-btn active" type="button">Agrupar por Grandes Áreas</button>
+            <button id="btn-grp-temas" class="seg-btn" type="button">Agrupar por Temas Centrais (com questões)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="quad-layout">
+        <div class="svg-box">
+          <svg id="svg-quadrantes" viewBox="0 0 680 390" width="100%" height="auto" role="img" aria-label="Matriz de Quadrantes"></svg>
+        </div>
+        <div>
+          <p style="margin:0 0 8px;font-size:11.5px;font-weight:600;color:#5f6368;text-transform:uppercase;letter-spacing:0.03em;">Legenda Interativa</p>
+          <ul id="quad-legend" class="legend-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- BLOCO 3: Histórico de Evolução (Acerto Geral × Nota Média Q1) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>3. Histórico de Evolução (Acerto Geral × Nota Média Q1)</h2>
+          <p class="sub">Snapshot salvo automaticamente a cada importação/processamento de fila ou manualmente abaixo.</p>
+        </div>
+        <div class="controls">
+          <button id="btn-add-snapshot" class="btn btn-primary" type="button">Registrar Snapshot Hoje</button>
+        </div>
+      </div>
+
+      <div class="svg-box">
+        <svg id="svg-evolucao" viewBox="0 0 920 260" width="100%" height="auto" role="img" aria-label="Histórico de Evolução"></svg>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:12px;color:#5f6368;">
+        <span><strong style="color:#1a73e8;">━━●━━</strong> Acerto Geral (%)</span>
+        <span><strong style="color:#137333;">━━●━━</strong> Nota Média Provas Principais (Q1 %)</span>
+        <span id="snap-feedback" style="color:#137333;font-weight:600;"></span>
+      </div>
+    </section>
+
+    <!-- BLOCO 4: Predição de Desempenho nas 12 Provas -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>4. Predição de Desempenho nas 12 Provas</h2>
+          <p class="sub">Cruza seu desempenho real por tema, a incidência específica de cada banca (CSVs compartilhados) e o perfil de dificuldade.</p>
+        </div>
+        <div class="controls">
+          <div class="seg-group" role="group" aria-label="Filtro de grupo de provas">
+            <button class="seg-btn active" data-tier="todas" type="button">Todas (12)</button>
+            <button class="seg-btn" data-tier="Q1" type="button">Q1 · Peso 4</button>
+            <button class="seg-btn" data-tier="Q2" type="button">Q2 · Peso 3</button>
+            <button class="seg-btn" data-tier="Q3" type="button">Q3 · Peso 2</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="exams-grid" class="exams-grid"></div>
+    </section>
+  </main>
+
+  <script>
+    // ---------------- DADOS SIMULADOS REALISTAS ----------------
+    const GA_CLASS = {
+      "Clínica Médica": "ga-clinica",
+      "Cirurgia": "ga-cirurgia",
+      "Ginecologia e Obstetrícia": "ga-go",
+      "Pediatria": "ga-pediatria",
+      "Medicina Preventiva": "ga-preventiva",
+      "Outros": "ga-outros",
+    };
+
+    const GA_HEX = {
+      "Clínica Médica": "#1a73e8",
+      "Cirurgia": "#d93025",
+      "Ginecologia e Obstetrícia": "#c2185b",
+      "Pediatria": "#1e8e3e",
+      "Medicina Preventiva": "#e37400",
+      "Outros": "#7627bb",
+    };
+
+    const TREE_DATA = [
+      {
+        id: "clm", nome: "Clínica Médica", isRoot: true, acertos: 365, total: 540,
+        filhos: [
+          {
+            id: "clm-cardio", nome: "Cardiologia", acertos: 112, total: 155,
+            filhos: [
+              { id: "clm-cardio-has", nome: "Hipertensão Arterial Sistêmica", acertos: 52, total: 68, filhos: [] },
+              { id: "clm-cardio-ic", nome: "Insuficiência Cardíaca", acertos: 36, total: 52, filhos: [] },
+              { id: "clm-cardio-sca", nome: "SCASSST", acertos: 24, total: 35, filhos: [] },
+            ],
+          },
+          {
+            id: "clm-pneumo", nome: "Pneumologia", acertos: 46, total: 88,
+            filhos: [
+              { id: "clm-pneumo-tep", nome: "Tromboembolismo Pulmonar (TEP)", acertos: 19, total: 38, filhos: [] },
+              { id: "clm-pneumo-dpoc", nome: "DPOC e Asma", acertos: 27, total: 50, filhos: [] },
+            ],
+          },
+          { id: "clm-gastro", nome: "Gastroenterologia", acertos: 102, total: 145, filhos: [] },
+          { id: "clm-infecto", nome: "Infectologia", acertos: 105, total: 152, filhos: [] },
+        ],
+      },
+      {
+        id: "cir", nome: "Cirurgia", isRoot: true, acertos: 268, total: 515,
+        filhos: [
+          {
+            id: "cir-abd", nome: "Abdome Agudo", acertos: 108, total: 175,
+            filhos: [
+              { id: "cir-abd-apend", nome: "Abdome Agudo Inflamatório", acertos: 64, total: 96, filhos: [] },
+              { id: "cir-abd-obst", nome: "Abdome Agudo Obstrutivo", acertos: 44, total: 79, filhos: [] },
+            ],
+          },
+          { id: "cir-trauma", nome: "Trauma", acertos: 84, total: 170, filhos: [] },
+          { id: "cir-gerais", nome: "Temas Gerais em Cirurgia", acertos: 76, total: 170, filhos: [] },
+        ],
+      },
+      {
+        id: "go", nome: "Ginecologia e Obstetrícia", isRoot: true, acertos: 256, total: 360,
+        filhos: [
+          {
+            id: "go-gin", nome: "Ginecologia", acertos: 132, total: 185,
+            filhos: [
+              { id: "go-gin-sua", nome: "Sangramento Uterino Anormal", acertos: 48, total: 64, filhos: [] },
+              { id: "go-gin-colo", nome: "Rastreamento de Câncer de Colo de Útero", acertos: 52, total: 68, filhos: [] },
+            ],
+          },
+          { id: "go-obs", nome: "Obstetrícia", acertos: 124, total: 175, filhos: [] },
+        ],
+      },
+      {
+        id: "ped", nome: "Pediatria", isRoot: true, acertos: 194, total: 330,
+        filhos: [
+          { id: "ped-neo", nome: "Neonatologia", acertos: 68, total: 102, filhos: [] },
+          { id: "ped-pneumo", nome: "Pneumopediatria", acertos: 54, total: 116, filhos: [] },
+          { id: "ped-imun", nome: "Imunizações", acertos: 72, total: 112, filhos: [] },
+        ],
+      },
+      {
+        id: "prev", nome: "Medicina Preventiva", isRoot: true, acertos: 234, total: 295,
+        filhos: [
+          { id: "prev-sus", nome: "SUS", acertos: 82, total: 118, filhos: [] },
+          { id: "prev-vig", nome: "Vigilância e Prevenção", acertos: 84, total: 96, filhos: [] },
+          { id: "prev-epi", nome: "Epidemiologia", acertos: 68, total: 81, filhos: [] },
+        ],
+      },
+      {
+        id: "out", nome: "Outros", isRoot: true, acertos: 68, total: 120,
+        filhos: [
+          { id: "out-psiq", nome: "Psiquiatria", acertos: 42, total: 68, filhos: [] },
+          { id: "out-orto", nome: "Ortopedia", acertos: 14, total: 28, filhos: [] },
+          { id: "out-oftalmo", nome: "Oftalmologia", acertos: 12, total: 24, filhos: [] },
+        ],
+      },
+    ];
+
+    const TEMAS_CENTRAIS_POINTS = [
+      { nome: "CARDIOLOGIA", area: "Clínica Médica", acertos: 112, total: 155 },
+      { nome: "PNEUMOLOGIA", area: "Clínica Médica", acertos: 46, total: 88 },
+      { nome: "ABDOME AGUDO", area: "Cirurgia", acertos: 108, total: 175 },
+      { nome: "TRAUMA", area: "Cirurgia", acertos: 84, total: 170 },
+      { nome: "GINECOLOGIA GERAL", area: "Ginecologia e Obstetrícia", acertos: 132, total: 185 },
+      { nome: "PRÉ-NATAL", area: "Ginecologia e Obstetrícia", acertos: 124, total: 175 },
+      { nome: "IMUNIZAÇÕES", area: "Pediatria", acertos: 72, total: 112 },
+      { nome: "SUS", area: "Medicina Preventiva", acertos: 82, total: 118 },
+      { nome: "VIGILÂNCIA E PREVENÇÃO", area: "Medicina Preventiva", acertos: 84, total: 96 },
+      { nome: "PSIQUIATRIA", area: "Outros", acertos: 42, total: 68 },
+    ];
+
+    const SNAPSHOTS = [
+      { data: "01/11", acerto: 54.2, notaQ1: 51.8 },
+      { data: "15/11", acerto: 58.6, notaQ1: 56.1 },
+      { data: "01/12", acerto: 62.4, notaQ1: 60.5 },
+      { data: "15/12", acerto: 64.9, notaQ1: 63.2 },
+      { data: "26/12", acerto: 66.8, notaQ1: 65.4 },
+    ];
+
+    const EXAMS_12 = [
+      {
+        nome: "IPSEMG", tier: "Q1", peso: 4, perfil: "Moderada-Alta", nota: 66.2, margem: 4.9, cobertura: 61.4, confianca: "Moderada",
+        naBanca: { pct: 64.3, acertos: 9, total: 14 },
+        gargalos: [
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 6.4 },
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 4.8 },
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 4.6 },
+        ],
+      },
+      {
+        nome: "PSU-MG", tier: "Q1", peso: 4, perfil: "Alta (Clínica/Casos)", nota: 65.1, margem: 4.6, cobertura: 64.2, confianca: "Alta",
+        naBanca: { pct: 70.0, acertos: 14, total: 20 },
+        gargalos: [
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 5.9 },
+          { tema: "PNEUMOPEDIATRIA", pct: 46.6, q: 116, inc: 4.9 },
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 4.4 },
+        ],
+      },
+      {
+        nome: "SCMSP", tier: "Q1", peso: 4, perfil: "Alta", nota: 64.8, margem: 4.7, cobertura: 62.0, confianca: "Alta",
+        naBanca: { pct: 66.7, acertos: 8, total: 12 },
+        gargalos: [
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 5.1 },
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 4.8 },
+          { tema: "PNEUMOPEDIATRIA", pct: 46.6, q: 116, inc: 4.1 },
+        ],
+      },
+      {
+        nome: "IAMSPE", tier: "Q2", peso: 3, perfil: "Moderada-Alta", nota: 67.4, margem: 4.5, cobertura: 65.1, confianca: "Alta",
+        naBanca: { pct: 72.7, acertos: 8, total: 11 },
+        gargalos: [
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 3.9 },
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 3.6 },
+          { tema: "ABDOME AGUDO", pct: 61.7, q: 175, inc: 5.4 },
+        ],
+      },
+      {
+        nome: "UNIFESP", tier: "Q2", peso: 3, perfil: "Muito Alta", nota: 62.1, margem: 5.3, cobertura: 54.0, confianca: "Moderada",
+        naBanca: { pct: 58.3, acertos: 7, total: 12 },
+        gargalos: [
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 5.8 },
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 5.2 },
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 4.1 },
+        ],
+      },
+      {
+        nome: "USP-RP", tier: "Q2", peso: 3, perfil: "Muito Alta", nota: 61.7, margem: 5.4, cobertura: 52.8, confianca: "Moderada",
+        naBanca: { pct: 60.0, acertos: 6, total: 10 },
+        gargalos: [
+          { tema: "PNEUMOPEDIATRIA", pct: 46.6, q: 116, inc: 5.3 },
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 4.7 },
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 4.5 },
+        ],
+      },
+      {
+        nome: "UNICAMP", tier: "Q2", peso: 3, perfil: "Alta", nota: 63.9, margem: 5.1, cobertura: 56.4, confianca: "Moderada",
+        naBanca: { pct: 62.5, acertos: 5, total: 8 },
+        gargalos: [
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 5.6 },
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 4.2 },
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 3.9 },
+        ],
+      },
+      {
+        nome: "Einstein", tier: "Q2", peso: 3, perfil: "Alta (Diretrizes)", nota: 64.5, margem: 5.0, cobertura: 58.1, confianca: "Moderada",
+        naBanca: { pct: 66.7, acertos: 6, total: 9 },
+        gargalos: [
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 4.9 },
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 4.3 },
+          { tema: "PNEUMOPEDIATRIA", pct: 46.6, q: 116, inc: 3.8 },
+        ],
+      },
+      {
+        nome: "FELUMA", tier: "Q3", peso: 2, perfil: "Moderada", nota: 69.2, margem: 4.4, cobertura: 63.5, confianca: "Alta",
+        naBanca: { pct: 75.0, acertos: 9, total: 12 },
+        gargalos: [
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 4.7 },
+          { tema: "ABDOME AGUDO", pct: 61.7, q: 175, inc: 5.1 },
+          { tema: "SUS", pct: 69.5, q: 118, inc: 8.2 },
+        ],
+      },
+      {
+        nome: "Enamed (INEP)", tier: "Q3", peso: 2, perfil: "Moderada (Diretrizes)", nota: 68.7, margem: 4.8, cobertura: 59.0, confianca: "Moderada",
+        naBanca: { pct: 71.4, acertos: 5, total: 7 },
+        gargalos: [
+          { tema: "PNEUMOPEDIATRIA", pct: 46.6, q: 116, inc: 4.5 },
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 4.2 },
+          { tema: "SUS", pct: 69.5, q: 118, inc: 7.4 },
+        ],
+      },
+      {
+        nome: "SUS-SP", tier: "Q3", peso: 2, perfil: "Moderada-Alta", nota: 66.4, margem: 4.7, cobertura: 61.2, confianca: "Alta",
+        naBanca: { pct: 63.6, acertos: 7, total: 11 },
+        gargalos: [
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 5.0 },
+          { tema: "PNEUMOLOGIA", pct: 52.3, q: 88, inc: 4.4 },
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 4.1 },
+        ],
+      },
+      {
+        nome: "UNESP", tier: "Q3", peso: 2, perfil: "Moderada-Alta", nota: 65.8, margem: 4.9, cobertura: 57.6, confianca: "Moderada",
+        naBanca: { pct: 66.7, acertos: 4, total: 6 },
+        gargalos: [
+          { tema: "TRAUMA", pct: 49.4, q: 170, inc: 5.2 },
+          { tema: "PNEUMOPEDIATRIA", pct: 46.6, q: 116, inc: 4.3 },
+          { tema: "TEMAS GERAIS EM CIRURGIA", pct: 44.7, q: 170, inc: 3.7 },
+        ],
+      },
+    ];
+
+    // ---------------- BLOCO 1: RELATÓRIO EXPANSÍVEL ----------------
+    let perfMode = "pct"; // "pct" | "tot"
+    const expanded = new Set();
+
+    function collectIds(nodes, out = []) {
+      for (const n of nodes) {
+        if (n.filhos && n.filhos.length) {
+          out.push(n.id);
+          collectIds(n.filhos, out);
+        }
+      }
+      return out;
+    }
+
+    function barFillColor(pct) {
+      if (pct >= 75) return "#1e8e3e";
+      if (pct >= 65) return "#f9ab00";
+      return "#d93025";
+    }
+
+    function renderPerfReport() {
+      const maxTotal = Math.max(...TREE_DATA.map((n) => n.total), 100);
+      const ticks = perfMode === "pct"
+        ? ["0%","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"]
+        : Array.from({ length: 6 }, (_, i) => Math.round((maxTotal / 5) * i));
+
+      const scaleHtml = `<div></div><div class="scale-ticks">${ticks.map((t) => `<span>${t}</span>`).join("")}</div><div></div>`;
+      document.getElementById("perf-scale-top").innerHTML = scaleHtml;
+      document.getElementById("perf-scale-bottom").innerHTML = scaleHtml;
+
+      const rows = [];
+      function walk(nodes, depth) {
+        for (const n of nodes) {
+          const pct = n.total > 0 ? (n.acertos / n.total) * 100 : 0;
+          const widthPct = perfMode === "pct" ? pct : Math.min(100, (n.total / maxTotal) * 100);
+          const hasKids = n.filhos && n.filhos.length > 0;
+          const isOpen = expanded.has(n.id);
+
+          rows.push(`
+            <div class="perf-row">
+              <div class="perf-label" style="padding-left:${depth * 18}px;">
+                ${hasKids
+                  ? `<button class="exp-btn" data-id="${n.id}" type="button" aria-label="Expandir">${isOpen ? "−" : "+"}</button>`
+                  : `<span class="exp-spacer"></span>`}
+                ${n.isRoot
+                  ? `<span class="ga-tag ${GA_CLASS[n.nome]}">${n.nome}</span>`
+                  : `<span class="perf-name" title="${n.nome}">${n.nome}</span>`}
+              </div>
+              <div class="perf-track">
+                ${perfMode === "pct" ? `<div class="perf-cut65" title="Corte 65%"></div>` : ""}
+                <div class="perf-fill" style="width:${widthPct.toFixed(1)}%; background:${perfMode === "pct" ? barFillColor(pct) : "#1a73e8"};"></div>
+              </div>
+              <div class="perf-val" style="color:${perfMode === "pct" ? barFillColor(pct) : "#202124"};">
+                ${perfMode === "pct" ? `${pct.toFixed(1)}% (${n.acertos}/${n.total})` : `${n.total} q (${pct.toFixed(0)}%)`}
+              </div>
+            </div>
+          `);
+
+          if (hasKids && isOpen) walk(n.filhos, depth + 1);
+        }
+      }
+      walk(TREE_DATA, 0);
+
+      const container = document.getElementById("perf-tree");
+      container.innerHTML = rows.join("");
+      container.querySelectorAll(".exp-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          const id = b.dataset.id;
+          if (expanded.has(id)) expanded.delete(id);
+          else expanded.add(id);
+          renderPerfReport();
+        });
+      });
+    }
+
+    document.getElementById("btn-mode-pct").addEventListener("click", (e) => {
+      perfMode = "pct";
+      e.target.classList.add("active");
+      document.getElementById("btn-mode-tot").classList.remove("active");
+      renderPerfReport();
+    });
+    document.getElementById("btn-mode-tot").addEventListener("click", (e) => {
+      perfMode = "tot";
+      e.target.classList.add("active");
+      document.getElementById("btn-mode-pct").classList.remove("active");
+      renderPerfReport();
+    });
+    document.getElementById("btn-expand-all").addEventListener("click", () => {
+      collectIds(TREE_DATA).forEach((id) => expanded.add(id));
+      renderPerfReport();
+    });
+    document.getElementById("btn-collapse-all").addEventListener("click", () => {
+      expanded.clear();
+      renderPerfReport();
+    });
+
+    // ---------------- BLOCO 2: MATRIZ DE QUADRANTES SVG ----------------
+    let quadGroup = "areas"; // "areas" | "temas"
+    let hoveredIdx = -1;
+
+    function renderQuadrantes() {
+      const points = quadGroup === "areas"
+        ? TREE_DATA.map((a) => ({ nome: a.nome, area: a.nome, acertos: a.acertos, total: a.total }))
+        : TEMAS_CENTRAIS_POINTS;
+
+      const W = 680, H = 390;
+      const padL = 62, padR = 24, padT = 20, padB = 48;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const xOf = (pct) => padL + (Math.min(100, Math.max(0, pct)) / 100) * plotW;
+      const yOf = (q) => padT + plotH - (Math.min(1000, Math.max(0, q)) / 1000) * plotH;
+
+      const cutX = xOf(65);
+      const cutY = yOf(500);
+
+      let svg = `
+        <!-- Fundos suaves dos 4 quadrantes -->
+        <rect x="${padL}" y="${padT}" width="${cutX - padL}" height="${cutY - padT}" fill="#fef7e0" opacity="0.55" />
+        <rect x="${cutX}" y="${padT}" width="${padL + plotW - cutX}" height="${cutY - padT}" fill="#e6f4ea" opacity="0.6" />
+        <rect x="${padL}" y="${cutY}" width="${cutX - padL}" height="${padT + plotH - cutY}" fill="#fce8e6" opacity="0.55" />
+        <rect x="${cutX}" y="${cutY}" width="${padL + plotW - cutX}" height="${padT + plotH - cutY}" fill="#e8f0fe" opacity="0.5" />
+
+        <!-- Grade leve -->
+        ${[0,20,40,60,80,100].map((v) => `
+          <line x1="${xOf(v)}" y1="${padT}" x2="${xOf(v)}" y2="${padT+plotH}" stroke="#dadce0" stroke-width="1" />
+          <text x="${xOf(v)}" y="${padT+plotH+18}" text-anchor="middle" font-size="10.5" fill="#5f6368">${v}%</text>
+        `).join("")}
+        ${[0,250,500,750,1000].map((v) => `
+          <line x1="${padL}" y1="${yOf(v)}" x2="${padL+plotW}" y2="${yOf(v)}" stroke="#dadce0" stroke-width="1" />
+          <text x="${padL-8}" y="${yOf(v)+4}" text-anchor="end" font-size="10.5" fill="#5f6368">${v === 1000 ? "1000+" : v}</text>
+        `).join("")}
+
+        <!-- Linhas de corte 65% e 500q -->
+        <line x1="${cutX}" y1="${padT}" x2="${cutX}" y2="${padT+plotH}" stroke="#d93025" stroke-width="1.8" stroke-dasharray="5 4" />
+        <line x1="${padL}" y1="${cutY}" x2="${padL+plotW}" y2="${cutY}" stroke="#1a73e8" stroke-width="1.8" stroke-dasharray="5 4" />
+
+        <!-- Rótulos dos Quadrantes -->
+        <text x="${padL+8}" y="${padT+16}" font-size="11" font-weight="700" fill="#b06000">Q2 · +500q e &lt;65%</text>
+        <text x="${padL+plotW-8}" y="${padT+16}" text-anchor="end" font-size="11" font-weight="700" fill="#137333">Q3 · +500q e ≥65%</text>
+        <text x="${padL+8}" y="${padT+plotH-8}" font-size="11" font-weight="700" fill="#c5221f">Q1 · &lt;500q e &lt;65%</text>
+        <text x="${padL+plotW-8}" y="${padT+plotH-8}" text-anchor="end" font-size="11" font-weight="700" fill="#174ea6">Q4 · &lt;500q e ≥65%</text>
+
+        <!-- Títulos dos eixos -->
+        <text x="${padL + plotW/2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="700" fill="#3c4043">PERCENTUAL DE ACERTOS (corte 65%)</text>
+        <text x="16" y="${padT + plotH/2}" text-anchor="middle" font-size="11" font-weight="700" fill="#3c4043" transform="rotate(-90 16 ${padT + plotH/2})">NÚMERO DE QUESTÕES (corte 500)</text>
+      `;
+
+      points.forEach((p, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const pct = p.total > 0 ? (p.acertos / p.total) * 100 : 0;
+        const cx = xOf(pct);
+        const cy = yOf(p.total);
+        const color = GA_HEX[p.area] || "#1a73e8";
+        const r = hoveredIdx === idx ? 15 : 12;
+
+        svg += `
+          <g style="cursor:pointer;" data-idx="${idx}">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" stroke="#ffffff" stroke-width="2.5" opacity="${hoveredIdx === -1 || hoveredIdx === idx ? 1 : 0.45}">
+              <title>${p.nome}: ${pct.toFixed(1)}% (${p.acertos}/${p.total}q)</title>
+            </circle>
+            <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" pointer-events="none">${letter}</text>
+          </g>
+        `;
+      });
+
+      document.getElementById("svg-quadrantes").innerHTML = svg;
+
+      const legendEl = document.getElementById("quad-legend");
+      legendEl.innerHTML = points.map((p, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const pct = p.total > 0 ? Math.round((p.acertos / p.total) * 100) : 0;
+        const color = GA_HEX[p.area] || "#1a73e8";
+        return `
+          <li class="legend-item ${hoveredIdx === idx ? "highlight" : ""}" data-idx="${idx}">
+            <span class="dot-letter" style="background:${color};">${letter}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.nome}</div>
+              <div style="font-size:11px;color:#5f6368;font-variant-numeric:tabular-nums;">${pct}% • ${p.total}q</div>
+            </div>
+          </li>
+        `;
+      }).join("");
+
+      legendEl.querySelectorAll(".legend-item").forEach((el) => {
+        el.addEventListener("mouseenter", () => { hoveredIdx = Number(el.dataset.idx); renderQuadrantes(); });
+        el.addEventListener("mouseleave", () => { hoveredIdx = -1; renderQuadrantes(); });
+      });
+    }
+
+    document.getElementById("btn-grp-areas").addEventListener("click", (e) => {
+      quadGroup = "areas";
+      hoveredIdx = -1;
+      e.target.classList.add("active");
+      document.getElementById("btn-grp-temas").classList.remove("active");
+      renderQuadrantes();
+    });
+    document.getElementById("btn-grp-temas").addEventListener("click", (e) => {
+      quadGroup = "temas";
+      hoveredIdx = -1;
+      e.target.classList.add("active");
+      document.getElementById("btn-grp-areas").classList.remove("active");
+      renderQuadrantes();
+    });
+
+    // ---------------- BLOCO 3: EVOLUÇÃO SVG ----------------
+    function renderEvolucao() {
+      const W = 920, H = 260;
+      const padL = 52, padR = 30, padT = 24, padB = 38;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const xOf = (i) => padL + (SNAPSHOTS.length === 1 ? plotW / 2 : (i / (SNAPSHOTS.length - 1)) * plotW);
+      const yOf = (v) => padT + plotH - (v / 100) * plotH;
+
+      const ptsAcerto = SNAPSHOTS.map((s, i) => `${xOf(i)},${yOf(s.acerto)}`).join(" ");
+      const ptsQ1 = SNAPSHOTS.map((s, i) => `${xOf(i)},${yOf(s.notaQ1)}`).join(" ");
+
+      let svg = `
+        ${[0,25,50,65,75,100].map((v) => `
+          <line x1="${padL}" y1="${yOf(v)}" x2="${padL+plotW}" y2="${yOf(v)}" stroke="${v === 65 ? "#f9ab00" : "#e8eaed"}" stroke-width="${v === 65 ? 1.5 : 1}" ${v === 65 ? 'stroke-dasharray="4 4"' : ""} />
+          <text x="${padL-8}" y="${yOf(v)+4}" text-anchor="end" font-size="10.5" fill="${v === 65 ? "#b06000" : "#5f6368"}">${v}%</text>
+        `).join("")}
+
+        <polyline fill="none" stroke="#1a73e8" stroke-width="2.8" points="${ptsAcerto}" />
+        <polyline fill="none" stroke="#137333" stroke-width="2.8" points="${ptsQ1}" />
+      `;
+
+      SNAPSHOTS.forEach((s, i) => {
+        const x = xOf(i);
+        svg += `
+          <circle cx="${x}" cy="${yOf(s.acerto)}" r="5" fill="#1a73e8" stroke="#fff" stroke-width="2">
+            <title>${s.data} — Acerto Geral: ${s.acerto.toFixed(1)}%</title>
+          </circle>
+          <text x="${x}" y="${yOf(s.acerto) - 9}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1a73e8">${s.acerto.toFixed(1)}%</text>
+
+          <circle cx="${x}" cy="${yOf(s.notaQ1)}" r="5" fill="#137333" stroke="#fff" stroke-width="2">
+            <title>${s.data} — Nota Média Q1: ${s.notaQ1.toFixed(1)}%</title>
+          </circle>
+          <text x="${x}" y="${yOf(s.notaQ1) + 16}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#137333">${s.notaQ1.toFixed(1)}%</text>
+
+          <text x="${x}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#5f6368">${s.data}</text>
+        `;
+      });
+
+      document.getElementById("svg-evolucao").innerHTML = svg;
+    }
+
+    document.getElementById("btn-add-snapshot").addEventListener("click", () => {
+      const last = SNAPSHOTS[SNAPSHOTS.length - 1];
+      SNAPSHOTS.push({
+        data: "27/12",
+        acerto: Math.min(95, Number((last.acerto + 1.4).toFixed(1))),
+        notaQ1: Math.min(95, Number((last.notaQ1 + 1.6).toFixed(1))),
+      });
+      renderEvolucao();
+      document.getElementById("snap-feedback").textContent = "✓ Snapshot registrado no gráfico!";
+    });
+
+    // ---------------- BLOCO 4: PREDIÇÃO 12 PROVAS ----------------
+    let tierFilter = "todas";
+
+    function scoreColor(v) {
+      if (v >= 70) return "#137333";
+      if (v >= 65) return "#b06000";
+      return "#c5221f";
+    }
+
+    function renderExams() {
+      const list = tierFilter === "todas" ? EXAMS_12 : EXAMS_12.filter((e) => e.tier === tierFilter);
+      document.getElementById("exams-grid").innerHTML = list.map((e) => `
+        <article class="exam-card">
+          <div class="exam-top">
+            <div>
+              <h3 class="exam-title">${e.nome}</h3>
+              <div class="exam-meta">
+                <span class="badge-q ${e.tier.toLowerCase()}">${e.tier} (Peso ${e.peso})</span>
+                <span> · ${e.perfil}</span>
+              </div>
+            </div>
+            <div class="exam-score" style="color:${scoreColor(e.nota)};">${e.nota.toFixed(1)}%</div>
+          </div>
+
+          <div class="exam-subline">
+            Margem: <strong>±${e.margem}%</strong> · Cobertura: <strong>${e.cobertura}%</strong> · Confiança: <strong>${e.confianca}</strong><br/>
+            Na própria banca: <strong>${e.naBanca.pct.toFixed(1)}%</strong> (${e.naBanca.acertos}/${e.naBanca.total}q)
+          </div>
+
+          <div>
+            <div class="gargalos-title">Principais gargalos nesta banca</div>
+            <ul class="gargalos-list">
+              ${e.gargalos.map((g) => `
+                <li>
+                  <span style="color:#202124;font-weight:500;">• ${g.tema}</span>
+                  <span style="color:${scoreColor(g.pct)};font-weight:600;">${g.pct}% <span style="color:#5f6368;font-weight:400;">(${g.q}q · inc ${g.inc}%)</span></span>
+                </li>
+              `).join("")}
+            </ul>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.querySelectorAll("[data-tier]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-tier]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        tierFilter = btn.dataset.tier;
+        renderExams();
+      });
+    });
+
+    // Init
+    renderPerfReport();
+    renderQuadrantes();
+    renderEvolucao();
+    renderExams();
+  </script>
+</body>
+</html>

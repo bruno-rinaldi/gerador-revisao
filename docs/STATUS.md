@@ -1,7 +1,7 @@
 # Status do Projeto — Gerador de Revisão
 
 > **Última atualização:** 2026-12-27
-> **Estágio atual:** **Estágio 5 Concluído (v1 Completa)** — Todos os 6 módulos do Workspace Google Apps (`/` Hoje, `/areas`, `/importar`, `/estatisticas`, `/agenda` + `.ICS`, `/regras`) + `/admin/usuarios` + Contrato 3 (`SPEC-009` com 199 tarefas de `cronograma.pdf`) + Coletor `v4.0.1` + Extrator Python `v2.0` implementados e validados. Próxima evolução futura (pós-testes reais): automação da fila `fila_ingestao_usuario` via Vercel Cron.
+> **Estágio atual:** **Etapa A Concluída (Nova `/estatisticas` de 4 Blocos + Snapshots)** — Migration `0006` aplicada no Supabase remoto (`gerador_revisao.historico_evolucao_usuario` com RLS), `SPEC-007` atualizada com os parâmetros aprovados, nova página `/estatisticas` com 0 dados fictícios (Relatório expansível por Matéria, Matriz de Quadrantes `65% × 500q`, Evolução por Snapshots, Predição por Banca, Erros de Execução e Copiar IDs de Erros). Próximo: **Etapa B (FSRS $S/D/R$, perfis de semana, blocos 45 min, marcos `18/09`, descansos por terço e Prompt Socrático)**.
 
 ## 1. Concluído
 - [x] **Estágio 0:** Infraestrutura de controle Antigravity (`.agents/`), `GEMINI.md`, `.gitignore`, GitHub (`bruno-rinaldi/gerador-revisao`), ADRs (`0001`..`0005`) e estrutura minimalista de pastas.
@@ -27,6 +27,9 @@
   - `/agenda`: configuração individual de provas-alvo + pesos, Agenda Fixa semanal, modo da trilha, divisão Revisão × Estudo Novo com sugestão automática, cadernos ignorados, projeção de 28 dias e download `.ICS` em `GET /api/agenda/ics` (`src/lib/agenda-service.ts` + `src/components/agenda-workspace.tsx`).
   - `/regras`: CRUD completo estilo Google Keep em `regras_bolso_usuario` com busca e filtro por Grande Área (`src/lib/regras-service.ts` + `src/components/regras-bolso-board.tsx`).
   - Testes TDD (`tests/unit/bloco-5b.test.ts`) + E2E Playwright ampliado (`tests/e2e/auth.spec.ts`).
+- [x] **Etapa A (Nova `/estatisticas` — 4 Blocos do Protótipo + Snapshots + Zero Dados Fictícios):**
+  - Migration `supabase/migrations/0006_historico_evolucao_usuario.sql` aplicada no Supabase remoto (RLS `auth.uid() = user_id`).
+  - `src/lib/estatisticas-service.ts` (`calcularAnaliseDesempenho`, `registrarSnapshotEvolucaoUsuario`) + `src/app/(workspace)/estatisticas/actions.ts` + nova `src/components/estatisticas-dashboard.tsx` (Relatório expansível, Matriz SVG `65% × 500q`, Evolução SVG + Snapshot automático/manual, Predição real por banca CSV, Erros de Execução e Copiar IDs de Erros) + `tests/unit/estatisticas-predicao.test.ts`.
 
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*

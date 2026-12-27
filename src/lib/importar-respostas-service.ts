@@ -4,6 +4,7 @@ import {
   carregarCatalogoBanco,
   vincularSubtemaEstrito,
 } from "@/lib/catalogo-service";
+import { registrarSnapshotEvolucaoUsuario } from "@/lib/estatisticas-service";
 
 type GeradorDbClient =
   | ReturnType<typeof createSupabaseAdminClient>
@@ -243,6 +244,13 @@ export async function importarRespostasParaUsuario(
 
   if (upsertError) {
     throw new Error(`Falha ao gravar respostas: ${upsertError.message}`);
+  }
+
+  // Atualiza snapshot diário de evolução automaticamente (falha silenciosa para não bloquear importação)
+  try {
+    await registrarSnapshotEvolucaoUsuario(db, userId);
+  } catch {
+    // Migration 0006 opcional em ambientes ainda não migrados
   }
 
   return {

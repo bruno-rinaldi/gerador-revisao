@@ -1,15 +1,32 @@
+import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
-import { calcularDesempenhoEfetivo } from "@/lib/algoritmo";
-import { GRANDES_AREAS, normalizarGrandeArea } from "@/lib/areas";
+import {
+  calcularDesempenhoEfetivo,
+  type ProvaAlvoConfig,
+} from "@/lib/algoritmo";
+import {
+  construirArvore6Areas,
+  GRANDES_AREAS,
+  normalizarGrandeArea,
+  type ArvoreAreaNode,
+} from "@/lib/areas";
 import {
   carregarCatalogoBanco,
   type CatalogoDbRow,
 } from "@/lib/catalogo-service";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import { getHojeIso } from "@/lib/hoje-service";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
-import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
+import {
+  splitTopicPath,
+  type Dificuldade,
+  type MotivoResposta,
+  type RespostaNormalizada,
+} from "@/lib/parsers/respostas-json";
 
-type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+type GeradorDbClient =
+  | ReturnType<typeof createSupabaseAdminClient>
+  | Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export interface RespostaEstatisticaRow {
   id_questao: string;
@@ -20,21 +37,89 @@ export interface RespostaEstatisticaRow {
   grande_area: string;
   especialidade: string;
   tema_central: string;
+  tema?: string;
+  tema_path?: string | null;
   subtema_id: string | null;
 }
 
 export interface ProvaEstatisticaRow {
   instituicao: string;
   ano: number;
+  id_questao?: string | null;
   grande_area: string | null;
+  tema_central?: string | null;
   subtema_id: string | null;
 }
 
+export interface SnapshotEvolucaoRow {
+  data_snapshot: string;
+  total_respostas: number;
+  acerto_geral_pct: number;
+  nota_media_q1_pct: number | null;
+}
+
+export interface PontoQuadrante {
+  nome: string;
+  grandeArea: GrandeAreaCanon;
+  acertos: number;
+  total: number;
+  pctAcerto: number;
+  quadrante: "Q1" | "Q2" | "Q3" | "Q4";
+}
+
+export interface PredicaoBancaItem {
+  instituicao: string;
+  tier: "Q1" | "Q2" | "Q3";
+  peso: number;
+  totalQuestoesBase: number;
+  anos: number[];
+  notaEstimadaPct: number;
+  margemPct: number;
+  coberturaPct: number;
+  confianca: "Baixa" | "Moderada" | "Alta";
+  naPropriaBanca: {
+    acertos: number;
+    total: number;
+    pct: number | null;
+  };
+  gargalos: Array<{
+    tema: string;
+    acertoPct: number;
+    minhasQuestoes: number;
+    incidenciaPct: number;
+  }>;
+}
+
+export interface AnaliseDesempenhoData {
+  totalRespostas: number;
+  taxaAcertoGeral: number;
+  dEffGeralPct: number;
+  totalProvasQuestoes: number;
+  /** Bloco 1: somente Grandes Áreas que realmente possuem questões (> 0). */
+  arvoreDesempenho: ArvoreAreaNode[];
+  /** Bloco 2: pontos reais da Matriz de Quadrantes (65% x 500q). */
+  pontosQuadranteAreas: PontoQuadrante[];
+  pontosQuadranteTemas: PontoQuadrante[];
+  /** Bloco 3: histórico real de snapshots do usuário. */
+  evolucaoSnapshots: SnapshotEvolucaoRow[];
+  /** Bloco 4: predição real apenas para bancas importadas em `provas_questoes`. */
+  predicoesProvas: PredicaoBancaItem[];
+  /** Radiografia complementar (Erros Teóricos vs. Erros de Execução + IDs copiáveis). */
+  motivosErro: Record<MotivoResposta, number>;
+  errosExecucao: {
+    interpretacao: number;
+    atencao: number;
+    total: number;
+  };
+  idsErrosCopiaveis: string[];
+}
+
+// Retrocompatibilidade com testes anteriores (bloco-5b.test.ts)
 export type QuadranteTipo =
-  | "consolidado" // >= 65% e >= 500q
-  | "aprofundar" // >= 65% e < 500q
-  | "critico_alto_volume" // < 65% e >= 500q
-  | "prioridade_maxima"; // < 65% e < 500q
+  | "consolidado"
+  | "aprofundar"
+  | "critico_alto_volume"
+  | "prioridade_maxima";
 
 export interface QuadranteAreaItem {
   grandeArea: GrandeAreaCanon;
@@ -64,7 +149,7 @@ export interface IncidenciaSubtemaItem {
 }
 
 export interface EvolucaoSemanaItem {
-  semana: string; // YYYY-MM-DD (segunda-feira da semana)
+  semana: string;
   total: number;
   acertos: number;
   pctAcerto: number;
@@ -94,16 +179,19 @@ export interface PainelEstatisticasData {
 const LIMIAR_ACERTO_PCT = 65;
 const LIMIAR_VOLUME_Q = 500;
 
-function getWeekStartIso(dateIso: string): string {
-  const dt = new Date(`${dateIso}T12:00:00Z`);
-  if (Number.isNaN(dt.getTime())) return dateIso;
-  const day = dt.getUTCDay();
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  dt.setUTCDate(dt.getUTCDate() + diffToMonday);
-  return dt.toISOString().slice(0, 10);
+function classificarQuadranteQ(
+  pctAcerto: number,
+  total: number,
+): "Q1" | "Q2" | "Q3" | "Q4" {
+  const altoAcerto = pctAcerto >= LIMIAR_ACERTO_PCT;
+  const altoVolume = total >= LIMIAR_VOLUME_Q;
+  if (!altoAcerto && !altoVolume) return "Q1";
+  if (!altoAcerto && altoVolume) return "Q2";
+  if (altoAcerto && altoVolume) return "Q3";
+  return "Q4";
 }
 
-function classificarQuadrante(
+function classificarQuadranteLegacy(
   pctAcerto: number,
   total: number,
 ): { quadrante: QuadranteTipo; label: string } {
@@ -127,9 +215,375 @@ function classificarQuadrante(
   };
 }
 
+function getWeekStartIso(dateIso: string): string {
+  const dt = new Date(`${dateIso}T12:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return dateIso;
+  const day = dt.getUTCDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  dt.setUTCDate(dt.getUTCDate() + diffToMonday);
+  return dt.toISOString().slice(0, 10);
+}
+
+function resolveTier(peso: number): "Q1" | "Q2" | "Q3" {
+  if (peso >= 4) return "Q1";
+  if (peso === 3) return "Q2";
+  return "Q3";
+}
+
 /**
- * Função pura que cruza respostas individuais do usuário com a base compartilhada
- * de provas antigas (`provas_questoes`) e o catálogo SPEC-009.
+ * Motor puro principal da nova página `/estatisticas` (Etapa A).
+ * Regra inviolável: ZERO dados fictícios quando `respostas` ou `provas` estão vazios.
+ */
+export function calcularAnaliseDesempenho(params: {
+  respostas: RespostaEstatisticaRow[];
+  provas: ProvaEstatisticaRow[];
+  catalogo: readonly CatalogoDbRow[];
+  provasAlvo: ProvaAlvoConfig[];
+  snapshots: SnapshotEvolucaoRow[];
+}): AnaliseDesempenhoData {
+  const bySubId = new Map(params.catalogo.map((c) => [c.id, c]));
+
+  const motivosErro: Record<MotivoResposta, number> = {
+    acerto_consciente: 0,
+    nao_classificado: 0,
+    nao_sei: 0,
+    confundi: 0,
+    interpretacao: 0,
+    atencao: 0,
+    chute: 0,
+  };
+
+  let totalAcertos = 0;
+  const respostasPorIdQuestao = new Map<string, RespostaEstatisticaRow>();
+  const errosIdsOrdenados: string[] = [];
+  const errosIdsSeen = new Set<string>();
+
+  const respostasOrdenadas = [...params.respostas].sort((a, b) =>
+    b.data_resposta.localeCompare(a.data_resposta),
+  );
+
+  // Agrupamentos reais por Grande Área, Tema Central e Subtema
+  const areaStats = new Map<GrandeAreaCanon, { acertos: number; total: number }>();
+  const temaStats = new Map<
+    string,
+    { nome: string; grandeArea: GrandeAreaCanon; acertos: number; total: number }
+  >();
+  const subStats = new Map<string, { acertos: number; total: number }>();
+
+  for (const r of respostasOrdenadas) {
+    if (r.acertou) totalAcertos += 1;
+    motivosErro[r.motivo] = (motivosErro[r.motivo] ?? 0) + 1;
+
+    // Guarda a tentativa mais recente por id_questao para cruzamento 1:1 com provas
+    if (!respostasPorIdQuestao.has(r.id_questao)) {
+      respostasPorIdQuestao.set(r.id_questao, r);
+    }
+
+    if ((!r.acertou || r.motivo === "chute") && !errosIdsSeen.has(r.id_questao)) {
+      errosIdsSeen.add(r.id_questao);
+      errosIdsOrdenados.push(r.id_questao);
+    }
+
+    const areaCanon = normalizarGrandeArea(r.grande_area, r.especialidade);
+    const aStat = areaStats.get(areaCanon) ?? { acertos: 0, total: 0 };
+    aStat.total += 1;
+    if (r.acertou) aStat.acertos += 1;
+    areaStats.set(areaCanon, aStat);
+
+    const catRow = r.subtema_id ? bySubId.get(r.subtema_id) : undefined;
+    const temaLimpo = limparNumeralTemaCentral(
+      catRow?.bloco_tema ?? r.tema_central ?? "",
+    );
+    if (temaLimpo && temaLimpo.toLowerCase() !== "pendente") {
+      const key = `${areaCanon}::${temaLimpo.toUpperCase()}`;
+      const tStat = temaStats.get(key) ?? {
+        nome: temaLimpo,
+        grandeArea: areaCanon,
+        acertos: 0,
+        total: 0,
+      };
+      tStat.total += 1;
+      if (r.acertou) tStat.acertos += 1;
+      temaStats.set(key, tStat);
+    }
+
+    if (r.subtema_id) {
+      const sStat = subStats.get(r.subtema_id) ?? { acertos: 0, total: 0 };
+      sStat.total += 1;
+      if (r.acertou) sStat.acertos += 1;
+      subStats.set(r.subtema_id, sStat);
+    }
+  }
+
+  // Bloco 1: Árvore expansível real (somente Grandes Áreas com total > 0)
+  const normalizadas: RespostaNormalizada[] = params.respostas.map((r) => ({
+    source: "estrategia-med",
+    id_questao: r.id_questao,
+    data: r.data_resposta,
+    acertou: r.acertou,
+    motivo: r.motivo,
+    grande_area: r.grande_area,
+    especialidade: r.especialidade,
+    tema_central: r.tema_central,
+    tema: r.tema ?? r.tema_central,
+    tema_path: r.tema_path ?? null,
+    topic_segments: splitTopicPath(r.tema_path ?? null),
+    topicos: [],
+    caderno_id: null,
+    caderno_nome: null,
+    ano_prova: null,
+    dificuldade: r.dificuldade,
+    dificuldade_raw: null,
+    origem: "QUESTOES",
+    data_origem: "api",
+  }));
+
+  const arvoreDesempenho =
+    params.respostas.length > 0
+      ? construirArvore6Areas(normalizadas).filter((node) => node.total > 0)
+      : [];
+
+  // Bloco 2: Pontos reais da Matriz de Quadrantes
+  const pontosQuadranteAreas: PontoQuadrante[] = GRANDES_AREAS.map(
+    (area): PontoQuadrante | null => {
+      const stat = areaStats.get(area);
+      if (!stat || stat.total === 0) return null;
+      const pctAcerto = Number(((stat.acertos / stat.total) * 100).toFixed(1));
+      return {
+        nome: area,
+        grandeArea: area,
+        acertos: stat.acertos,
+        total: stat.total,
+        pctAcerto,
+        quadrante: classificarQuadranteQ(pctAcerto, stat.total),
+      };
+    },
+  ).filter((x): x is PontoQuadrante => x !== null);
+
+  const pontosQuadranteTemas: PontoQuadrante[] = [...temaStats.values()]
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 26)
+    .map((t) => {
+      const pctAcerto = Number(((t.acertos / t.total) * 100).toFixed(1));
+      return {
+        nome: t.nome,
+        grandeArea: t.grandeArea,
+        acertos: t.acertos,
+        total: t.total,
+        pctAcerto,
+        quadrante: classificarQuadranteQ(pctAcerto, t.total),
+      };
+    });
+
+  // Bloco 4: Predição real por banca (exclusivamente para bancas existentes em `provas_questoes`)
+  const pesoPorBanca = new Map<string, number>();
+  for (const p of params.provasAlvo) {
+    pesoPorBanca.set(p.instituicao.trim().toUpperCase(), p.peso);
+  }
+
+  const taxaAcertoGeral =
+    params.respostas.length > 0
+      ? Number(((totalAcertos / params.respostas.length) * 100).toFixed(1))
+      : 0;
+
+  const provasPorBanca = new Map<string, ProvaEstatisticaRow[]>();
+  for (const p of params.provas) {
+    const inst = p.instituicao.trim();
+    if (!inst) continue;
+    const list = provasPorBanca.get(inst) ?? [];
+    list.push(p);
+    provasPorBanca.set(inst, list);
+  }
+
+  const predicoesProvas: PredicaoBancaItem[] = [];
+
+  for (const [instituicao, listaProvas] of provasPorBanca.entries()) {
+    const peso = pesoPorBanca.get(instituicao.toUpperCase()) ?? 2;
+    const tier = resolveTier(peso);
+    const anos = [...new Set(listaProvas.map((q) => q.ano))].sort((a, b) => b - a);
+
+    // Cruzamento 1:1 na própria banca via id_questao
+    let propriaTotal = 0;
+    let propriaAcertos = 0;
+    for (const q of listaProvas) {
+      if (!q.id_questao) continue;
+      const resp = respostasPorIdQuestao.get(q.id_questao);
+      if (resp) {
+        propriaTotal += 1;
+        if (resp.acertou) propriaAcertos += 1;
+      }
+    }
+
+    // Incidência por tema dentro desta banca
+    const temaCountBanca = new Map<
+      string,
+      { label: string; count: number; subIds: Set<string>; area: GrandeAreaCanon }
+    >();
+    let totalClassificadas = 0;
+
+    for (const q of listaProvas) {
+      const catRow = q.subtema_id ? bySubId.get(q.subtema_id) : undefined;
+      const temaLabel = limparNumeralTemaCentral(
+        catRow?.bloco_tema ?? q.tema_central ?? "",
+      );
+      if (!temaLabel) continue;
+      totalClassificadas += 1;
+      const areaCanon = catRow
+        ? catRow.grande_area
+        : normalizarGrandeArea(q.grande_area ?? "Clínica Médica");
+      const key = `${areaCanon}::${temaLabel.toUpperCase()}`;
+      const cur = temaCountBanca.get(key) ?? {
+        label: temaLabel,
+        count: 0,
+        subIds: new Set<string>(),
+        area: areaCanon,
+      };
+      cur.count += 1;
+      if (q.subtema_id) cur.subIds.add(q.subtema_id);
+      temaCountBanca.set(key, cur);
+    }
+
+    let somaPonderada = 0;
+    let pesoCoberto = 0;
+    const gargalosCandidatos: Array<{
+      tema: string;
+      acertoPct: number;
+      minhasQuestoes: number;
+      incidenciaPct: number;
+      impactoPerda: number;
+    }> = [];
+
+    for (const [key, info] of temaCountBanca.entries()) {
+      const incFrac = totalClassificadas > 0 ? info.count / totalClassificadas : 0;
+      const incPct = Number((incFrac * 100).toFixed(2));
+
+      // Busca desempenho do usuário neste tema (ou nos subtemas vinculados)
+      const statTema = temaStats.get(key);
+      let minhasQ = statTema?.total ?? 0;
+      let meusAcertos = statTema?.acertos ?? 0;
+
+      if (minhasQ === 0 && info.subIds.size > 0) {
+        for (const sid of info.subIds) {
+          const st = subStats.get(sid);
+          if (st) {
+            minhasQ += st.total;
+            meusAcertos += st.acertos;
+          }
+        }
+      }
+
+      if (minhasQ > 0) {
+        const accPct = Number(((meusAcertos / minhasQ) * 100).toFixed(1));
+        somaPonderada += incFrac * accPct;
+        pesoCoberto += incFrac;
+        gargalosCandidatos.push({
+          tema: info.label,
+          acertoPct: accPct,
+          minhasQuestoes: minhasQ,
+          incidenciaPct: incPct,
+          impactoPerda: incFrac * (100 - accPct),
+        });
+      }
+    }
+
+    const coberturaPct = Number((pesoCoberto * 100).toFixed(1));
+    const baseNaoCoberta = taxaAcertoGeral;
+    const notaEstimadaPct =
+      params.respostas.length === 0
+        ? 0
+        : Number(
+            (somaPonderada + (1 - pesoCoberto) * baseNaoCoberta).toFixed(1),
+          );
+
+    const margemPct =
+      params.respostas.length === 0
+        ? 0
+        : Number(
+            Math.max(
+              2.5,
+              Math.min(12, 11 - coberturaPct * 0.06 - Math.min(3, params.respostas.length / 400)),
+            ).toFixed(1),
+          );
+
+    const confianca: "Baixa" | "Moderada" | "Alta" =
+      coberturaPct >= 60 && params.respostas.length >= 150
+        ? "Alta"
+        : coberturaPct >= 25 && params.respostas.length >= 20
+          ? "Moderada"
+          : "Baixa";
+
+    const gargalos = gargalosCandidatos
+      .sort((a, b) => b.impactoPerda - a.impactoPerda)
+      .slice(0, 3)
+      .map(({ tema, acertoPct, minhasQuestoes, incidenciaPct }) => ({
+        tema,
+        acertoPct,
+        minhasQuestoes,
+        incidenciaPct,
+      }));
+
+    predicoesProvas.push({
+      instituicao,
+      tier,
+      peso,
+      totalQuestoesBase: listaProvas.length,
+      anos,
+      notaEstimadaPct,
+      margemPct,
+      coberturaPct,
+      confianca,
+      naPropriaBanca: {
+        acertos: propriaAcertos,
+        total: propriaTotal,
+        pct:
+          propriaTotal > 0
+            ? Number(((propriaAcertos / propriaTotal) * 100).toFixed(1))
+            : null,
+      },
+      gargalos,
+    });
+  }
+
+  predicoesProvas.sort(
+    (a, b) => b.peso - a.peso || a.instituicao.localeCompare(b.instituicao),
+  );
+
+  const dEffGeral =
+    params.respostas.length > 0
+      ? calcularDesempenhoEfetivo(
+          params.respostas.map((r) => ({
+            data: r.data_resposta,
+            acertou: r.acertou,
+            motivo: r.motivo,
+            dificuldade: r.dificuldade,
+          })),
+        )
+      : 0;
+
+  return {
+    totalRespostas: params.respostas.length,
+    taxaAcertoGeral,
+    dEffGeralPct: Math.round(dEffGeral * 100),
+    totalProvasQuestoes: params.provas.length,
+    arvoreDesempenho,
+    pontosQuadranteAreas,
+    pontosQuadranteTemas,
+    evolucaoSnapshots: [...params.snapshots].sort((a, b) =>
+      a.data_snapshot.localeCompare(b.data_snapshot),
+    ),
+    predicoesProvas,
+    motivosErro,
+    errosExecucao: {
+      interpretacao: motivosErro.interpretacao,
+      atencao: motivosErro.atencao,
+      total: motivosErro.interpretacao + motivosErro.atencao,
+    },
+    idsErrosCopiaveis: errosIdsOrdenados,
+  };
+}
+
+/**
+ * Mantida para compatibilidade com a suíte TDD do Bloco 5B (`tests/unit/bloco-5b.test.ts`).
  */
 export function calcularEstatisticasPainel(params: {
   respostas: RespostaEstatisticaRow[];
@@ -164,12 +618,9 @@ export function calcularEstatisticasPainel(params: {
     areaBuckets.get(areaCanon)!.push(r);
 
     if (r.subtema_id && bySubId.has(r.subtema_id)) {
-      let list = subBuckets.get(r.subtema_id);
-      if (!list) {
-        list = [];
-        subBuckets.set(r.subtema_id, list);
-      }
+      const list = subBuckets.get(r.subtema_id) ?? [];
       list.push(r);
+      subBuckets.set(r.subtema_id, list);
     }
 
     const week = getWeekStartIso(r.data_resposta);
@@ -179,7 +630,6 @@ export function calcularEstatisticasPainel(params: {
     weekBuckets.set(week, w);
   }
 
-  // Matriz de Quadrantes (65% / 500 questões) por Grande Área
   const quadrantes: QuadranteAreaItem[] = GRANDES_AREAS.map((area) => {
     const lista = areaBuckets.get(area) ?? [];
     const acertos = lista.filter((r) => r.acertou).length;
@@ -193,8 +643,10 @@ export function calcularEstatisticasPainel(params: {
         dificuldade: r.dificuldade,
       })),
     );
-    const { quadrante, label } = classificarQuadrante(pctAcerto, lista.length);
-
+    const { quadrante, label } = classificarQuadranteLegacy(
+      pctAcerto,
+      lista.length,
+    );
     return {
       grandeArea: area,
       totalQuestoes: lista.length,
@@ -206,7 +658,6 @@ export function calcularEstatisticasPainel(params: {
     };
   });
 
-  // Evolução semanal (últimas 12 semanas com dados)
   const evolucaoSemanal: EvolucaoSemanaItem[] = [...weekBuckets.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .slice(-12)
@@ -217,7 +668,6 @@ export function calcularEstatisticasPainel(params: {
       pctAcerto: v.total > 0 ? Math.round((v.acertos / v.total) * 100) : 0,
     }));
 
-  // Bancas e Incidência na base compartilhada de provas
   const bancaMap = new Map<string, { total: number; anos: Set<number> }>();
   const provaSubCount = new Map<string, number>();
 
@@ -229,7 +679,10 @@ export function calcularEstatisticasPainel(params: {
     bancaMap.set(inst, b);
 
     if (p.subtema_id && bySubId.has(p.subtema_id)) {
-      provaSubCount.set(p.subtema_id, (provaSubCount.get(p.subtema_id) ?? 0) + 1);
+      provaSubCount.set(
+        p.subtema_id,
+        (provaSubCount.get(p.subtema_id) ?? 0) + 1,
+      );
     }
   }
 
@@ -272,7 +725,6 @@ export function calcularEstatisticasPainel(params: {
       };
     });
 
-  // Ranking de fraquezas (subtemas com >= 3 questões ordenados pelo menor dEff)
   const topFraquezas = [...subBuckets.entries()]
     .filter(([, lista]) => lista.length >= 3)
     .map(([subtemaId, lista]) => {
@@ -325,26 +777,42 @@ export function calcularEstatisticasPainel(params: {
   };
 }
 
-export async function carregarEstatisticasUsuario(
-  db: ServerDb,
+export async function carregarAnaliseDesempenhoUsuario(
+  db: GeradorDbClient,
   userId: string,
-): Promise<PainelEstatisticasData> {
-  const [catalogo, { data: respostasRows }, { data: provasRows }] =
-    await Promise.all([
-      carregarCatalogoBanco(db),
-      db
-        .from("respostas_usuario")
-        .select(
-          "id_questao, data_resposta, acertou, motivo, dificuldade, grande_area, especialidade, tema_central, subtema_id",
-        )
-        .eq("user_id", userId)
-        .order("data_resposta", { ascending: false })
-        .limit(5000),
-      db
-        .from("provas_questoes")
-        .select("instituicao, ano, grande_area, subtema_id")
-        .limit(12000),
-    ]);
+): Promise<AnaliseDesempenhoData> {
+  const [
+    catalogo,
+    { data: respostasRows },
+    { data: provasRows },
+    { data: configRow },
+    { data: snapshotsRows },
+  ] = await Promise.all([
+    carregarCatalogoBanco(db),
+    db
+      .from("respostas_usuario")
+      .select(
+        "id_questao, data_resposta, acertou, motivo, dificuldade, grande_area, especialidade, tema_central, tema, tema_path, subtema_id",
+      )
+      .eq("user_id", userId)
+      .order("data_resposta", { ascending: false })
+      .limit(5000),
+    db
+      .from("provas_questoes")
+      .select("instituicao, ano, id_questao, grande_area, tema_central, subtema_id")
+      .limit(12000),
+    db
+      .from("config_estudo_usuario")
+      .select("provas_alvo")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    db
+      .from("historico_evolucao_usuario")
+      .select("data_snapshot, total_respostas, acerto_geral_pct, nota_media_q1_pct")
+      .eq("user_id", userId)
+      .order("data_snapshot", { ascending: true })
+      .limit(180),
+  ]);
 
   const respostas: RespostaEstatisticaRow[] = (respostasRows ?? []).map((r) => ({
     id_questao: String(r.id_questao),
@@ -355,15 +823,96 @@ export async function carregarEstatisticasUsuario(
     grande_area: String(r.grande_area),
     especialidade: String(r.especialidade),
     tema_central: String(r.tema_central),
+    tema: r.tema ? String(r.tema) : String(r.tema_central),
+    tema_path: r.tema_path ? String(r.tema_path) : null,
     subtema_id: r.subtema_id ? String(r.subtema_id) : null,
   }));
 
   const provas: ProvaEstatisticaRow[] = (provasRows ?? []).map((p) => ({
     instituicao: String(p.instituicao),
     ano: Number(p.ano),
+    id_questao: p.id_questao ? String(p.id_questao) : null,
     grande_area: p.grande_area ? String(p.grande_area) : null,
+    tema_central: p.tema_central ? String(p.tema_central) : null,
     subtema_id: p.subtema_id ? String(p.subtema_id) : null,
   }));
 
-  return calcularEstatisticasPainel({ respostas, provas, catalogo });
+  const provasAlvo: ProvaAlvoConfig[] = Array.isArray(configRow?.provas_alvo)
+    ? (configRow.provas_alvo as ProvaAlvoConfig[])
+    : [];
+
+  const snapshots: SnapshotEvolucaoRow[] = (snapshotsRows ?? []).map((s) => ({
+    data_snapshot: String(s.data_snapshot),
+    total_respostas: Number(s.total_respostas ?? 0),
+    acerto_geral_pct: Number(s.acerto_geral_pct ?? 0),
+    nota_media_q1_pct:
+      s.nota_media_q1_pct !== null && s.nota_media_q1_pct !== undefined
+        ? Number(s.nota_media_q1_pct)
+        : null,
+  }));
+
+  return calcularAnaliseDesempenho({
+    respostas,
+    provas,
+    catalogo,
+    provasAlvo,
+    snapshots,
+  });
+}
+
+/**
+ * Grava (ou atualiza) o snapshot diário real do usuário em `historico_evolucao_usuario`.
+ * Não grava quando `totalRespostas === 0` (regra de zero dados fictícios).
+ */
+export async function registrarSnapshotEvolucaoUsuario(
+  db: GeradorDbClient,
+  userId: string,
+  dataIso = getHojeIso(),
+): Promise<{ saved: boolean; reason?: string; snapshot?: SnapshotEvolucaoRow }> {
+  const analise = await carregarAnaliseDesempenhoUsuario(db, userId);
+
+  if (analise.totalRespostas === 0) {
+    return {
+      saved: false,
+      reason:
+        "Resolva e consolide pelo menos 1 questão antes de registrar um snapshot.",
+    };
+  }
+
+  const q1 = analise.predicoesProvas.filter((p) => p.tier === "Q1");
+  const poolNotas = q1.length > 0 ? q1 : analise.predicoesProvas;
+  const notaMediaQ1 =
+    poolNotas.length > 0
+      ? Number(
+          (
+            poolNotas.reduce((acc, p) => acc + p.notaEstimadaPct, 0) /
+            poolNotas.length
+          ).toFixed(2),
+        )
+      : null;
+
+  const { error } = await db.from("historico_evolucao_usuario").upsert(
+    {
+      user_id: userId,
+      data_snapshot: dataIso,
+      total_respostas: analise.totalRespostas,
+      acerto_geral_pct: analise.taxaAcertoGeral,
+      nota_media_q1_pct: notaMediaQ1,
+    },
+    { onConflict: "user_id,data_snapshot" },
+  );
+
+  if (error) {
+    throw new Error(`Falha ao registrar snapshot de evolução: ${error.message}`);
+  }
+
+  return {
+    saved: true,
+    snapshot: {
+      data_snapshot: dataIso,
+      total_respostas: analise.totalRespostas,
+      acerto_geral_pct: analise.taxaAcertoGeral,
+      nota_media_q1_pct: notaMediaQ1,
+    },
+  };
 }

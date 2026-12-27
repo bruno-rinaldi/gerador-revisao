@@ -42,6 +42,9 @@ logs/
 resources/**/*.pdf
 resources/**/*.csv
 resources/**/*.json
+resources/**/*.mhtml
+resources/**/*.txt
+resources/versão original/
 
 # Pastas de trabalho local do extrator Python (PDFs grandes e CSVs gerados)
 pdf-extractor/entrada/

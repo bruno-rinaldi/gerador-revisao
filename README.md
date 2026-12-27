@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 5 Concluído (v1 Completa em Produção)** — App Web completo na Vercel (`https://gerador-revisao.vercel.app`) + Supabase `gerador_revisao` (5 migrations) + Auth Server-Only + `npm run admin:senha` + todos os 6 módulos do Workspace Google Apps (**Hoje**, **6 Grandes Áreas**, **Importar**, **Estatísticas & Provas**, **Agenda & Cronograma + `.ICS`** e **Regras de Bolso**) + `collector/` v4.0.1 e `pdf-extractor/` v2.0. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 5 + Etapa A (Análise & Predição) Concluídos** — App Web na Vercel (`https://gerador-revisao.vercel.app`) + Supabase `gerador_revisao` (6 migrations, 10 tabelas com RLS) + Auth Server-Only + `npm run admin:senha` + todos os 6 módulos do Workspace Google Apps (**Hoje**, **6 Grandes Áreas**, **Importar**, **Análise & Predição `/estatisticas`** com 4 blocos + snapshots, **Agenda + `.ICS`** e **Regras de Bolso**) + `collector/` v4.0.1 e `pdf-extractor/` v2.0. Próximo: **Etapa B (FSRS $S/D/R$, perfis de semana, blocos 45 min, marcos `18/09`, descansos por terço e Prompt Socrático)**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -136,7 +136,7 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 
 ### Configuração Inicial do Supabase (Somente Admin)
 Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
-1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql), [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql) e [`0005_catalogo_contrato_spec009.sql`](./supabase/migrations/0005_catalogo_contrato_spec009.sql) no **SQL Editor**.
+1. Execute [`0001_schema_gerador_revisao.sql`](./supabase/migrations/0001_schema_gerador_revisao.sql), [`0002_seed_subtemas_catalogo.sql`](./supabase/migrations/0002_seed_subtemas_catalogo.sql), [`0003_collector_token.sql`](./supabase/migrations/0003_collector_token.sql), [`0004_fila_ingestao_usuario.sql`](./supabase/migrations/0004_fila_ingestao_usuario.sql), [`0005_catalogo_contrato_spec009.sql`](./supabase/migrations/0005_catalogo_contrato_spec009.sql) e [`0006_historico_evolucao_usuario.sql`](./supabase/migrations/0006_historico_evolucao_usuario.sql) no **SQL Editor**.
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
@@ -303,7 +303,8 @@ Gerador_de_Revisão/
 │       ├── 0002_seed_subtemas_catalogo.sql    # Seed idempotente dos 202 subtemas da Trilha ENARE
 │       ├── 0003_collector_token.sql           # Hash SHA-256 do Token Pessoal do coletor em perfis
 │       ├── 0004_fila_ingestao_usuario.sql     # Fila individual de ingestão (processamento manual / futuro Cron)
-│       └── 0005_catalogo_contrato_spec009.sql # Colunas subtema_secundario, aliases, ativo e updated_at (SPEC-009)
+│       ├── 0005_catalogo_contrato_spec009.sql # Colunas subtema_secundario, aliases, ativo e updated_at (SPEC-009)
+│       └── 0006_historico_evolucao_usuario.sql # Snapshots individuais de evolução (Acerto Geral × Nota Média Q1)
 ├── collector/                                 # Userscript Tampermonkey isolado (exporta JSON — SPEC-005)
 ├── pdf-extractor/                             # Utilitário Python isolado (PDF 26+ MB -> CSV leve — SPEC-006)
 ├── tests/                                     # Suíte TDD (unit/, e2e/ e fixtures/ anonimizadas)

@@ -127,3 +127,25 @@ Total de **202 subtemas teóricos** distribuídos em 3 níveis de progressão de
 - [ ] Sugestão de divisão Revisão × Estudo Novo combina corretamente os 3 fatores e respeita limites `[20%, 85%]`.
 - [ ] Fila de Hoje nunca excede o tempo configurado na Agenda Fixa do dia (anti-bola de neve).
 - [ ] Fallback neutro (`I_user = 0.5`) funciona sem erro quando ainda não há CSVs importados.
+
+---
+
+## 8. Evolução Aprovada (Parâmetros Cognitivos, FSRS e Análise/Predição — 2026-12-27)
+
+Com base na revisão de evidências em `resources/novos parametros.txt` e aprovação explícita:
+
+1. **Catálogo oficial:** fonte de verdade definida pelo **Contrato 3 (`SPEC-009`)** a partir de `resources/cronograma.pdf` (199 tarefas ativas, `subtema_principal` como título, `tema_central` sem numeral final como subtítulo, 6 Grandes Áreas em CAIXA ALTA com cores exclusivas).
+2. **Motor FSRS ($S$, $D$, $R$) — Etapa B:**
+   - **Estabilidade ($S$)** em dias (retenção-alvo `85%–90%`), **Dificuldade ($D \in [1, 10]$)** e **Recuperabilidade ($R = (1 + t / (9 \cdot S))^{-1}$)**.
+   - **Teto dinâmico na reta final:** intervalo limitado a `~20%` dos dias restantes até a prova prioritária.
+3. **Tratamento cirúrgico das 5 etiquetas de erro:**
+   - `chute`: peso **`0.0`** (tratado como erro para impedir falso domínio).
+   - `nao_sei` / `confundi`: reduzem a Estabilidade $S$ (e `nao_sei` recorrente dispara alerta de revisão teórica).
+   - `interpretacao` / `atencao`: contabilizados à parte como **Erros de Execução** (não derrubam a Estabilidade teórica $S$, com alerta visual quando houver repetição).
+4. **Rotina e Marcos configuráveis por usuário (em `/agenda`):**
+   - **Blocos clínicos:** padrão `45 min` (configurável em `30 / 45 / 50 min`).
+   - **Perfis rápidos ("Semana Atípica"):** `Semana Padrão`, `Semana Leve`, `Sprint Final`.
+   - **Marcos individuais:** data de início (simulado de balizamento), data-limite de matéria nova (ex.: `18/09` → inicia reta final direcionada), meta diária de questões (ex.: `50/dia`), simulados aos domingos e regime de descanso progressivo por terços da preparação.
+5. **Análise de Desempenho & Predição (`/estatisticas` — Etapa A):**
+   - 4 blocos (excluindo *53 Temas Centrais*): (1) Relatório expansível por Matéria e Subdivisões, (2) Matriz de Quadrantes `65% × 500q` (Áreas e Temas Centrais), (3) Histórico de Evolução por snapshots (`gerador_revisao.historico_evolucao_usuario` — migration `0006`) e (4) Predição de Desempenho nas Provas (somente para bancas realmente importadas em `provas_questoes`), além de **Erros de Execução** e botão **Copiar IDs de Erros**.
+   - **Regra inviolável de dados reais:** zero dados fictícios ou simulados na tela real enquanto não houver questões resolvidas ou CSVs de provas importados.

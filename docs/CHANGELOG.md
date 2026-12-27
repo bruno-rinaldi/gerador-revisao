@@ -5,6 +5,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Etapa A concluída (Nova `/estatisticas` de 4 Blocos + Snapshots + Zero Dados Fictícios):**
+  - Migration `supabase/migrations/0006_historico_evolucao_usuario.sql` (`gerador_revisao.historico_evolucao_usuario` com RLS individual) aplicada no Supabase remoto.
+  - `SPEC-007` atualizada com os parâmetros aprovados de ciência cognitiva (FSRS, `chute = 0.0`, Erros de Execução, blocos 45 min, marcos `18/09`, descansos progressivos e snapshots).
+  - Nova página `/estatisticas` (`src/lib/estatisticas-service.ts`, `src/app/(workspace)/estatisticas/actions.ts`, `src/components/estatisticas-dashboard.tsx`) seguindo exatamente o protótipo aprovado (Relatório expansível por Matéria e Subdivisões, Matriz SVG de Quadrantes `65% × 500q`, Evolução SVG com `Registrar Snapshot Hoje` e snapshot automático ao importar respostas, Predição por banca apenas para CSVs importados, Erros de Execução e botão `Copiar IDs de Erros`) + `tests/unit/estatisticas-predicao.test.ts`.
 - **Estágio 5B concluído (v1 Completa — `/estatisticas`, `/agenda` + `.ICS`, `/regras` e E2E):**
   - `src/lib/estatisticas-service.ts` + `src/components/estatisticas-dashboard.tsx`: Matriz de Quadrantes (`65% / 500q`), radiografia de erros `[1]..[5]`, evolução semanal, top fraquezas e incidência das provas compartilhadas cruzada com o desempenho do usuário.
   - `src/lib/agenda-service.ts` + `src/components/agenda-workspace.tsx` + `src/app/(workspace)/agenda/actions.ts` + `GET /api/agenda/ics`: Agenda Fixa semanal, provas-alvo + pesos, modo da trilha, divisão Revisão × Estudo Novo com sugestão automática, projeção de 28 dias e exportação RFC-5545 `.ICS`.
