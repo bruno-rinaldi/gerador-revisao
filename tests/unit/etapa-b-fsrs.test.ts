@@ -7,6 +7,7 @@ import {
 import { gerarPromptSocratico } from "@/lib/prompt-socratico";
 import { calcularAnaliseDesempenho } from "@/lib/estatisticas-service";
 import { montarResumoHoje } from "@/lib/hoje-service";
+import { gerarProjecao28Dias } from "@/lib/agenda-service";
 import type { CatalogoDbRow } from "@/lib/catalogo-service";
 
 describe("Etapa B — Motor FSRS (S, D, R) e Etiquetas Cirúrgicas", () => {
@@ -322,5 +323,108 @@ describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", 
     expect(tep?.alertaExecucao).toBe(true);
     expect(tep?.alertaTeoria).toBe(true);
     expect(tep?.estabilidadeDias).toBeGreaterThan(0);
+  });
+
+  it("não gera revisão no mesmo dia do 1º estudo, mas agenda a 1ª revisão em dia posterior na Agenda 28d", () => {
+    const cat: CatalogoDbRow[] = [
+      {
+        id: "sub-novo-hoje",
+        slug: "cardio-ic",
+        grande_area: "Clínica Médica",
+        especialidade: "Cardiologia",
+        bloco_tema: "CARDIOLOGIA",
+        subtema: "Insuficiência Cardíaca Aguda",
+        subtema_secundario: null,
+        nivel_complexidade: 1,
+        ordem_pedagogica: 1,
+        aliases: [],
+        ativo: true,
+      },
+      {
+        id: "sub-outro",
+        slug: "pneumo-dpoc",
+        grande_area: "Clínica Médica",
+        especialidade: "Pneumologia",
+        bloco_tema: "PNEUMOLOGIA",
+        subtema: "DPOC",
+        subtema_secundario: null,
+        nivel_complexidade: 1,
+        ordem_pedagogica: 2,
+        aliases: [],
+        ativo: true,
+      },
+    ];
+
+    // Usuário estudou IC Aguda pela 1ª vez HOJE (2026-12-28, segunda) e errou todas
+    const respostasHoje = Array.from({ length: 5 }, (_, i) => ({
+      id_questao: `ic-${i}`,
+      data_resposta: "2026-12-28",
+      acertou: false,
+      motivo: "nao_sei" as const,
+      dificuldade: "media" as const,
+      subtema_id: "sub-novo-hoje",
+      grande_area: "Clínica Médica",
+      especialidade: "Cardiologia",
+      tema_central: "CARDIOLOGIA",
+      tema: "Insuficiência Cardíaca Aguda",
+    }));
+
+    // 1. Em Hoje (/): NÃO aparece como tarefa de revisão hoje, fica protegido em revisoesEmDia
+    const resumoHoje = montarResumoHoje({
+      hojeIso: "2026-12-28",
+      respostas: respostasHoje,
+      catalogo: cat,
+      progressoPorSubtemaId: new Map(),
+      provasQuestoes: [],
+      config: {
+        provasAlvo: [],
+        modoTrilha: "hibrido",
+        pctRevisao: 50,
+        agendaFixa: { seg: 90, ter: 90, qua: 90, qui: 90, sex: 90, sab: 90, dom: 0 },
+      },
+      concluidosHojeSlugs: new Set(),
+    });
+
+    expect(
+      resumoHoje.filaHoje.some(
+        (b) => b.subtemaSlug === "cardio-ic" && b.tipo === "revisao",
+      ),
+    ).toBe(false);
+    const protegido = resumoHoje.revisoesEmDia.find(
+      (r) => r.subtemaSlug === "cardio-ic",
+    );
+    expect(protegido).toBeDefined();
+    expect(protegido?.intervaloAlvoDias).toBeGreaterThanOrEqual(1);
+    expect(protegido?.justificativa).toContain("1º estudo hoje");
+
+    // 2. Em Agenda 28d (/agenda): NÃO aparece no dia 0 (hoje), mas É agendada em dia posterior (>= 1)
+    const dias28 = gerarProjecao28Dias({
+      inicioIso: "2026-12-28",
+      catalogo: cat,
+      respostas: respostasHoje,
+      progressoPorSubtemaId: new Map(),
+      provasQuestoes: [],
+      config: {
+        provasAlvo: [],
+        modoTrilha: "hibrido",
+        pctRevisao: 50,
+        agendaFixa: { seg: 90, ter: 90, qua: 90, qui: 90, sex: 90, sab: 90, dom: 0 },
+      },
+    });
+
+    expect(
+      dias28[0].blocos.some(
+        (b) => b.subtemaSlug === "cardio-ic" && b.tipo === "revisao",
+      ),
+    ).toBe(false);
+
+    const diaAgendadoIdx = dias28.findIndex(
+      (d, idx) =>
+        idx >= 1 &&
+        d.blocos.some(
+          (b) => b.subtemaSlug === "cardio-ic" && b.tipo === "revisao",
+        ),
+    );
+    expect(diaAgendadoIdx).toBeGreaterThanOrEqual(1);
   });
 });

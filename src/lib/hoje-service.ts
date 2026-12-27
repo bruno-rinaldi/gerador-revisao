@@ -303,22 +303,25 @@ export function montarResumoHoje(params: {
       diasAteProvaPrioritaria,
     });
 
-    const ultimaDataResposta =
-      tentativas.length > 0
-        ? tentativas
-            .map((t) => t.data)
-            .sort()
-            .at(-1)!
-        : null;
-
-    const ultimaReferencia = [ultimaDataResposta, prog?.ultima_revisao_em ?? null]
+    const datasAtividade = [
+      ...tentativas.map((t) => t.data),
+      ...(prog?.ultima_revisao_em ? [prog.ultima_revisao_em] : []),
+    ]
       .filter((d): d is string => Boolean(d))
-      .sort()
-      .at(-1);
+      .sort();
+
+    const ultimaReferencia = datasAtividade.at(-1);
+    const primeiraReferencia = datasAtividade[0];
 
     const diasSemVer = ultimaReferencia
       ? diffDaysIso(ultimaReferencia, params.hojeIso)
       : 7;
+
+    // Estudado pela 1ª vez hoje: todas as atividades ocorreram hoje (>= hojeIso) e sem ciclos anteriores
+    const estudadoPelaPrimeiraVezHoje =
+      Boolean(primeiraReferencia) &&
+      primeiraReferencia >= params.hojeIso &&
+      (prog?.ciclos_revisao_bons ?? 0) === 0;
 
     const aval = avaliarPrioridadeSubtema({
       subtemaSlug: sub.slug,
@@ -340,6 +343,7 @@ export function montarResumoHoje(params: {
         tentativas.length > 0 ? fsrs.recuperabilidade : undefined,
       errosExecucao: fsrs.errosExecucao,
       diasAteProvaPrioritaria,
+      estudadoPelaPrimeiraVezHoje,
     });
     aval.alertaTeoria = fsrs.alertaTeoria;
 

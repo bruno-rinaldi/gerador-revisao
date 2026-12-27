@@ -5,6 +5,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Regra do 1º Dia de Estudo + Processamento Automático da Fila (Next.js `after()` + Vercel Cron):**
+  - `src/lib/algoritmo.ts`, `src/lib/hoje-service.ts` e `src/lib/agenda-service.ts`: tópicos estudados pela 1ª vez hoje já têm a 1ª revisão calculada pelas respostas do dia, mas nunca entram como tarefa de revisão no mesmo dia (agendados automaticamente para dia posterior na Agenda 28d).
+  - `src/app/api/coletor/respostas/route.ts`: processamento automático em segundo plano via `after()` logo após responder `202 Accepted` ao Tampermonkey.
+  - `src/app/api/cron/processar-fila/route.ts` + `vercel.json`: Cron diário de segurança na Vercel (compatível com Free Tier), protegido por `Authorization: Bearer <CRON_SECRET>`.
+  - `src/lib/supabase/pagination.ts`: paginação paralela para contornar `max_rows = 1000` do PostgREST em `provas_questoes` e `respostas_usuario`.
 - **Pré-Classificador em Lote (`pdf-extractor/classificar_provas.py` — v2.1):**
   - Pré-classificação determinística em Python stdlib guiada pelo catálogo oficial `SPEC-009` (`.csv` ou `.json`), com pontuação IDF por raridade, expansão de siglas médicas, compatibilidade com CSVs legados e `SPEC-006`, preservação de revisões manuais (`--sobrescrever` opcional) e suíte TDD `pdf-extractor/test_classificar_provas.py` (6 testes).
 - **Etapa B concluída (Motor FSRS $S/D/R$, Agenda Evoluída, Refino Bayesiano e Prompt Socrático):**

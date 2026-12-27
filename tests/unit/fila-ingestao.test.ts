@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agregarResultadosFila,
+  validarAutorizacaoCron,
   validarPayloadParaFila,
 } from "@/lib/fila-ingestao-service";
 
@@ -65,5 +66,18 @@ describe("fila-ingestao-service (ADR-0005 — fila por usuário)", () => {
       bloqueados: 1,
       invalidos: 1,
     });
+  });
+
+  it("valida Authorization Bearer do Vercel Cron em tempo constante", () => {
+    expect(validarAutorizacaoCron("Bearer segredo-cron-123", "segredo-cron-123")).toBe(
+      true,
+    );
+    expect(validarAutorizacaoCron("Bearer errado", "segredo-cron-123")).toBe(
+      false,
+    );
+    expect(validarAutorizacaoCron(null, "segredo-cron-123")).toBe(false);
+    expect(validarAutorizacaoCron("Bearer segredo-cron-123", undefined)).toBe(
+      false,
+    );
   });
 });

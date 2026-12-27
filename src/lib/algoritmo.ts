@@ -29,6 +29,12 @@ export interface AvaliacaoSubtemaInput {
   recuperabilidade?: number; // 0..1
   errosExecucao?: number;
   diasAteProvaPrioritaria?: number | null;
+  /**
+   * True quando o subtema foi estudado pela primeira vez no próprio dia de referência
+   * (todas as respostas/revisões ocorreram hoje e ainda não há ciclos anteriores).
+   * A 1ª revisão é calculada a partir das respostas de hoje, mas agendada para um dia posterior.
+   */
+  estudadoPelaPrimeiraVezHoje?: boolean;
 }
 
 export interface AvaliacaoSubtemaResult {
@@ -477,6 +483,28 @@ export function avaliarPrioridadeSubtema(
       Math.floor(input.diasAteProvaPrioritaria * 0.2),
     );
     intervalo = Math.min(intervalo, tetoRetaFinal);
+  }
+
+  // Regra do 1º dia: tópico estudado pela primeira vez hoje já tem sua 1ª revisão
+  // calculada a partir das respostas de hoje, mas NUNCA entra como tarefa de revisão no mesmo dia.
+  if (input.estudadoPelaPrimeiraVezHoje) {
+    const diasAtePrimeiraRevisao = Math.max(1, intervalo);
+    return {
+      subtemaSlug: input.subtemaSlug,
+      subtemaNome: input.subtemaNome,
+      estado: "em_dia",
+      score: 0,
+      intervaloAlvoDias: diasAtePrimeiraRevisao,
+      diasSemVer: 0,
+      dEff,
+      incidenciaUser: inc,
+      estabilidadeDias: input.estabilidadeDias,
+      dificuldadeFsrs: input.dificuldadeFsrs,
+      recuperabilidade: input.recuperabilidade,
+      errosExecucao: input.errosExecucao ?? 0,
+      alertaExecucao: (input.errosExecucao ?? 0) >= 2,
+      justificativa: `1º estudo hoje (${Math.round(dEff * 100)}% efetivo) · 1ª revisão agendada em ${diasAtePrimeiraRevisao}d`,
+    };
   }
 
   // Trava "em_dia": tema dominado (>=80%) com menos de 50% do intervalo não fura fila

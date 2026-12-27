@@ -35,13 +35,13 @@ export function QueueProcessCard({ resumo }: { resumo: ResumoFilaUsuario }) {
             >
               {pendentesAtual > 0
                 ? `${pendentesAtual} lote(s) · ${itensAtual} questão(ões) pendente(s)`
-                : "Em dia"}
+                : "Automático ativo · Em dia"}
             </span>
           </div>
           <p className="text-sm text-[#5f6368]">
-            Os dados enviados pela sua extensão chegam na sua fila individual.
-            Clique abaixo para consolidar no seu histórico e atualizar suas
-            revisões.
+            As respostas enviadas pela extensão são processadas automaticamente
+            em segundos (com varredura diária de segurança). Use o botão ao lado
+            apenas se quiser forçar a consolidação de pendências agora.
           </p>
           {resumo.ultimoProcessadoEm && (
             <p className="text-xs text-[#5f6368]">
@@ -60,8 +60,8 @@ export function QueueProcessCard({ resumo }: { resumo: ResumoFilaUsuario }) {
             {pending
               ? "Processando fila..."
               : pendentesAtual > 0
-                ? `Processar minha fila (${itensAtual})`
-                : "Processar minha fila"}
+                ? `Processar pendências (${itensAtual})`
+                : "Verificar fila agora"}
           </button>
         </form>
       </div>

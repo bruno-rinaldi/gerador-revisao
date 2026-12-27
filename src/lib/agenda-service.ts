@@ -177,7 +177,7 @@ export function gerarProjecao28Dias(params: {
       .map((p) => p.subtema_id),
   ]);
 
-  const filaRevisoes = [...estudadosIds]
+  const revisoesAgendaveis = [...estudadosIds]
     .map((subId) => {
       const sub = byId.get(subId);
       if (!sub) return null;
@@ -190,24 +190,72 @@ export function gerarProjecao28Dias(params: {
         diasAteProvaPrioritaria: diasAteProva,
       });
 
+      const datasAtividade = [
+        ...tentativas.map((t) => t.data),
+        ...(prog?.ultima_revisao_em ? [prog.ultima_revisao_em] : []),
+      ]
+        .filter((d): d is string => Boolean(d))
+        .sort();
+      const primeiraReferencia = datasAtividade[0];
+      const ultimaReferencia = datasAtividade.at(-1);
+      const diasSemVer = ultimaReferencia
+        ? diffDaysIso(ultimaReferencia, params.inicioIso)
+        : fsrs.diasSemVer;
+
+      const estudadoPelaPrimeiraVezHoje =
+        Boolean(primeiraReferencia) &&
+        primeiraReferencia >= params.inicioIso &&
+        (prog?.ciclos_revisao_bons ?? 0) === 0;
+
+      const dEff = calcularDesempenhoEfetivo(tentativas);
+
       const aval = avaliarPrioridadeSubtema({
         subtemaSlug: sub.slug,
         subtemaNome: sub.subtema,
-        dEff: calcularDesempenhoEfetivo(tentativas),
+        dEff,
         totalQuestoes: tentativas.length,
         incidenciaUser: incUser,
-        diasSemVer: fsrs.diasSemVer,
+        diasSemVer,
         ciclosBons: prog?.ciclos_revisao_bons ?? 0,
         estabilidadeDias: fsrs.estabilidadeDias,
         dificuldadeFsrs: fsrs.dificuldadeFsrs,
         recuperabilidade: fsrs.recuperabilidade,
         errosExecucao: fsrs.errosExecucao,
         diasAteProvaPrioritaria: diasAteProva,
+        estudadoPelaPrimeiraVezHoje,
       });
-      return aval.estado === "elegivel" ? { sub, aval } : null;
+
+      if (aval.estado === "elegivel") {
+        return {
+          sub,
+          aval,
+          disponivelOffset: 0,
+          prioridadeOrdenacao: aval.score,
+          justificativaAgenda: aval.justificativa,
+          agendado: false,
+        };
+      }
+
+      // Em dia hoje (incluindo 1º estudo hoje): agenda a 1ª/próxima revisão
+      // na janela de 28 dias, SEMPRE a partir de offset >= 1 (nunca no dia de estudo novo)
+      const offsetAlvo = Math.max(1, aval.intervaloAlvoDias - diasSemVer);
+      if (offsetAlvo < 28) {
+        const scoreProjetado = Math.round(45 * incUser + 35 * (1 - dEff) + 20 * 0.6);
+        return {
+          sub,
+          aval: { ...aval, score: scoreProjetado },
+          disponivelOffset: offsetAlvo,
+          prioridadeOrdenacao: scoreProjetado,
+          justificativaAgenda: estudadoPelaPrimeiraVezHoje
+            ? `1ª revisão pós-estudo (${Math.round(dEff * 100)}% efetivo · ciclo ${aval.intervaloAlvoDias}d)`
+            : `Revisão programada (${Math.round(dEff * 100)}% efetivo · ciclo ${aval.intervaloAlvoDias}d)`,
+          agendado: false,
+        };
+      }
+
+      return null;
     })
-    .filter((x): x is NonNullable<typeof x> => x !== null)
-    .sort((a, b) => b.aval.score - a.aval.score);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 
   // Fila de estudos novos (Frente A)
   const novosOrdenados = ordenarAgendaBase(
@@ -216,7 +264,6 @@ export function gerarProjecao28Dias(params: {
     params.config.modoTrilha,
   );
 
-  let revIdx = 0;
   let novoIdx = 0;
   const pctRev = (params.config.pctRevisao ?? 50) / 100;
   const blocoMin = params.config.minutosPorBloco ?? 45;
@@ -257,13 +304,20 @@ export function gerarProjecao28Dias(params: {
       });
     } else if (totalBlocos > 0) {
       const pctRevDia = emRetaFinal ? 1.0 : pctRev;
-      const restantesRev = filaRevisoes.length - revIdx;
-      const qtdRev = Math.min(restantesRev, Math.round(totalBlocos * pctRevDia));
+      const disponiveisHoje = revisoesAgendaveis
+        .filter((r) => !r.agendado && r.disponivelOffset <= offset)
+        .sort((a, b) => b.prioridadeOrdenacao - a.prioridadeOrdenacao);
+
+      const qtdRev = Math.min(
+        disponiveisHoje.length,
+        Math.round(totalBlocos * pctRevDia),
+      );
       const qtdNovo = emRetaFinal ? 0 : totalBlocos - qtdRev;
 
       for (let i = 0; i < qtdRev; i++) {
-        const entry = filaRevisoes[revIdx++];
+        const entry = disponiveisHoje[i];
         if (!entry) break;
+        entry.agendado = true;
         blocos.push({
           subtemaId: entry.sub.id,
           subtemaSlug: entry.sub.slug,
@@ -273,7 +327,7 @@ export function gerarProjecao28Dias(params: {
           tipo: "revisao",
           minutos: blocoMin,
           score: entry.aval.score,
-          justificativa: entry.aval.justificativa,
+          justificativa: entry.justificativaAgenda,
         });
       }
 

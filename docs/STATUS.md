@@ -40,6 +40,11 @@
 - [x] **Pré-Classificador em Lote (`pdf-extractor/classificar_provas.py`):**
   - Utilitário Python stdlib (zero dependências extras) guiado pelo catálogo oficial `SPEC-009` (`.csv` ou `.json`) que converte CSVs extraídos (`SPEC-006`) ou legados para o contrato `SPEC-006 v1.0`, preservando linhas já classificadas manualmente e validado por `pdf-extractor/test_classificar_provas.py` (6 testes TDD).
 
+- [x] **Automação da Fila + Regra do 1º Dia de Estudo + Paginação Supabase:**
+  - `src/lib/supabase/pagination.ts` (`fetchAllSupabaseRows`): contorna o limite `max_rows = 1000` do PostgREST em `provas_questoes` (9.816 questões / 12 bancas unificadas) e `respostas_usuario`.
+  - Regra do 1º dia (`src/lib/algoritmo.ts`, `src/lib/hoje-service.ts`, `src/lib/agenda-service.ts`): respostas do 1º dia de estudo já calculam a 1ª revisão no FSRS, mas nunca geram tarefa de revisão no mesmo dia (agendada automaticamente em dia posterior na Agenda 28d).
+  - Processamento automático da fila via `after()` do Next.js 15 em `POST /api/coletor/respostas` + rede de segurança via Vercel Cron diário (`GET /api/cron/processar-fila` + `vercel.json` protegido por `CRON_SECRET`).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*

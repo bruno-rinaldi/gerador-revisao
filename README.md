@@ -117,7 +117,7 @@ Especificado integralmente em [`SPEC-007`](./docs/specs/07-algoritmo-revisao-e-a
 - **Unidade de agendamento:** **202 subtemas teóricos** extraídos da coluna `Tarefa` da *Trilha ENARE* (mais subtemas dinâmicos de `Oftalmologia` e `Otorrinolaringologia` em `Outros`), com 3 níveis de complexidade pedagógica — **sem** replicar a divisão fixa de semanas do cronograma original.
 - **Agenda Base (Estudo Novo):** combina progressão de complexidade (`Nível 1 → 2 → 3`) com incidência ponderada pelas provas-alvo do usuário ($I_{\text{user}}$), nos modos `hibrido`, `incidencia` ou `trilha`.
 - **Motor de Revisões (FSRS $S/D/R$ + 2 camadas):**
-  1. **Desempenho Efetivo ($D_{\text{eff}}$) e Estabilidade FSRS ($S$, $D$, $R$):** janela das últimas 25 tentativas ponderando acerto, dificuldade (`facil` / `media` / `dificil`) e etiquetas cirúrgicas (`chute = 0.0` para impedir falso domínio; `interpretacao` e `atencao` contabilizados separadamente como **Erros de Execução** sem derrubar $S$, disparando alerta com $\ge 2$; `nao_sei` disparando alerta de base teórica com $\ge 3$). Teto normal de 45 dias + teto dinâmico de `~20%` dos dias restantes na reta final.
+  1. **Desempenho Efetivo ($D_{\text{eff}}$) e Estabilidade FSRS ($S$, $D$, $R$):** janela das últimas 25 tentativas ponderando acerto, dificuldade (`facil` / `media` / `dificil`) e etiquetas cirúrgicas (`chute = 0.0` para impedir falso domínio; `interpretacao` e `atencao` contabilizados separadamente como **Erros de Execução** sem derrubar $S$, disparando alerta com $\ge 2$; `nao_sei` disparando alerta de base teórica com $\ge 3$). Teto normal de 45 dias + teto dinâmico de `~20%` dos dias restantes na reta final. Tópicos estudados pela 1ª vez hoje já têm sua 1ª revisão calculada pelas respostas de hoje, porém **nunca** agendada no mesmo dia do estudo novo (entra a partir do dia previsto na Agenda 28d).
   2. **Score de Prioridade (`0..100`):** `45% Incidência nas suas provas` + `35% Fraqueza` + `20% Atraso/Recuperabilidade (1 - R)`, protegido pela trava **`Em dia`** (subtema dominado $\ge 80\%$ com menos de `50%` do intervalo não fura a fila).
 - **Agenda Inteligente e Divisão Revisão × Estudo Novo:** blocos configuráveis de `30/45/50 min` (padrão clínico `45 min`), meta diária de questões (`50 q/dia`), presets de **Semana Atípica** em 1 clique (*Padrão / Leve / Sprint Final*), data de início (*Simulado de Balizamento* no Dia 1), data-limite de matéria nova (`18/09` → modo automático **Reta Final** 100% revisão), domingos reservados para simulados/provas e **regime de descanso progressivo por terços** — sempre sem gerar bola de neve.
 
@@ -150,9 +150,10 @@ SUPABASE_URL=https://<seu-projeto>.supabase.co
 SUPABASE_ANON_KEY=<anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 APP_URL=http://localhost:3000
+CRON_SECRET=<segredo-aleatorio-32-chars-para-vercel-cron>
 ```
 
-Na **Vercel**, cadastre as mesmas variáveis com `APP_URL=https://gerador-revisao.vercel.app` (padrão automático em produção).
+Na **Vercel**, cadastre as mesmas variáveis com `APP_URL=https://gerador-revisao.vercel.app` e `CRON_SECRET` (usado automaticamente pelo Vercel Cron em `vercel.json`).
 
 ---
 
@@ -219,10 +220,10 @@ npm run admin:senha
 
 O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no terminal (recusa argumentos de linha de comando e não existe rota web), grava a senha com hash diretamente no banco de dados (Supabase Auth, junto aos demais usuários) e garante o papel `admin` em `gerador_revisao.perfis`. Nenhuma senha é salva no repositório.
 
-### 7.3 Rotina Diária — Coleta em Fila e Processamento (`SPEC-005` / `ADR-0005`)
-1. Resolva questões normalmente no Chrome com o userscript `collector/` v4.0.1 conectado. Cada resposta é enviada automaticamente em segundo plano via `GM_xmlhttpRequest` (sem impactar o site original e sem acumular histórico local) e gravada com resposta `202 Accepted` na sua fila individual (`gerador_revisao.fila_ingestao_usuario`).
-2. Ao errar (ou acertar no chute), classifique pelo botão flutuante **MT** ou pelas teclas `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute — a atualização também é enfileirada na hora (idempotente, sem duplicar).
-3. No App Web (na tela **Hoje** `/` ou em **Importar** `/importar`), clique em **Processar minha fila** para consolidar seus lotes pendentes na tabela definitiva `respostas_usuario` com o mesmo motor de validação e deduplicação do upload JSON. *(Nesta fase inicial o disparo é manual por usuário; após testes em produção, poderá ser automatizado via Cron.)*
+### 7.3 Rotina Diária — Coleta e Processamento Automático da Fila (`SPEC-005` / `ADR-0005`)
+1. Resolva questões normalmente no Chrome com o userscript `collector/` v4.0.1 conectado. Cada resposta é enviada automaticamente em segundo plano via `GM_xmlhttpRequest` (sem impactar o site original e sem acumular histórico local), gravada com `202 Accepted` em `gerador_revisao.fila_ingestao_usuario` e **processada automaticamente em segundo plano (`after()` do Next.js 15)** em ~1–2 segundos — já consolidando na tabela definitiva `respostas_usuario`.
+2. Ao errar (ou acertar no chute), classifique pelo botão flutuante **MT** ou pelas teclas `[1]` Não sei · `[2]` Confundi · `[3]` Interpretação · `[4]` Atenção · `[5]` Chute — a atualização também é enfileirada e consolidada automaticamente na hora (idempotente, sem duplicar).
+3. **Rede de segurança automática + fallback manual:** um **Vercel Cron diário** (`GET /api/cron/processar-fila` via `vercel.json`, autenticado por `CRON_SECRET`) varre qualquer lote que tenha ficado pendente por oscilação momentânea. Você também pode clicar em **Verificar fila agora / Processar pendências** em `/` ou `/importar` quando quiser.
 4. Caso a internet oscile, o botão **MT** guarda apenas os pendentes de envio e sincroniza automaticamente na próxima questão (ou clicando em **Reenviar**). Você também pode importar um `.json` manualmente em **Importar** como backup.
 
 ### 7.4 Gerenciar Catálogo Oficial (`SPEC-009`) e Base de Provas (`SPEC-006` — Admin)

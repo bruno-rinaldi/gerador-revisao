@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import {
   extractBearerToken,
   hashCollectorToken,
@@ -6,6 +6,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/env";
 import {
   enfileirarLoteParaUsuario,
+  processarFilaDoUsuario,
   validarPayloadParaFila,
 } from "@/lib/fila-ingestao-service";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -72,17 +73,32 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const userId = String(perfil.user_id);
     const queued = await enfileirarLoteParaUsuario(
       adminClient,
-      String(perfil.user_id),
+      userId,
       rawBody,
       "coletor_api",
     );
+
+    // Processa automaticamente a fila deste usuário em segundo plano após responder 202
+    // (sem atrasar o Tampermonkey; se falhar, o lote permanece pendente para o Cron diário)
+    after(async () => {
+      try {
+        await processarFilaDoUsuario(adminClient, userId);
+      } catch (bgErr) {
+        console.error(
+          "[coletor/after] Falha transitória ao processar fila automática:",
+          bgErr instanceof Error ? bgErr.message : bgErr,
+        );
+      }
+    });
 
     return NextResponse.json(
       {
         ok: true,
         enfileirado: true,
+        processamento: "automatico",
         queue_id: queued.queueId,
         total_itens: queued.totalItens,
       },

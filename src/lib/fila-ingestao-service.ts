@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import { importarRespostasParaUsuario } from "@/lib/importar-respostas-service";
@@ -35,6 +36,29 @@ export interface ProcessamentoFilaConsolidado {
   ignorados: number;
   bloqueados: number;
   invalidos: number;
+}
+
+export interface ProcessamentoFilaGlobal extends ProcessamentoFilaConsolidado {
+  usuariosProcessados: number;
+}
+
+/**
+ * Valida o header `Authorization: Bearer <CRON_SECRET>` em tempo constante
+ * para proteger a rota de Cron da Vercel (`/api/cron/processar-fila`).
+ */
+export function validarAutorizacaoCron(
+  authHeader: string | null,
+  cronSecret: string | undefined,
+): boolean {
+  const secret = cronSecret?.trim();
+  if (!secret || !authHeader) return false;
+  const match = authHeader.trim().match(/^Bearer\s+(.+)$/i);
+  if (!match) return false;
+  const provided = match[1].trim();
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(secret, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 export function validarPayloadParaFila(rawBody: string): ValidacaoFilaResult {
@@ -222,7 +246,8 @@ export async function processarFilaDoUsuario(
           processed_at: new Date().toISOString(),
         })
         .eq("id", lote.id)
-        .eq("user_id", userId);
+        .eq("user_id", userId)
+        .eq("status", "pendente");
 
       resultados.push({
         ok: true,
@@ -251,4 +276,52 @@ export async function processarFilaDoUsuario(
   }
 
   return agregarResultadosFila(resultados);
+}
+
+/**
+ * Varre todas as filas com lotes `pendente` (usado pelo Vercel Cron diário de segurança),
+ * processando cada `user_id` de forma estritamente isolada.
+ */
+export async function processarFilasPendentesTodosUsuarios(
+  adminClient: ReturnType<typeof createSupabaseAdminClient>,
+): Promise<ProcessamentoFilaGlobal> {
+  const { data: pendentes, error } = await adminClient
+    .from("fila_ingestao_usuario")
+    .select("user_id")
+    .eq("status", "pendente")
+    .order("created_at", { ascending: true })
+    .limit(500);
+
+  if (error) {
+    throw new Error(`Falha ao consultar filas pendentes: ${error.message}`);
+  }
+
+  const userIds = [
+    ...new Set((pendentes ?? []).map((r) => String(r.user_id))),
+  ];
+
+  const consolidado: ProcessamentoFilaGlobal = {
+    usuariosProcessados: 0,
+    lotesProcessados: 0,
+    lotesComErro: 0,
+    novos: 0,
+    atualizados: 0,
+    ignorados: 0,
+    bloqueados: 0,
+    invalidos: 0,
+  };
+
+  for (const uid of userIds) {
+    const res = await processarFilaDoUsuario(adminClient, uid);
+    consolidado.usuariosProcessados += 1;
+    consolidado.lotesProcessados += res.lotesProcessados;
+    consolidado.lotesComErro += res.lotesComErro;
+    consolidado.novos += res.novos;
+    consolidado.atualizados += res.atualizados;
+    consolidado.ignorados += res.ignorados;
+    consolidado.bloqueados += res.bloqueados;
+    consolidado.invalidos += res.invalidos;
+  }
+
+  return consolidado;
 }
