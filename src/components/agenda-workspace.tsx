@@ -24,6 +24,7 @@ const GA_STYLE: Record<string, string> = {
   Pediatria: "bg-[#e6f4ea] text-[#137333] border-[#a8dab5]",
   "Medicina Preventiva": "bg-[#fef7e0] text-[#b06000] border-[#fdd663]",
   Outros: "bg-[#f3e8fd] text-[#6a1b9a] border-[#d7aefb]",
+  Simulado: "bg-[#f3e8fd] text-[#6a1b9a] border-[#d7aefb]",
 };
 
 const PERFIS_SEMANA: Record<

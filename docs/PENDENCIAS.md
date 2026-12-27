@@ -26,6 +26,15 @@
 - [x] **P04 — Meta diária de questões ao vivo em Hoje (`/`)** *(Concluído em 2026-12-27 · branch `feat/p04-meta-diaria-questoes`)*
   - **Entregue:** cálculo em tempo real em `src/lib/hoje-service.ts` (`questoesHoje`, `acertosHoje`, `taxaAcertoHoje`, `pctMetaQuestoesHoje`) e KPI dedicado **`Meta diária de questões`** em `src/components/hoje-queue-board.tsx` (`X / Y q hoje`, barra de progresso independente azul→verde ao atingir 100%, preservando acerto de hoje + total acumulado), coberto por TDD em `tests/unit/p04-meta-questoes-hoje.test.ts`.
 
+- [x] **P16 — Geração de simulados (Balizamento & Bimestral)** *(Concluído em 2026-12-27 · branch `feat/p16-geracao-simulados`)*
+  - **Entregue:** motor puro `src/lib/simulado-generator.ts`, API server-only `POST /api/simulados/gerar` e card **`Gerador de Simulados (IDs Prontos)`** em `/estatisticas` (com atalho direto no card de Simulado em **Hoje**): gera listas de `50/75/100/120` questões ponderadas pela ordem de preferência/pesos das Provas-Alvo, ignorando anuladas e equilibrando áreas — tanto no modo **Balizamento (geral)** quanto no modo **Bimestral (apenas subtemas já estudados pelo usuário, priorizando inéditas)** com botão **`Copiar IDs`** e download `.TXT`. Também concluído o ajuste do badge **`SIMULADO`** no lugar de `GRANDE ÁREA` em **Hoje** e **Agenda** + marcação automática dos domingos bimestrais na Projeção Adaptativa.
+
+- [ ] **P17 - Sugestão de questões por lista**
+  **Objetivo** discuta a Possibilidade de sugerir quantas questões de cada subdivisão da tarefa de acordo com a quantidade de questões que terá na lista do bloco.
+
+- [ ] **P18 - Rotina personalizada**
+  **Objetivo** faça um questionário sobre a rotina do usuario para formar o cronograma personalizado para cada usuario
+
 - [ ] **P05 — Notas de corte editáveis por banca**
   - **Objetivo:** permitir ajustar manualmente o **Corte alvo (%)** (1ª fase e nota final) de cada banca em `/agenda` ou `/estatisticas` para refletir novos editais ou hospitais específicos do PSU-MG / ENARE.
 
@@ -64,7 +73,6 @@
 - [x] **P15 — Ajustar Fila Prioritária em Hoje** *(Concluído em 2026-12-27 · branch `feat/p15-hoje-projecao-agenda`)*
   - **Entregue:** `montarResumoHoje` (`src/lib/hoje-service.ts`) passou a derivar `filaHoje` diretamente do Dia 0 de `montarProjecao28DiasDeBase` (`src/lib/agenda-projection.ts`), garantindo paridade 100% entre **Hoje (`/`)** e a **Projeção Adaptativa em Agenda (`/agenda`)** (revisões marcadas para o dia, estudos novos, dias de folga e Simulados de Domingo/Dia 1 com conclusão suportada).
   
-
 ---
 
 ## 3. Prioridade Baixa — Infraestrutura Opcional

@@ -246,7 +246,7 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 - **Pomodoro Inteligente e Tema Claro/Escuro (barra superior):** inicie no app blocos de **45 a 50 min de foco** com **18 min de descanso** (gatilho automático na 1ª questão após 45 min via Tampermonkey ou notificação interativa em Teoria) e alterne a qualquer momento entre **tema claro e escuro** (Google Workspace Dark Mode, salvo no navegador sem piscar ao recarregar).
 - **Resetar Meu Histórico (`/importar`):** qualquer usuário pode zerar exclusivamente o próprio histórico de treinos/testes (exigindo digitar `RESETAR`), preservando a base de provas compartilhada, catálogo oficial, agenda, regras de bolso e token do coletor.
 - **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes, **Copiar IDs de Erros** e **Copiar Prompt Socrático** *(exclusivo Admin)* no painel lateral.
-- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Relatório expansível, Matriz de Quadrantes `65% / 500 questões`, Histórico de Evolução por snapshots + **Registro de Simulados e Provas na Íntegra — `P03`** com detalhamento opcional por Grande Área, Erros de Execução, **Copiar IDs de Erros com filtro por Dia e Tópico**, e Predição Bayesiana por banca com seletor de **especialidade prestada** — iniciando por **Psiquiatria** e 12 principais de Acesso Direto — exibindo corte médio de **1ª fase**, **nota final** e coluna *"Na própria banca"* integrada aos simulados registrados).
+- **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Relatório expansível, Matriz de Quadrantes `65% / 500 questões`, Histórico de Evolução por snapshots + **Registro de Simulados e Provas na Íntegra — `P03`** com detalhamento opcional por Grande Área, **Gerador de Simulados Balizamento & Bimestral — `P16`** com IDs prontos para copiar, Erros de Execução, **Copiar IDs de Erros com filtro por Dia e Tópico**, e Predição Bayesiana por banca com seletor de **especialidade prestada** — iniciando por **Psiquiatria** e 12 principais de Acesso Direto — exibindo corte médio de **1ª fase**, **nota final** e coluna *"Na própria banca"* integrada aos simulados registrados).
 - **Agenda & Cronograma:** configure provas-alvo, presets de **Semana Atípica** (*Padrão / Leve / Sprint Final*) com **reprojeção instantânea** dos 28 dias conforme os minutos disponíveis de cada dia, tamanho do bloco (`30/45/50 min`), meta diária de questões (`50`), marcos reais (início com *Simulado de Balizamento* e corte `18/09` de matéria nova), regime de descanso progressivo por terços e exportação `.ICS` / Google Calendar.
 - **Regras de Bolso:** registre e pesquise anotações rápidas vinculadas aos seus subtemas e motivos de erro.
 
@@ -306,7 +306,7 @@ Gerador_de_Revisão/
 ├── .agents/                                   # Skills sob demanda e hook secret-guard do Antigravity
 ├── docs/
 │   ├── STATUS.md                              # Estágio atual, entregues e próximos passos
-│   ├── PENDENCIAS.md                          # Lista oficial priorizada de pendências e melhorias (P01..P15)
+│   ├── PENDENCIAS.md                          # Lista oficial priorizada de pendências e melhorias (P01..P18)
 │   ├── CHANGELOG.md                           # Histórico de mudanças
 │   ├── adr/                                   # Architecture Decision Records (ADR-0001..0005)
 │   └── specs/                                 # Especificações vivas e contratos (SPEC-004..008)
@@ -339,7 +339,7 @@ Gerador_de_Revisão/
 | Documento | Descrição |
 | :--- | :--- |
 | [`docs/STATUS.md`](./docs/STATUS.md) | Painel vivo de estágios, entregas e próximos passos |
-| [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) | Lista oficial de pendências e melhorias priorizadas (`P01`..`P15`) |
+| [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) | Lista oficial de pendências e melhorias priorizadas (`P01`..`P18`) |
 | [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Registro cronológico de alterações |
 | [`docs/specs/00-visao-geral.md`](./docs/specs/00-visao-geral.md) | Índice mestre das especificações |
 | [`docs/specs/01-requisitos-funcionais.md`](./docs/specs/01-requisitos-funcionais.md) | Requisitos funcionais (`RF01`..`RF07`) |

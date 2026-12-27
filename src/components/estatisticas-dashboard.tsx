@@ -9,6 +9,7 @@ import {
   listarDiasComErros,
   listarTopicosComErros,
 } from "@/lib/erros-filter";
+import { SimuladoGeneratorCard } from "@/components/simulado-generator-card";
 import {
   SimuladosHistoricoList,
   SimuladosModalButton,
@@ -664,6 +665,9 @@ export function EstatisticasDashboard({
           </>
         )}
       </section>
+
+      {/* P16: Gerador de Simulados (Balizamento & Bimestral) */}
+      <SimuladoGeneratorCard />
 
       {/* BLOCO 4: Predição de Desempenho nas Provas */}
       <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
