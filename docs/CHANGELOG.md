@@ -5,6 +5,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **CLI exclusiva de console para senha do Admin (`npm run admin:senha`):**
+  - `scripts/definir-senha-admin.mjs` + `scripts/lib/admin-password-core.mjs` + `tests/unit/admin-password-cli.test.ts`: pergunta a senha e confirmação de forma oculta no console (bloqueia argumentos de CLI e execução não interativa), cria/atualiza a senha do Admin oficial (`bru.rin@gmail.com`) diretamente no banco de dados (Supabase Auth junto aos demais usuários) e garante `role = 'admin'` em `gerador_revisao.perfis`, mantendo zero senhas no repositório.
 - **Fila de Ingestão por Usuário + Domínios Oficiais Dev/Prod (`ADR-0005` rev.):**
   - Migration `supabase/migrations/0004_fila_ingestao_usuario.sql` (tabela `gerador_revisao.fila_ingestao_usuario` com RLS `auth.uid() = user_id` e índice para automação futura via Cron).
   - `src/lib/fila-ingestao-service.ts` + `tests/unit/fila-ingestao.test.ts`: validação de payload, enfileiramento (`202 Accepted` em `POST /api/coletor/respostas`), contagem pendente e processamento em lote por usuário (`processMyQueueAction`).

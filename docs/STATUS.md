@@ -13,6 +13,7 @@
   - `src/lib/collector-token.ts`, `src/lib/importar-respostas-service.ts`, `src/lib/fila-ingestao-service.ts`, endpoint `POST /api/coletor/respostas` (`202 Accepted` na fila com isolamento estrito multi-usuário/multi-máquina) e `QueueProcessCard` (botão **Processar minha fila** em `/` e `/importar`).
   - Domínios oficiais configurados em `src/lib/env.ts` e `collector/medtracker-collector.user.js` (`v4.0.1`, `@connect localhost` e `@connect gerador-revisao.vercel.app`, presets `Produção (Vercel)` e `Local (localhost)`, `GM_xmlhttpRequest` exclusivo sem fallback `fetch`).
   - `pdf-extractor/extrair_provas.py` (`v2.0`, 5 bugs corrigidos, 800/800 validado em `ipsemg.pdf`, cabeçalho `SPEC-006 v1.0`) + `pdf-extractor/test_extrair_provas.py`.
+  - Comando local exclusivo de console `npm run admin:senha` (`scripts/definir-senha-admin.mjs` + `scripts/lib/admin-password-core.mjs`) para criar/recriar a senha do Admin (`bru.rin@gmail.com`) direto no banco (Supabase Auth + `role = 'admin'` em `gerador_revisao.perfis`), sem armazenar senhas no repositório.
 
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*

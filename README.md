@@ -140,7 +140,7 @@ Siga o roteiro completo em [`supabase/README.md`](./supabase/README.md):
 2. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
 3. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos.
 4. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), configure o link para `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
-5. Crie sua conta inicial no Supabase Auth e promova seu usuário a `admin` em `gerador_revisao.perfis`.
+5. Crie ou recrie a senha do Admin (`bru.rin@gmail.com`) **exclusivamente pelo console local** com `npm run admin:senha` (a senha nunca fica no repositório — é gravada direto no banco junto às demais contas e promove `role = 'admin'` em `gerador_revisao.perfis`).
 
 ### Variáveis de Ambiente (Server-Only)
 Copie `.env.example` para `.env.local` *(nunca versionar)* e preencha **somente variáveis de servidor** (sem prefixo `NEXT_PUBLIC_`):
@@ -206,8 +206,15 @@ Cada PDF (inclusive arquivos de 26+ MB com imagens) gera um `.csv` leve em `pdf-
 1. **Convidar usuário:** informe o e-mail e clique em **Convidar** — o sistema envia o link de definição de senha.
 2. **Excluir usuário:** selecione a conta na lista, clique em **Excluir** e confirme (remove o acesso e todos os dados individuais daquela conta; o Admin não pode excluir a si mesmo).
 
-### 7.2 Redefinição de Senha (Qualquer Usuário)
-- Na tela `/login`, clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para cadastrar uma nova senha em `/definir-senha` (também disponível no menu do perfil enquanto autenticado).
+### 7.2 Redefinição de Senha (Usuários e Admin)
+- **Qualquer usuário (via Web):** na tela `/login`, clique em **Esqueci minha senha**, informe seu e-mail e acesse o link recebido para cadastrar uma nova senha em `/definir-senha` (também disponível no menu do perfil enquanto autenticado).
+- **Admin (`bru.rin@gmail.com` — somente via console local):** execute no PowerShell, na raiz do projeto, com `.env.local` configurado:
+
+```powershell
+npm run admin:senha
+```
+
+O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no terminal (recusa argumentos de linha de comando e não existe rota web), grava a senha com hash diretamente no banco de dados (Supabase Auth, junto aos demais usuários) e garante o papel `admin` em `gerador_revisao.perfis`. Nenhuma senha é salva no repositório.
 
 ### 7.3 Rotina Diária — Coleta em Fila e Processamento (`SPEC-005` / `ADR-0005`)
 1. Resolva questões normalmente no Chrome com o userscript `collector/` v4.0.1 conectado. Cada resposta é enviada automaticamente em segundo plano via `GM_xmlhttpRequest` (sem impactar o site original e sem acumular histórico local) e gravada com resposta `202 Accepted` na sua fila individual (`gerador_revisao.fila_ingestao_usuario`).
@@ -289,6 +296,7 @@ Gerador_de_Revisão/
 │   ├── app/                                   # Páginas, layouts, auth (/login, /auth/confirm, /admin) e /api
 │   ├── components/                            # Componentes React (Tailwind — Google Apps)
 │   └── lib/                                   # Funções puras (parsers, fila, algoritmo, áreas) e cliente Supabase
+├── scripts/                                   # Comandos locais exclusivos de console (ex.: npm run admin:senha)
 ├── supabase/
 │   ├── README.md                              # Guia de configuração e aplicação SQL no Supabase
 │   └── migrations/

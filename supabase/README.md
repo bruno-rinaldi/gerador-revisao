@@ -11,15 +11,11 @@
 3. Execute [migrations/0002_seed_subtemas_catalogo.sql](./migrations/0002_seed_subtemas_catalogo.sql) (popula de forma idempotente os 202 subtemas teóricos da Trilha ENARE).
 4. Execute [migrations/0003_collector_token.sql](./migrations/0003_collector_token.sql) (adiciona coluna `collector_token_hash` em `gerador_revisao.perfis` para envio direto do coletor).
 5. Execute [migrations/0004_fila_ingestao_usuario.sql](./migrations/0004_fila_ingestao_usuario.sql) (cria a tabela `gerador_revisao.fila_ingestao_usuario` com RLS individual por usuário para processamento manual e futuro Cron).
-4. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
-5. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos (somente convites do Admin).
-6. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), aponte o link para:
+6. Em **Project Settings → API → Exposed schemas**, adicione **`gerador_revisao`**.
+7. Em **Authentication → Providers → Email**, desative **Enable Sign Ups** públicos (somente convites do Admin).
+8. Em **Authentication → Email Templates** (*Invite user* e *Reset password*), aponte o link para:
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (e `type=recovery`).
-7. Após criar sua conta pessoal no Supabase Auth, promova seu usuário a Admin com:
-   ```sql
-   INSERT INTO gerador_revisao.perfis (user_id, email, role)
-   SELECT id, email, 'admin'
-   FROM auth.users
-   WHERE email = 'SEU_EMAIL_ADMIN_AQUI'
-   ON CONFLICT (user_id) DO UPDATE SET role = 'admin';
+9. Com `.env.local` preenchido (`SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`), execute no PowerShell para criar ou recriar a senha do Admin (`bru.rin@gmail.com`) diretamente no banco de dados e promover `role = 'admin'` em `gerador_revisao.perfis` (somente via console, sem nenhuma senha no repositório):
+   ```powershell
+   npm run admin:senha
    ```

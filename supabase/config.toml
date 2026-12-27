@@ -1,0 +1,24 @@
+# Configuração minimalista do Supabase para o Gerador de Revisão (ADR-0004)
+# Somente as chaves declaradas aqui são sincronizadas por `supabase config push`.
+
+project_id = "gerador-revisao"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public", "gerador_revisao"]
+
+[auth]
+enabled = true
+site_url = "https://gerador-revisao.vercel.app"
+additional_redirect_urls = [
+  "http://localhost:3000",
+  "http://localhost:3000/**",
+  "https://gerador-revisao.vercel.app",
+  "https://gerador-revisao.vercel.app/**",
+  "https://gerador-revisao-acme-f552.vercel.app/**",
+  "https://gerador-*-revisao-acme-f552.vercel.app/**",
+]
+enable_signup = false
+# Nota Free Tier: templates customizados em `supabase/templates/` requerem SMTP
+# próprio em Authentication -> SMTP; com o e-mail padrão do Supabase, os links
+# redirecionam automaticamente para `/auth/confirm` via `site_url`/`redirectTo`.
