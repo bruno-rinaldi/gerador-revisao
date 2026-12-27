@@ -20,15 +20,27 @@ import {
 import {
   addDaysIso,
   diffDaysIso,
-  extrairMinutosDia,
   getHojeIso,
   type ConfigEstudoHoje,
   type ProgressoSubtemaRow,
   type RespostaHojeRow,
 } from "@/lib/hoje-service";
+import {
+  montarProjecao28DiasDeBase,
+  type BaseProjecao28Dias,
+  type DiaProjecaoAgenda,
+  type EstudoNovoProjetavelItem,
+  type RevisaoProjetavelItem,
+} from "@/lib/agenda-projection";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
 import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
+
+export type {
+  BaseProjecao28Dias,
+  BlocoAgendaDia,
+  DiaProjecaoAgenda,
+} from "@/lib/agenda-projection";
 
 type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -65,26 +77,6 @@ export const configEstudoInputSchema = z.object({
 
 export type ConfigEstudoInput = z.infer<typeof configEstudoInputSchema>;
 
-export interface BlocoAgendaDia {
-  subtemaId: string;
-  subtemaSlug: string;
-  subtemaNome: string;
-  temaCentral: string;
-  grandeArea: string;
-  tipo: "revisao" | "estudo_novo" | "simulado";
-  minutos: number;
-  score: number | null;
-  justificativa: string;
-}
-
-export interface DiaProjecaoAgenda {
-  dataIso: string;
-  diaSemanaLabel: string;
-  minutosDisponiveis: number;
-  emRetaFinal?: boolean;
-  blocos: BlocoAgendaDia[];
-}
-
 export interface PainelAgendaData {
   config: ConfigEstudoHoje & {
     cadernosIgnorados: string[];
@@ -102,10 +94,10 @@ export interface PainelAgendaData {
   };
   horasSemanais: number;
   bancasDisponiveis: string[];
+  projecaoBase: BaseProjecao28Dias;
   dias28: DiaProjecaoAgenda[];
 }
 
-const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const DEFAULT_AGENDA_FIXA: Record<string, number> = {
   dom: 180,
   seg: 180,
@@ -116,26 +108,18 @@ const DEFAULT_AGENDA_FIXA: Record<string, number> = {
   sab: 0,
 };
 
-function labelDiaSemana(iso: string): string {
-  const dt = new Date(`${iso}T12:00:00Z`);
-  return WEEKDAY_LABELS[dt.getUTCDay()] ?? "";
-}
-
 /**
- * Projeta a janela adaptativa de 28 dias à frente respeitando a Agenda Fixa (sem bola de neve).
+ * Monta as filas ranqueadas (FSRS + Incidência) que alimentam a projeção de 28 dias,
+ * permitindo tanto o cálculo no servidor quanto a reprojeção instantânea no cliente.
  */
-export function gerarProjecao28Dias(params: {
+export function construirBaseProjecao28Dias(params: {
   inicioIso: string;
   catalogo: readonly CatalogoDbRow[];
   respostas: RespostaHojeRow[];
   progressoPorSubtemaId: Map<string, ProgressoSubtemaRow>;
   provasQuestoes: Array<{ instituicao: string; subtemaId: string | null }>;
-  config: ConfigEstudoHoje & {
-    minutosPorBloco?: 30 | 45 | 50;
-    dataInicioPreparacao?: string | null;
-    dataLimiteMateriaNova?: string | null;
-  };
-}): DiaProjecaoAgenda[] {
+  config: ConfigEstudoHoje;
+}): BaseProjecao28Dias {
   const ativos = params.catalogo.filter((c) => c.ativo);
   const byId = new Map(ativos.map((c) => [c.id, c]));
 
@@ -169,7 +153,6 @@ export function gerarProjecao28Dias(params: {
     ? diffDaysIso(params.inicioIso, proximaProva)
     : null;
 
-  // Fila de revisões elegíveis (motor FSRS)
   const estudadosIds = new Set<string>([
     ...tentativasPorSub.keys(),
     ...[...params.progressoPorSubtemaId.values()]
@@ -177,8 +160,8 @@ export function gerarProjecao28Dias(params: {
       .map((p) => p.subtema_id),
   ]);
 
-  const revisoesAgendaveis = [...estudadosIds]
-    .map((subId) => {
+  const revisoes: RevisaoProjetavelItem[] = [...estudadosIds]
+    .map((subId): RevisaoProjetavelItem | null => {
       const sub = byId.get(subId);
       if (!sub) return null;
       const tentativas = tentativasPorSub.get(subId) ?? [];
@@ -225,141 +208,99 @@ export function gerarProjecao28Dias(params: {
         estudadoPelaPrimeiraVezHoje,
       });
 
+      const temaLimpo = limparNumeralTemaCentral(sub.bloco_tema);
+
       if (aval.estado === "elegivel") {
         return {
-          sub,
-          aval,
+          subtemaId: sub.id,
+          subtemaSlug: sub.slug,
+          subtemaNome: sub.subtema,
+          temaCentral: temaLimpo,
+          grandeArea: sub.grande_area,
+          score: aval.score,
           disponivelOffset: 0,
           prioridadeOrdenacao: aval.score,
           justificativaAgenda: aval.justificativa,
-          agendado: false,
         };
       }
 
-      // Em dia hoje (incluindo 1º estudo hoje): agenda a 1ª/próxima revisão
-      // na janela de 28 dias, SEMPRE a partir de offset >= 1 (nunca no dia de estudo novo)
       const offsetAlvo = Math.max(1, aval.intervaloAlvoDias - diasSemVer);
       if (offsetAlvo < 28) {
-        const scoreProjetado = Math.round(45 * incUser + 35 * (1 - dEff) + 20 * 0.6);
+        const scoreProjetado = Math.round(
+          45 * incUser + 35 * (1 - dEff) + 20 * 0.6,
+        );
         return {
-          sub,
-          aval: { ...aval, score: scoreProjetado },
+          subtemaId: sub.id,
+          subtemaSlug: sub.slug,
+          subtemaNome: sub.subtema,
+          temaCentral: temaLimpo,
+          grandeArea: sub.grande_area,
+          score: scoreProjetado,
           disponivelOffset: offsetAlvo,
           prioridadeOrdenacao: scoreProjetado,
           justificativaAgenda: estudadoPelaPrimeiraVezHoje
             ? `1ª revisão pós-estudo (${Math.round(dEff * 100)}% efetivo · ciclo ${aval.intervaloAlvoDias}d)`
             : `Revisão programada (${Math.round(dEff * 100)}% efetivo · ciclo ${aval.intervaloAlvoDias}d)`,
-          agendado: false,
         };
       }
 
       return null;
     })
-    .filter((x): x is NonNullable<typeof x> => x !== null);
+    .filter((x): x is RevisaoProjetavelItem => x !== null);
 
-  // Fila de estudos novos (Frente A)
   const novosOrdenados = ordenarAgendaBase(
     ativos.filter((c) => !estudadosIds.has(c.id)),
     incidenciaMap,
     params.config.modoTrilha,
   );
 
-  let novoIdx = 0;
-  const pctRev = (params.config.pctRevisao ?? 50) / 100;
-  const blocoMin = params.config.minutosPorBloco ?? 45;
-  const dataInicioPrep = params.config.dataInicioPreparacao || null;
-  const dataLimiteNovo = params.config.dataLimiteMateriaNova || null;
-  const dias: DiaProjecaoAgenda[] = [];
+  const bySlug = new Map(ativos.map((a) => [a.slug, a]));
+  const novos: EstudoNovoProjetavelItem[] = novosOrdenados
+    .map((n): EstudoNovoProjetavelItem | null => {
+      const sub = bySlug.get(n.slug);
+      if (!sub) return null;
+      return {
+        subtemaId: sub.id,
+        subtemaSlug: sub.slug,
+        subtemaNome: sub.subtema,
+        temaCentral: limparNumeralTemaCentral(sub.bloco_tema),
+        grandeArea: sub.grande_area,
+        nivelComplexidade: sub.nivel_complexidade,
+      };
+    })
+    .filter((x): x is EstudoNovoProjetavelItem => x !== null);
 
-  for (let offset = 0; offset < 28; offset++) {
-    const dataIso = addDaysIso(params.inicioIso, offset);
-    const diaSemanaLabel = labelDiaSemana(dataIso);
-    const minutosDisponiveis = extrairMinutosDia(
-      params.config.agendaFixa,
-      dataIso,
-    );
-    const emRetaFinal = Boolean(dataLimiteNovo && dataIso > dataLimiteNovo);
-    const isDiaInicio = Boolean(dataInicioPrep && dataIso === dataInicioPrep);
-    const isDomingo = diaSemanaLabel === "Dom";
-    const totalBlocos = Math.floor(minutosDisponiveis / blocoMin);
-    const blocos: BlocoAgendaDia[] = [];
+  return {
+    inicioIso: params.inicioIso,
+    revisoes,
+    novos,
+  };
+}
 
-    if (minutosDisponiveis > 0 && (isDiaInicio || isDomingo)) {
-      blocos.push({
-        subtemaId: "simulado-domingo",
-        subtemaSlug: isDiaInicio ? "simulado-balizamento" : `simulado-${dataIso}`,
-        subtemaNome: isDiaInicio
-          ? "Simulado de Balizamento (Dia 1)"
-          : emRetaFinal
-            ? "Prova na Íntegra — Banca Prioritária (Reta Final)"
-            : "Simulado / Prova Antiga (Domingo)",
-        temaCentral: isDiaInicio ? "DIAGNÓSTICO INICIAL" : "PROVAS & SIMULADOS",
-        grandeArea: "Clínica Médica",
-        tipo: "simulado",
-        minutos: minutosDisponiveis,
-        score: null,
-        justificativa: isDiaInicio
-          ? "Mapeia lacunas iniciais para calibrar o FSRS"
-          : "Prática em papel reproduzindo condição real de prova",
-      });
-    } else if (totalBlocos > 0) {
-      const pctRevDia = emRetaFinal ? 1.0 : pctRev;
-      const disponiveisHoje = revisoesAgendaveis
-        .filter((r) => !r.agendado && r.disponivelOffset <= offset)
-        .sort((a, b) => b.prioridadeOrdenacao - a.prioridadeOrdenacao);
-
-      const qtdRev = Math.min(
-        disponiveisHoje.length,
-        Math.round(totalBlocos * pctRevDia),
-      );
-      const qtdNovo = emRetaFinal ? 0 : totalBlocos - qtdRev;
-
-      for (let i = 0; i < qtdRev; i++) {
-        const entry = disponiveisHoje[i];
-        if (!entry) break;
-        entry.agendado = true;
-        blocos.push({
-          subtemaId: entry.sub.id,
-          subtemaSlug: entry.sub.slug,
-          subtemaNome: entry.sub.subtema,
-          temaCentral: limparNumeralTemaCentral(entry.sub.bloco_tema),
-          grandeArea: entry.sub.grande_area,
-          tipo: "revisao",
-          minutos: blocoMin,
-          score: entry.aval.score,
-          justificativa: entry.justificativaAgenda,
-        });
-      }
-
-      for (let i = 0; i < qtdNovo; i++) {
-        const novo = novosOrdenados[novoIdx++];
-        if (!novo) break;
-        const sub = ativos.find((a) => a.slug === novo.slug);
-        if (!sub) continue;
-        blocos.push({
-          subtemaId: sub.id,
-          subtemaSlug: sub.slug,
-          subtemaNome: sub.subtema,
-          temaCentral: limparNumeralTemaCentral(sub.bloco_tema),
-          grandeArea: sub.grande_area,
-          tipo: "estudo_novo",
-          minutos: blocoMin,
-          score: null,
-          justificativa: `Estudo novo · Nível ${sub.nivel_complexidade}`,
-        });
-      }
-    }
-
-    dias.push({
-      dataIso,
-      diaSemanaLabel,
-      minutosDisponiveis,
-      emRetaFinal,
-      blocos,
-    });
-  }
-
-  return dias;
+/**
+ * Projeta a janela adaptativa de 28 dias à frente respeitando a Agenda Fixa (sem bola de neve).
+ */
+export function gerarProjecao28Dias(params: {
+  inicioIso: string;
+  catalogo: readonly CatalogoDbRow[];
+  respostas: RespostaHojeRow[];
+  progressoPorSubtemaId: Map<string, ProgressoSubtemaRow>;
+  provasQuestoes: Array<{ instituicao: string; subtemaId: string | null }>;
+  config: ConfigEstudoHoje & {
+    minutosPorBloco?: 30 | 45 | 50;
+    dataInicioPreparacao?: string | null;
+    dataLimiteMateriaNova?: string | null;
+  };
+}): DiaProjecaoAgenda[] {
+  const base = construirBaseProjecao28Dias(params);
+  return montarProjecao28DiasDeBase({
+    base,
+    agendaFixa: params.config.agendaFixa,
+    pctRevisao: params.config.pctRevisao ?? 50,
+    minutosPorBloco: params.config.minutosPorBloco ?? 45,
+    dataInicioPreparacao: params.config.dataInicioPreparacao,
+    dataLimiteMateriaNova: params.config.dataLimiteMateriaNova,
+  });
 }
 
 function escapeIcsText(texto: string): string {
@@ -575,19 +516,22 @@ export async function carregarPainelAgenda(
     ...new Set(provasQuestoes.map((p) => p.instituicao.trim()).filter(Boolean)),
   ].sort();
 
-  const dias28 = gerarProjecao28Dias({
+  const projecaoBase = construirBaseProjecao28Dias({
     inicioIso,
     catalogo,
     respostas,
     progressoPorSubtemaId: progressoMap,
     provasQuestoes,
-    config: {
-      ...config,
-      pctRevisao: config.pctRevisao ?? sugestaoDivisao.pctRevisao,
-      minutosPorBloco: config.minutosPorBloco,
-      dataInicioPreparacao: config.dataInicioPreparacao || null,
-      dataLimiteMateriaNova: config.dataLimiteMateriaNova || null,
-    },
+    config,
+  });
+
+  const dias28 = montarProjecao28DiasDeBase({
+    base: projecaoBase,
+    agendaFixa: config.agendaFixa,
+    pctRevisao: config.pctRevisao ?? sugestaoDivisao.pctRevisao,
+    minutosPorBloco: config.minutosPorBloco,
+    dataInicioPreparacao: config.dataInicioPreparacao || null,
+    dataLimiteMateriaNova: config.dataLimiteMateriaNova || null,
   });
 
   return {
@@ -596,6 +540,7 @@ export async function carregarPainelAgenda(
     sugestaoDivisao,
     horasSemanais,
     bancasDisponiveis,
+    projecaoBase,
     dias28,
   };
 }

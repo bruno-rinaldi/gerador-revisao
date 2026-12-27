@@ -16,7 +16,10 @@ import {
 } from "@/lib/catalogo-service";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
 import { getHojeIso } from "@/lib/hoje-service";
+import type { ErroCopiavelItem } from "@/lib/erros-filter";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
+
+export type { ErroCopiavelItem } from "@/lib/erros-filter";
 import {
   splitTopicPath,
   type Dificuldade,
@@ -115,6 +118,7 @@ export interface AnaliseDesempenhoData {
     total: number;
   };
   idsErrosCopiaveis: string[];
+  errosCopiaveisDetalhados: ErroCopiavelItem[];
 }
 
 // Retrocompatibilidade com testes anteriores (bloco-5b.test.ts)
@@ -358,6 +362,8 @@ export function calcularAnaliseDesempenho(params: {
   const respostasPorIdQuestao = new Map<string, RespostaEstatisticaRow>();
   const errosIdsOrdenados: string[] = [];
   const errosIdsSeen = new Set<string>();
+  const errosDetalhados: ErroCopiavelItem[] = [];
+  const errosDiaIdSeen = new Set<string>();
 
   const respostasOrdenadas = [...params.respostas].sort((a, b) =>
     b.data_resposta.localeCompare(a.data_resposta),
@@ -380,11 +386,6 @@ export function calcularAnaliseDesempenho(params: {
       respostasPorIdQuestao.set(r.id_questao, r);
     }
 
-    if ((!r.acertou || r.motivo === "chute") && !errosIdsSeen.has(r.id_questao)) {
-      errosIdsSeen.add(r.id_questao);
-      errosIdsOrdenados.push(r.id_questao);
-    }
-
     const areaCanon = normalizarGrandeArea(r.grande_area, r.especialidade);
     const aStat = areaStats.get(areaCanon) ?? { acertos: 0, total: 0 };
     aStat.total += 1;
@@ -395,6 +396,42 @@ export function calcularAnaliseDesempenho(params: {
     const temaLimpo = limparNumeralTemaCentral(
       catRow?.bloco_tema ?? r.tema_central ?? "",
     );
+
+    if (!r.acertou || r.motivo === "chute") {
+      if (!errosIdsSeen.has(r.id_questao)) {
+        errosIdsSeen.add(r.id_questao);
+        errosIdsOrdenados.push(r.id_questao);
+      }
+
+      const diaKey = `${r.data_resposta}::${r.id_questao}`;
+      if (!errosDiaIdSeen.has(diaKey)) {
+        errosDiaIdSeen.add(diaKey);
+        const segs = splitTopicPath(r.tema_path ?? null);
+        const subNome =
+          catRow?.subtema ??
+          (r.tema && r.tema.toLowerCase() !== "pendente"
+            ? r.tema
+            : segs.at(-1) ?? "");
+        const temaRotulo =
+          temaLimpo && temaLimpo.toLowerCase() !== "pendente"
+            ? temaLimpo
+            : areaCanon;
+        const topicoLabel =
+          subNome && subNome.toLowerCase() !== temaRotulo.toLowerCase()
+            ? `${temaRotulo} · ${subNome}`
+            : subNome || temaRotulo;
+
+        errosDetalhados.push({
+          idQuestao: r.id_questao,
+          dataResposta: r.data_resposta,
+          grandeArea: areaCanon,
+          temaCentral: temaRotulo,
+          subtema: subNome || temaRotulo,
+          topicoLabel,
+          motivo: r.motivo,
+        });
+      }
+    }
     if (temaLimpo && temaLimpo.toLowerCase() !== "pendente") {
       const key = `${areaCanon}::${temaLimpo.toUpperCase()}`;
       const tStat = temaStats.get(key) ?? {
@@ -734,6 +771,7 @@ export function calcularAnaliseDesempenho(params: {
       total: motivosErro.interpretacao + motivosErro.atencao,
     },
     idsErrosCopiaveis: errosIdsOrdenados,
+    errosCopiaveisDetalhados: errosDetalhados,
   };
 }
 

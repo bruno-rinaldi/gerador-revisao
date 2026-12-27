@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { calcularEstatisticasPainel } from "@/lib/estatisticas-service";
 import {
+  construirBaseProjecao28Dias,
   gerarProjecao28Dias,
   gerarCalendarioIcs,
   configEstudoInputSchema,
 } from "@/lib/agenda-service";
+import { montarProjecao28DiasDeBase } from "@/lib/agenda-projection";
 import { regraBolsoSchema } from "@/lib/regras-service";
 import type { CatalogoDbRow } from "@/lib/catalogo-service";
 
@@ -160,6 +162,57 @@ describe("Bloco 5B — Agenda 28 dias, Config e Exportação .ICS", () => {
     expect(ics).toContain("END:VCALENDAR");
     expect(ics).toContain("BEGIN:VEVENT");
     expect(ics).toContain("SUMMARY:");
+  });
+
+  it("reprojeta imediatamente os blocos de cada dia ao trocar tipo de semana (Padrão -> Leve -> Sprint)", () => {
+    const catalogoGrande: CatalogoDbRow[] = Array.from({ length: 30 }, (_, i) => ({
+      id: `u-${i}`,
+      slug: `subtema-${i}`,
+      grande_area: "Clínica Médica",
+      especialidade: "Cardiologia",
+      bloco_tema: "CARDIOLOGIA",
+      subtema: `Subtema ${i + 1}`,
+      subtema_secundario: null,
+      nivel_complexidade: 1,
+      ordem_pedagogica: i + 1,
+      aliases: [],
+      ativo: true,
+    }));
+
+    const base = construirBaseProjecao28Dias({
+      inicioIso: "2026-12-27", // dom
+      catalogo: catalogoGrande,
+      respostas: [],
+      progressoPorSubtemaId: new Map(),
+      provasQuestoes: [],
+      config: {
+        provasAlvo: [],
+        modoTrilha: "hibrido",
+        pctRevisao: 40,
+        agendaFixa: { dom: 180, seg: 180, ter: 180, qua: 180, qui: 180, sex: 180, sab: 0 },
+      },
+    });
+
+    const semanaLeve = montarProjecao28DiasDeBase({
+      base,
+      agendaFixa: { dom: 180, seg: 135, ter: 0, qua: 135, qui: 0, sex: 135, sab: 135 },
+      pctRevisao: 40,
+      minutosPorBloco: 45,
+    });
+    // seg=135m -> 3 blocos, ter=0m -> descanso, sab=135m -> 3 blocos
+    expect(semanaLeve[1].blocos).toHaveLength(3);
+    expect(semanaLeve[2].blocos).toHaveLength(0);
+    expect(semanaLeve[6].blocos).toHaveLength(3);
+
+    const semanaSprint = montarProjecao28DiasDeBase({
+      base,
+      agendaFixa: { dom: 180, seg: 270, ter: 270, qua: 270, qui: 270, sex: 270, sab: 270 },
+      pctRevisao: 40,
+      minutosPorBloco: 45,
+    });
+    // seg=270m -> 6 blocos, ter=270m -> 6 blocos
+    expect(semanaSprint[1].blocos).toHaveLength(6);
+    expect(semanaSprint[2].blocos).toHaveLength(6);
   });
 });
 

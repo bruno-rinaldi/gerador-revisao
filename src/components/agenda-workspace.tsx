@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { salvarConfigAgendaAction } from "@/app/(workspace)/agenda/actions";
+import { montarProjecao28DiasDeBase } from "@/lib/agenda-projection";
 import type { PainelAgendaData } from "@/lib/agenda-service";
 import type { ModoTrilha, ProvaAlvoConfig } from "@/lib/algoritmo";
 
@@ -43,6 +45,7 @@ const PERFIS_SEMANA: Record<
 };
 
 export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
+  const router = useRouter();
   const [modoTrilha, setModoTrilha] = useState<ModoTrilha>(
     painel.config.modoTrilha,
   );
@@ -161,11 +164,56 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
         type: "ok",
         text: res.success ?? "Configurações salvas com sucesso.",
       });
+      router.refresh();
     });
   }
 
+  const pctRevisaoEfetivo = usarSugestao
+    ? painel.sugestaoDivisao.pctRevisao
+    : pctRevisao;
+
+  // Recalcula instantaneamente a projeção de 28 dias ao trocar tipo de semana,
+  // minutos disponíveis por dia, tamanho do bloco ou marcos de preparação.
+  const dias28Atuais = useMemo(
+    () =>
+      montarProjecao28DiasDeBase({
+        base: painel.projecaoBase,
+        agendaFixa,
+        pctRevisao: pctRevisaoEfetivo,
+        minutosPorBloco,
+        dataInicioPreparacao: dataInicioPreparacao || null,
+        dataLimiteMateriaNova: dataLimiteMateriaNova || null,
+      }),
+    [
+      painel.projecaoBase,
+      agendaFixa,
+      pctRevisaoEfetivo,
+      minutosPorBloco,
+      dataInicioPreparacao,
+      dataLimiteMateriaNova,
+    ],
+  );
+
+  const perfilAtivo = (
+    Object.keys(PERFIS_SEMANA) as Array<keyof typeof PERFIS_SEMANA>
+  ).find((key) =>
+    DIAS_SEMANA.every(
+      (d) => (agendaFixa[d.key] ?? 0) === PERFIS_SEMANA[key].agenda[d.key],
+    ),
+  );
+
+  const temAlteracaoNaoSalva =
+    DIAS_SEMANA.some(
+      (d) => (agendaFixa[d.key] ?? 0) !== (painel.config.agendaFixa[d.key] ?? 0),
+    ) ||
+    minutosPorBloco !== painel.config.minutosPorBloco ||
+    pctRevisaoEfetivo !==
+      (painel.config.pctRevisao ?? painel.sugestaoDivisao.pctRevisao) ||
+    dataInicioPreparacao !== painel.config.dataInicioPreparacao ||
+    dataLimiteMateriaNova !== painel.config.dataLimiteMateriaNova;
+
   const semanas = [0, 1, 2, 3].map((idx) =>
-    painel.dias28.slice(idx * 7, idx * 7 + 7),
+    dias28Atuais.slice(idx * 7, idx * 7 + 7),
   );
   const diasDaSemanaAtual = semanas[semanaAtiva] ?? [];
 
@@ -213,16 +261,25 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
           {/* Perfis rápidos de 1 clique (Semana Atípica) */}
           <div className="mt-3 flex flex-wrap gap-2">
             {(Object.keys(PERFIS_SEMANA) as Array<keyof typeof PERFIS_SEMANA>).map(
-              (key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setAgendaFixa({ ...PERFIS_SEMANA[key].agenda })}
-                  className="rounded-full border border-[#dadce0] bg-[#f8f9fa] px-3 py-1 text-xs font-medium text-[#202124] transition hover:border-[#1a73e8] hover:bg-[#e8f0fe] hover:text-[#1a73e8]"
-                >
-                  {PERFIS_SEMANA[key].label}
-                </button>
-              ),
+              (key) => {
+                const isSelected = perfilAtivo === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setAgendaFixa({ ...PERFIS_SEMANA[key].agenda })
+                    }
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      isSelected
+                        ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1a73e8]"
+                        : "border-[#dadce0] bg-[#f8f9fa] text-[#202124] hover:border-[#1a73e8] hover:bg-[#e8f0fe] hover:text-[#1a73e8]"
+                    }`}
+                  >
+                    {PERFIS_SEMANA[key].label}
+                  </button>
+                );
+              },
             )}
           </div>
 
@@ -563,11 +620,19 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
       <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-medium text-[#202124]">
-              Projeção Adaptativa (Próximos 28 dias)
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-medium text-[#202124]">
+                Projeção Adaptativa (Próximos 28 dias)
+              </h2>
+              {temAlteracaoNaoSalva && (
+                <span className="rounded-full bg-[#fef7e0] px-2.5 py-0.5 text-[11px] font-medium text-[#b06000]">
+                  Prévia atualizada · salve para gravar
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 text-xs text-[#5f6368]">
-              Distribuição automática dos blocos respeitando sua Agenda Fixa.
+              Distribuição automática dos blocos ({minutosPorBloco} min)
+              adaptada ao tempo disponível em cada dia da semana.
             </p>
           </div>
           <div className="flex gap-1.5">

@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { registrarSnapshotHojeAction } from "@/app/(workspace)/estatisticas/actions";
 import type { ArvoreAreaNode } from "@/lib/areas";
+import {
+  filtrarIdsErrosCopiaveis,
+  listarDiasComErros,
+  listarTopicosComErros,
+} from "@/lib/erros-filter";
 import type { AnaliseDesempenhoData } from "@/lib/estatisticas-service";
 
 const GA_STYLE: Record<string, string> = {
@@ -76,8 +81,35 @@ export function EstatisticasDashboard({
     "todas",
   );
 
-  // Copiar IDs de Erros
+  // Copiar IDs de Erros com filtro por Dia e Tópico
+  const [mostrarFiltroErros, setMostrarFiltroErros] = useState(false);
+  const [erroDiaFiltro, setErroDiaFiltro] = useState<string>("");
+  const [erroTopicoFiltro, setErroTopicoFiltro] = useState<string>("");
+  const [erroBuscaFiltro, setErroBuscaFiltro] = useState<string>("");
   const [copiedIds, setCopiedIds] = useState(false);
+
+  const diasComErros = useMemo(
+    () => listarDiasComErros(data.errosCopiaveisDetalhados, erroTopicoFiltro),
+    [data.errosCopiaveisDetalhados, erroTopicoFiltro],
+  );
+  const topicosComErros = useMemo(
+    () => listarTopicosComErros(data.errosCopiaveisDetalhados, erroDiaFiltro),
+    [data.errosCopiaveisDetalhados, erroDiaFiltro],
+  );
+  const idsErrosFiltrados = useMemo(
+    () =>
+      filtrarIdsErrosCopiaveis(data.errosCopiaveisDetalhados, {
+        dataIso: erroDiaFiltro,
+        topico: erroTopicoFiltro,
+        busca: erroBuscaFiltro,
+      }),
+    [
+      data.errosCopiaveisDetalhados,
+      erroDiaFiltro,
+      erroTopicoFiltro,
+      erroBuscaFiltro,
+    ],
+  );
 
   const maxTotalTree = Math.max(
     ...data.arvoreDesempenho.map((n) => n.total),
@@ -119,10 +151,11 @@ export function EstatisticasDashboard({
     });
   }
 
-  async function handleCopiarIdsErros() {
-    if (data.idsErrosCopiaveis.length === 0) return;
+  async function handleCopiarIdsErros(lista?: string[]) {
+    const alvo = lista ?? idsErrosFiltrados;
+    if (alvo.length === 0) return;
     try {
-      await navigator.clipboard.writeText(data.idsErrosCopiaveis.join(", "));
+      await navigator.clipboard.writeText(alvo.join(", "));
       setCopiedIds(true);
       setTimeout(() => setCopiedIds(false), 2500);
     } catch {
@@ -148,12 +181,14 @@ export function EstatisticasDashboard({
           <button
             type="button"
             disabled={data.idsErrosCopiaveis.length === 0}
-            onClick={handleCopiarIdsErros}
-            className="rounded-lg border border-[#dadce0] bg-white px-3.5 py-2 text-xs font-medium text-[#202124] transition hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => setMostrarFiltroErros((v) => !v)}
+            className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              mostrarFiltroErros
+                ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1a73e8]"
+                : "border-[#dadce0] bg-white text-[#202124] hover:bg-[#f1f3f4]"
+            }`}
           >
-            {copiedIds
-              ? "✓ IDs copiados!"
-              : `Copiar IDs de Erros (${data.idsErrosCopiaveis.length})`}
+            {`Copiar IDs de Erros (${data.idsErrosCopiaveis.length})`}
           </button>
           <Link
             href="/importar"
@@ -163,6 +198,113 @@ export function EstatisticasDashboard({
           </Link>
         </div>
       </div>
+
+      {/* Painel de Filtro de IDs de Erros (por Dia e por Tópico) */}
+      {mostrarFiltroErros && data.idsErrosCopiaveis.length > 0 && (
+        <section className="rounded-2xl border border-[#aecbfa] bg-white p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-medium text-[#202124]">
+                Filtrar IDs de Erros &amp; Chutes para Copiar
+              </h2>
+              <p className="text-xs text-[#5f6368]">
+                Filtre por dia e/ou tópico para montar listas diretas no banco
+                de questões.
+              </p>
+            </div>
+            {(erroDiaFiltro || erroTopicoFiltro || erroBuscaFiltro) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setErroDiaFiltro("");
+                  setErroTopicoFiltro("");
+                  setErroBuscaFiltro("");
+                }}
+                className="text-xs font-medium text-[#1a73e8] hover:underline"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">Dia</span>
+              <select
+                value={erroDiaFiltro}
+                onChange={(e) => setErroDiaFiltro(e.target.value)}
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs text-[#202124] outline-none focus:border-[#1a73e8]"
+              >
+                <option value="">Todos os dias</option>
+                {diasComErros.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">Tópico</span>
+              <select
+                value={erroTopicoFiltro}
+                onChange={(e) => setErroTopicoFiltro(e.target.value)}
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs text-[#202124] outline-none focus:border-[#1a73e8]"
+              >
+                <option value="">Todos os tópicos</option>
+                {topicosComErros.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col text-xs">
+              <span className="font-medium text-[#5f6368]">
+                Busca rápida (tópico ou ID)
+              </span>
+              <input
+                type="text"
+                value={erroBuscaFiltro}
+                onChange={(e) => setErroBuscaFiltro(e.target.value)}
+                placeholder="Ex.: Cardiologia, Trauma..."
+                className="mt-1 rounded-lg border border-[#dadce0] bg-white px-2.5 py-2 text-xs text-[#202124] outline-none focus:border-[#1a73e8]"
+              />
+            </label>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f3f4] pt-3">
+            <p className="truncate text-xs text-[#5f6368] tabular-nums">
+              {idsErrosFiltrados.length > 0 ? (
+                <>
+                  <strong className="text-[#202124]">
+                    {idsErrosFiltrados.length}
+                  </strong>{" "}
+                  ID(s) selecionado(s):{" "}
+                  <code>
+                    {idsErrosFiltrados.slice(0, 6).join(", ")}
+                    {idsErrosFiltrados.length > 6 ? ", ..." : ""}
+                  </code>
+                </>
+              ) : (
+                "Nenhum erro encontrado para essa combinação de filtros."
+              )}
+            </p>
+
+            <button
+              type="button"
+              disabled={idsErrosFiltrados.length === 0}
+              onClick={() => handleCopiarIdsErros(idsErrosFiltrados)}
+              className="rounded-lg bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557b0] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {copiedIds
+                ? "✓ IDs copiados!"
+                : `Copiar ${idsErrosFiltrados.length} ID(s)`}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Resumo compacto + Erros de Execução */}
       <section className="grid gap-3 sm:grid-cols-4">

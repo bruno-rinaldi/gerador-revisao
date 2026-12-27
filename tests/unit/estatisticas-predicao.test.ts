@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { calcularAnaliseDesempenho } from "@/lib/estatisticas-service";
+import {
+  filtrarIdsErrosCopiaveis,
+  listarDiasComErros,
+  listarTopicosComErros,
+} from "@/lib/erros-filter";
 import type { CatalogoDbRow } from "@/lib/catalogo-service";
 
 const CATALOGO_MOCK: CatalogoDbRow[] = [
@@ -148,5 +153,26 @@ describe("Etapa A — Nova Análise de Desempenho & Predição (/estatisticas)",
     expect(ipsemg.coberturaPct).toBe(100);
     expect(ipsemg.gargalos.length).toBeGreaterThan(0);
     expect(ipsemg.gargalos[0].tema).toBe("TRAUMA");
+
+    // Filtro de IDs de erros por dia e por tópico
+    expect(res.errosCopiaveisDetalhados).toHaveLength(2);
+    expect(listarDiasComErros(res.errosCopiaveisDetalhados)).toHaveLength(2);
+    expect(listarTopicosComErros(res.errosCopiaveisDetalhados)).toHaveLength(1);
+    expect(
+      filtrarIdsErrosCopiaveis(res.errosCopiaveisDetalhados, {
+        dataIso: "2026-12-21",
+      }),
+    ).toEqual(["40001002"]);
+    expect(
+      filtrarIdsErrosCopiaveis(res.errosCopiaveisDetalhados, {
+        dataIso: "2026-12-22",
+        topico: "TRAUMA · Trauma - Choque",
+      }),
+    ).toEqual(["40001003"]);
+    expect(
+      filtrarIdsErrosCopiaveis(res.errosCopiaveisDetalhados, {
+        busca: "cardiologia",
+      }),
+    ).toEqual([]);
   });
 });
