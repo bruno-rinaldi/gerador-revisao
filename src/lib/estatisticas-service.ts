@@ -23,6 +23,7 @@ import {
   type MotivoResposta,
   type RespostaNormalizada,
 } from "@/lib/parsers/respostas-json";
+import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
 
 type GeradorDbClient =
   | ReturnType<typeof createSupabaseAdminClient>
@@ -937,24 +938,34 @@ export async function carregarAnaliseDesempenhoUsuario(
 ): Promise<AnaliseDesempenhoData> {
   const [
     catalogo,
-    { data: respostasRows },
-    { data: provasRows },
+    respostasRows,
+    provasRows,
     { data: configRow },
     { data: snapshotsRows },
   ] = await Promise.all([
     carregarCatalogoBanco(db),
-    db
-      .from("respostas_usuario")
-      .select(
-        "id_questao, data_resposta, acertou, motivo, dificuldade, grande_area, especialidade, tema_central, tema, tema_path, caderno_nome, subtema_id",
-      )
-      .eq("user_id", userId)
-      .order("data_resposta", { ascending: false })
-      .limit(5000),
-    db
-      .from("provas_questoes")
-      .select("instituicao, ano, id_questao, grande_area, tema_central, subtema_id")
-      .limit(12000),
+    fetchAllSupabaseRows((from, to) =>
+      db
+        .from("respostas_usuario")
+        .select(
+          "id_questao, data_resposta, acertou, motivo, dificuldade, grande_area, especialidade, tema_central, tema, tema_path, caderno_nome, subtema_id",
+          { count: "exact" },
+        )
+        .eq("user_id", userId)
+        .order("data_resposta", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllSupabaseRows((from, to) =>
+      db
+        .from("provas_questoes")
+        .select(
+          "instituicao, ano, id_questao, grande_area, tema_central, subtema_id",
+          { count: "exact" },
+        )
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
     db
       .from("config_estudo_usuario")
       .select("provas_alvo")

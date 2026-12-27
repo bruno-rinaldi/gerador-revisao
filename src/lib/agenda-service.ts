@@ -28,6 +28,7 @@ import {
 } from "@/lib/hoje-service";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
+import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
 
 type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -369,9 +370,9 @@ export async function carregarPainelAgenda(
   const [
     catalogo,
     { data: configRow },
-    { data: respostasRows },
+    respostasRows,
     { data: progressoRows },
-    { data: provasRows },
+    provasRows,
   ] = await Promise.all([
     carregarCatalogoBanco(db),
     db
@@ -381,19 +382,29 @@ export async function carregarPainelAgenda(
       )
       .eq("user_id", userId)
       .maybeSingle(),
-    db
-      .from("respostas_usuario")
-      .select(
-        "id_questao, data_resposta, acertou, motivo, dificuldade, subtema_id, grande_area, especialidade, tema_central, tema",
-      )
-      .eq("user_id", userId)
-      .order("data_resposta", { ascending: false })
-      .limit(5000),
+    fetchAllSupabaseRows((from, to) =>
+      db
+        .from("respostas_usuario")
+        .select(
+          "id_questao, data_resposta, acertou, motivo, dificuldade, subtema_id, grande_area, especialidade, tema_central, tema",
+          { count: "exact" },
+        )
+        .eq("user_id", userId)
+        .order("data_resposta", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
     db
       .from("progresso_subtema_usuario")
       .select("subtema_id, status, ciclos_revisao_bons, ultima_revisao_em")
       .eq("user_id", userId),
-    db.from("provas_questoes").select("instituicao, subtema_id").limit(10000),
+    fetchAllSupabaseRows((from, to) =>
+      db
+        .from("provas_questoes")
+        .select("instituicao, subtema_id", { count: "exact" })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
   ]);
 
   const agendaFixaRaw =

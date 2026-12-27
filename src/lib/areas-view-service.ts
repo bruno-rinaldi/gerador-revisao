@@ -14,6 +14,7 @@ import {
   type RespostaNormalizada,
   type TopicoItem,
 } from "@/lib/parsers/respostas-json";
+import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
 
 type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -202,20 +203,20 @@ export async function carregarArvoreAreasUsuario(
   db: ServerDb,
   userId: string,
 ): Promise<AreasViewPayload> {
-  const { data: rows, error } = await db
-    .from("respostas_usuario")
-    .select(
-      "source, id_questao, data_resposta, acertou, motivo, grande_area, especialidade, tema_central, tema, tema_path, topicos, caderno_id, caderno_nome, ano_prova, dificuldade, dificuldade_raw, origem, data_origem",
-    )
-    .eq("user_id", userId)
-    .order("data_resposta", { ascending: false })
-    .limit(5000);
+  const rows = await fetchAllSupabaseRows((from, to) =>
+    db
+      .from("respostas_usuario")
+      .select(
+        "source, id_questao, data_resposta, acertou, motivo, grande_area, especialidade, tema_central, tema, tema_path, topicos, caderno_id, caderno_nome, ano_prova, dificuldade, dificuldade_raw, origem, data_origem",
+        { count: "exact" },
+      )
+      .eq("user_id", userId)
+      .order("data_resposta", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 
-  if (error) {
-    throw new Error(`Falha ao carregar respostas para 6 Áreas: ${error.message}`);
-  }
-
-  const normalizadas: RespostaNormalizada[] = (rows ?? []).map((row) => ({
+  const normalizadas: RespostaNormalizada[] = rows.map((row) => ({
     source: String(row.source),
     id_questao: String(row.id_questao),
     data: String(row.data_resposta),
