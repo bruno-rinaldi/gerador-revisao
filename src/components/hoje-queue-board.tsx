@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { concluirBlocoHojeAction } from "@/app/(workspace)/actions";
 import type { ResumoPainelHoje } from "@/lib/hoje-service";
+import { calcularDistribuicaoListaBloco } from "@/lib/lista-bloco-sugestao";
 import {
   desvincularPastaPromptsLocal,
   garantirPermissaoPastaVinculada,
@@ -65,6 +66,10 @@ export function HojeQueueBoard({
   const [pastaPrompts, setPastaPrompts] = useState<string | null>(null);
   const [temSuportePasta, setTemSuportePasta] = useState(false);
   const [copiadoKey, setCopiadoKey] = useState<string | null>(null);
+  const [listaAbertaSlug, setListaAbertaSlug] = useState<string | null>(null);
+  const [tamanhoListaPorSlug, setTamanhoListaPorSlug] = useState<
+    Record<string, number>
+  >({});
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -422,13 +427,30 @@ export function HojeQueueBoard({
           <ul className="mt-4 divide-y divide-[#dadce0] rounded-xl border border-[#dadce0]">
             {filtrados.map((bloco) => {
               const isBusy = pendingSlug === bloco.subtemaSlug;
+              const listaAberta = listaAbertaSlug === bloco.subtemaSlug;
+              const tamanhoLista =
+                tamanhoListaPorSlug[bloco.subtemaSlug] ??
+                bloco.sugestaoLista?.tamanhoPadrao ??
+                15;
+              const distribuicaoLista =
+                bloco.tipo !== "simulado" && bloco.sugestaoLista
+                  ? calcularDistribuicaoListaBloco({
+                      tipo: bloco.tipo,
+                      quantidadeTotal: tamanhoLista,
+                      dEffBlocoPct: bloco.sugestaoLista.dEffBlocoPct,
+                      subdivisoes: bloco.sugestaoLista.subdivisoes,
+                      bancas: bloco.sugestaoLista.bancas,
+                    })
+                  : null;
+
               return (
                 <li
                   key={`${bloco.tipo}-${bloco.subtemaSlug}`}
-                  className={`flex flex-wrap items-center justify-between gap-4 p-4 transition ${
+                  className={`p-4 transition ${
                     bloco.concluidoHoje ? "bg-[#f8f9fa]/80" : "bg-white hover:bg-[#f8f9fa]"
                   }`}
                 >
+                  <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
@@ -517,6 +539,24 @@ export function HojeQueueBoard({
                       </>
                     )}
 
+                    {distribuicaoLista && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setListaAbertaSlug((cur) =>
+                            cur === bloco.subtemaSlug ? null : bloco.subtemaSlug,
+                          )
+                        }
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                          listaAberta
+                            ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1a73e8]"
+                            : "border-[#dadce0] bg-white text-[#3c4043] hover:bg-[#f1f3f4]"
+                        }`}
+                      >
+                        Lista ({tamanhoLista}q) {listaAberta ? "▴" : "▾"}
+                      </button>
+                    )}
+
                     {bloco.errosIds.length > 0 && (
                       <button
                         type="button"
@@ -572,6 +612,103 @@ export function HojeQueueBoard({
                       </button>
                     )}
                   </div>
+                  </div>
+
+                  {listaAberta && distribuicaoLista && (
+                    <div className="mt-3 rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-3.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#202124]">
+                            Sugestão de distribuição da lista:
+                          </span>
+                          {distribuicaoLista.splitPreTeste ? (
+                            <span className="rounded-full bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-medium text-[#174ea6] tabular-nums">
+                              Pré-teste: {distribuicaoLista.splitPreTeste.preTeste}q · Fixação:{" "}
+                              {distribuicaoLista.splitPreTeste.fixacao}q
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-[#e6f4ea] px-2.5 py-0.5 text-[11px] font-medium text-[#137333] tabular-nums">
+                              Bateria direta de fixação ({distribuicaoLista.quantidadeTotal}q)
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="inline-flex items-center gap-1">
+                          <span className="text-[11px] text-[#5f6368]">Total:</span>
+                          {[8, 12, 15, 20, 25].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() =>
+                                setTamanhoListaPorSlug((prev) => ({
+                                  ...prev,
+                                  [bloco.subtemaSlug]: n,
+                                }))
+                              }
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums transition ${
+                                tamanhoLista === n
+                                  ? "bg-[#1a73e8] text-white"
+                                  : "border border-[#dadce0] bg-white text-[#5f6368] hover:bg-[#f1f3f4]"
+                              }`}
+                            >
+                              {n}q
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {distribuicaoLista.itensSubdivisao.length >= 2 && (
+                        <div className="mt-2.5">
+                          <p className="text-[11px] font-medium text-[#5f6368]">
+                            Por subdivisão{" "}
+                            {distribuicaoLista.itensSubdivisao[0].origem ===
+                            "historico"
+                              ? "(ponderado pela sua fraqueza):"
+                              : "(ponderado pela incidência nas Provas-Alvo):"}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {distribuicaoLista.itensSubdivisao.map((it) => (
+                              <span
+                                key={it.nome}
+                                title={it.detalhe}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#dadce0] bg-white px-2.5 py-1 text-[11px] text-[#202124]"
+                              >
+                                <span className="font-medium">{it.nome}</span>
+                                <strong className="rounded bg-[#e8f0fe] px-1.5 py-0.5 text-[#174ea6] tabular-nums">
+                                  {it.quantidade}q
+                                </strong>
+                                <span className="text-[10px] text-[#5f6368]">
+                                  {it.detalhe}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {distribuicaoLista.itensBanca.length > 0 && (
+                        <div className="mt-2.5">
+                          <p className="text-[11px] font-medium text-[#5f6368]">
+                            Por banca-alvo (questões disponíveis no tema):
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {distribuicaoLista.itensBanca.map((b) => (
+                              <span
+                                key={b.banca}
+                                className="rounded-full border border-[#dadce0] bg-white px-2.5 py-0.5 text-[11px] text-[#3c4043] tabular-nums"
+                              >
+                                <strong className="text-[#202124]">{b.banca}:</strong>{" "}
+                                {b.quantidade}q{" "}
+                                <span className="text-[10px] text-[#5f6368]">
+                                  ({b.disponiveis} disp.)
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}

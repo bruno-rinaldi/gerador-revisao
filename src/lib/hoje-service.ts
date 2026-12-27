@@ -26,8 +26,19 @@ import {
   type CatalogoDbRow,
 } from "@/lib/catalogo-service";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import {
+  extrairTagsSubdivisao,
+  sugerirTamanhoListaBloco,
+  type BancaPesoItem,
+  type SubdivisaoPesoItem,
+  type SugestaoListaBlocoMeta,
+} from "@/lib/lista-bloco-sugestao";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
-import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
+import {
+  splitTopicPath,
+  type Dificuldade,
+  type MotivoResposta,
+} from "@/lib/parsers/respostas-json";
 import { construirCaminhoCompletoQuestao } from "@/lib/prompt-socratico";
 import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
 
@@ -96,6 +107,7 @@ export interface BlocoFilaHojeView extends Omit<ItemFilaHoje, "tipo"> {
   alertaTeoria: boolean;
   estabilidadeDias?: number;
   recuperabilidade?: number;
+  sugestaoLista?: SugestaoListaBlocoMeta;
 }
 
 export interface ResumoPainelHoje {
@@ -195,7 +207,11 @@ export function montarResumoHoje(params: {
   respostas: RespostaHojeRow[];
   catalogo: SubtemaDbItem[];
   progressoPorSubtemaId: Map<string, ProgressoSubtemaRow>;
-  provasQuestoes: Array<{ instituicao: string; subtemaId: string | null }>;
+  provasQuestoes: Array<{
+    instituicao: string;
+    subtemaId: string | null;
+    tagsEstrategia?: string | null;
+  }>;
   config: ConfigEstudoHoje;
   concluidosHojeSlugs: Set<string>;
 }): ResumoPainelHoje {
@@ -228,6 +244,10 @@ export function montarResumoHoje(params: {
     { nao_sei: number; confundi: number }
   >();
   const caminhosTeoricosPorSubtemaId = new Map<string, Map<string, number>>();
+  const subdivisoesHistPorSubtemaId = new Map<
+    string,
+    Map<string, TentativaAlgoritmo[]>
+  >();
   let totalAcertos = 0;
   let questoesHoje = 0;
   let acertosHoje = 0;
@@ -257,6 +277,26 @@ export function montarResumoHoje(params: {
       motivo: r.motivo,
       dificuldade: r.dificuldade,
     });
+
+    // Agrupa tentativas por subdivisão de último nível (tema_path) para sugestão de lista em Revisões (P17)
+    const segs = splitTopicPath(r.tema_path);
+    const subLabel =
+      (segs.length > 0 ? segs[segs.length - 1] : r.tema)?.trim() ?? "";
+    if (subLabel && subLabel.toLowerCase() !== "pendente") {
+      let subMap = subdivisoesHistPorSubtemaId.get(subtemaId);
+      if (!subMap) {
+        subMap = new Map<string, TentativaAlgoritmo[]>();
+        subdivisoesHistPorSubtemaId.set(subtemaId, subMap);
+      }
+      const subTent = subMap.get(subLabel) ?? [];
+      subTent.push({
+        data: r.data_resposta,
+        acertou: r.acertou,
+        motivo: r.motivo,
+        dificuldade: r.dificuldade,
+      });
+      subMap.set(subLabel, subTent);
+    }
 
     if (!r.acertou || r.motivo === "chute") {
       let errs = errosIdsPorSubtemaId.get(subtemaId);
@@ -473,6 +513,66 @@ export function montarResumoHoje(params: {
     dataLimiteMateriaNova: params.config.dataLimiteMateriaNova,
   })[0];
 
+  // Pré-indexa tags_estrategia e disponibilidade por banca apenas para os subtemas exibidos hoje (P17)
+  const subtemasHojeIds = new Set(
+    (diaHoje?.blocos ?? [])
+      .filter((b) => b.tipo !== "simulado")
+      .map((b) => b.subtemaId),
+  );
+  const pesoBancaAlvo = new Map<string, number>();
+  for (const p of params.config.provasAlvo) {
+    const k = p.instituicao.trim().toUpperCase().replace(/-/g, " ");
+    if (k) pesoBancaAlvo.set(k, Math.max(pesoBancaAlvo.get(k) ?? 0, p.peso));
+  }
+
+  const tagsIncidenciaPorSubId = new Map<
+    string,
+    Map<string, { peso: number; count: number }>
+  >();
+  const bancasPorSubId = new Map<string, Map<string, { label: string; count: number; peso: number }>>();
+
+  for (const pq of params.provasQuestoes) {
+    if (!pq.subtemaId || !subtemasHojeIds.has(pq.subtemaId)) continue;
+    const bancaKey = pq.instituicao.trim().toUpperCase().replace(/-/g, " ");
+    const pesoB = pesoBancaAlvo.get(bancaKey) ?? (pesoBancaAlvo.size > 0 ? 1 : 2);
+
+    let bMap = bancasPorSubId.get(pq.subtemaId);
+    if (!bMap) {
+      bMap = new Map();
+      bancasPorSubId.set(pq.subtemaId, bMap);
+    }
+    const curB = bMap.get(bancaKey) ?? {
+      label: pq.instituicao.trim(),
+      count: 0,
+      peso: pesoB,
+    };
+    curB.count += 1;
+    bMap.set(bancaKey, curB);
+
+    const tags = extrairTagsSubdivisao(pq.tagsEstrategia);
+    if (tags.length > 0) {
+      let tMap = tagsIncidenciaPorSubId.get(pq.subtemaId);
+      if (!tMap) {
+        tMap = new Map();
+        tagsIncidenciaPorSubId.set(pq.subtemaId, tMap);
+      }
+      for (const tag of tags) {
+        const curT = tMap.get(tag) ?? { peso: 0, count: 0 };
+        curT.peso += pesoB;
+        curT.count += 1;
+        tMap.set(tag, curT);
+      }
+    }
+  }
+
+  const totalBlocosEstudoHoje = (diaHoje?.blocos ?? []).filter(
+    (b) => b.tipo !== "simulado",
+  ).length;
+  const tamanhoPadraoLista = sugerirTamanhoListaBloco(
+    metaQuestoesDia,
+    totalBlocosEstudoHoje,
+  );
+
   const filaHoje: BlocoFilaHojeView[] = (diaHoje?.blocos ?? []).map((item) => {
     if (item.tipo === "simulado") {
       return {
@@ -514,6 +614,65 @@ export function montarResumoHoje(params: {
       ? (teoricos!.nao_sei >= teoricos!.confundi ? "nao_sei" : "confundi")
       : null;
 
+    // Monta metadados de sugestão de lista por subdivisão e por banca (P17 — Opção B Híbrida)
+    const subdivisoesHistMap = subdivisoesHistPorSubtemaId.get(sub.id);
+    const subdivisoes: SubdivisaoPesoItem[] = [];
+
+    if (
+      item.tipo === "revisao" &&
+      subdivisoesHistMap &&
+      subdivisoesHistMap.size >= 2
+    ) {
+      for (const [nomeSub, tents] of subdivisoesHistMap.entries()) {
+        const dSub = calcularDesempenhoEfetivo(tents);
+        subdivisoes.push({
+          nome: nomeSub,
+          peso: Math.max(0.15, 1 - dSub + 0.15),
+          origem: "historico",
+          detalhe: `${Math.round(dSub * 100)}% efetivo (${tents.length}q)`,
+        });
+      }
+    } else {
+      const tagsMap = tagsIncidenciaPorSubId.get(sub.id);
+      if (tagsMap && tagsMap.size >= 2) {
+        for (const [tag, info] of tagsMap.entries()) {
+          subdivisoes.push({
+            nome: tag,
+            peso: info.peso,
+            origem: "incidencia",
+            detalhe: `${info.count}q nas bancas`,
+          });
+        }
+      } else if (sub.subtema_secundario) {
+        for (const sec of extrairTagsSubdivisao(
+          sub.subtema_secundario.replace(/\+/g, "|"),
+        )) {
+          subdivisoes.push({
+            nome: sec,
+            peso: 1,
+            origem: "catalogo",
+            detalhe: "Catálogo oficial",
+          });
+        }
+      }
+    }
+
+    const bancasMap = bancasPorSubId.get(sub.id);
+    const bancas: BancaPesoItem[] = bancasMap
+      ? [...bancasMap.values()].map((b) => ({
+          banca: b.label,
+          peso: b.peso,
+          disponiveis: b.count,
+        }))
+      : [];
+
+    const sugestaoLista: SugestaoListaBlocoMeta = {
+      tamanhoPadrao: tamanhoPadraoLista,
+      dEffBlocoPct: aval ? Math.round(aval.dEff * 100) : null,
+      subdivisoes,
+      bancas,
+    };
+
     return {
       tipo: item.tipo,
       subtemaId: sub.id,
@@ -533,6 +692,7 @@ export function montarResumoHoje(params: {
       alertaTeoria: Boolean(aval?.alertaTeoria),
       estabilidadeDias: aval?.estabilidadeDias,
       recuperabilidade: aval?.recuperabilidade,
+      sugestaoLista,
     };
   });
 
@@ -617,7 +777,7 @@ export async function carregarPainelHoje(
     fetchAllSupabaseRows((from, to) =>
       db
         .from("provas_questoes")
-        .select("instituicao, subtema_id", { count: "exact" })
+        .select("instituicao, subtema_id, tags_estrategia", { count: "exact" })
         .order("id", { ascending: true })
         .range(from, to),
     ),
@@ -712,6 +872,7 @@ export async function carregarPainelHoje(
     provasQuestoes: (provasRows ?? []).map((r) => ({
       instituicao: String(r.instituicao),
       subtemaId: r.subtema_id ? String(r.subtema_id) : null,
+      tagsEstrategia: r.tags_estrategia ? String(r.tags_estrategia) : null,
     })),
     config,
     concluidosHojeSlugs,

@@ -29,8 +29,8 @@
 - [x] **P16 — Geração de simulados (Balizamento & Bimestral)** *(Concluído em 2026-12-27 · branch `feat/p16-geracao-simulados`)*
   - **Entregue:** motor puro `src/lib/simulado-generator.ts`, API server-only `POST /api/simulados/gerar` e card **`Gerador de Simulados (IDs Prontos)`** em `/estatisticas` (com atalho direto no card de Simulado em **Hoje**): gera listas de `50/75/100/120` questões ponderadas pela ordem de preferência/pesos das Provas-Alvo, ignorando anuladas e equilibrando áreas — tanto no modo **Balizamento (geral)** quanto no modo **Bimestral (apenas subtemas já estudados pelo usuário, priorizando inéditas)** com botão **`Copiar IDs`** e download `.TXT`. Também concluído o ajuste do badge **`SIMULADO`** no lugar de `GRANDE ÁREA` em **Hoje** e **Agenda** + marcação automática dos domingos bimestrais na Projeção Adaptativa.
 
-- [ ] **P17 - Sugestão de questões por lista**
-  **Objetivo** discuta a Possibilidade de sugerir quantas questões de cada subdivisão da tarefa de acordo com a quantidade de questões que terá na lista do bloco.
+- [x] **P17 — Sugestão de questões por lista (Opção B — Híbrida)** *(Concluído em 2026-12-27 · branch `feat/p17-sugestao-questoes-bloco`)*
+  - **Entregue:** motor puro `src/lib/lista-bloco-sugestao.ts` integrado em `hoje-service.ts` e nos cards de **Hoje (`/`)** (`Lista (Nq)` expansível com seletor instantâneo `8/12/15/20/25q`): sugere a quantidade exata por subdivisão (ponderada por fraqueza em Revisões via `tema_path` e por incidência nas Provas-Alvo em Estudo Novo via `tags_estrategia`), mostra quebra por Banca-Alvo e o split **Pré-teste × Fixação**.
 
 - [ ] **P18 - Rotina personalizada**
   **Objetivo** faça um questionário sobre a rotina do usuario para formar o cronograma personalizado para cada usuario

@@ -4,6 +4,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P17 — Sugestão de questões por subdivisão da lista do bloco em Hoje (`/`) (Opção B — Híbrida):**
+  - `src/lib/lista-bloco-sugestao.ts`, `src/lib/hoje-service.ts` e `src/components/hoje-queue-board.tsx`: botão expansível `Lista (Nq)` nos cards de Hoje com recálculo instantâneo (`8/12/15/20/25q`), distribuição proporcional por subdivisões (`tema_path` por fraqueza em Revisões; `tags_estrategia` por incidência nas Provas-Alvo em Novos), distribuição por Banca-Alvo e split **Pré-teste × Fixação**. Coberto por TDD em `tests/unit/p17-sugestao-lista-bloco.test.ts`.
 - **P16 — Geração de Simulados (Balizamento & Bimestral) + Ajuste do badge `SIMULADO` (`P03`):**
   - `src/lib/simulado-generator.ts`, `POST /api/simulados/gerar` e `src/components/simulado-generator-card.tsx`: geração de listas de IDs de questões ponderadas pelos pesos das Provas-Alvo (ignorando anuladas e priorizando inéditas) nos modos **Balizamento (geral)** e **Bimestral (apenas subtemas já estudados)**, com cópia em 1 clique e exportação `.TXT`.
   - `src/lib/agenda-projection.ts`, `src/components/hoje-queue-board.tsx` e `src/components/agenda-workspace.tsx`: blocos de simulado passam a exibir **`SIMULADO`** no lugar de Grande Área e domingos a cada ~2 meses são marcados como **Simulado Bimestral (Conteúdo Estudado)**. Coberto por TDD em `tests/unit/p16-geracao-simulados.test.ts`.
