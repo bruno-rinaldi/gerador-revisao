@@ -2,6 +2,7 @@ import { CatalogoTrilhaCard } from "@/components/catalogo-trilha-card";
 import { CollectorTokenCard } from "@/components/collector-token-card";
 import { ManualImportCards } from "@/components/manual-import-cards";
 import { QueueProcessCard } from "@/components/queue-process-card";
+import { ResetHistoryCard } from "@/components/reset-history-card";
 import { requireUser } from "@/lib/auth";
 import { getServerEnv } from "@/lib/env";
 import { obterResumoFilaUsuario } from "@/lib/fila-ingestao-service";
@@ -80,6 +81,8 @@ export default async function ImportarPage() {
         totalRespostas={countRespostas.count ?? 0}
         totalProvas={countProvas.count ?? 0}
       />
+
+      <ResetHistoryCard totalRespostas={countRespostas.count ?? 0} />
     </div>
   );
 }

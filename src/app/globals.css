@@ -24,3 +24,170 @@ body {
   font-family: "Inter", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-feature-settings: "tnum" on, "lnum" on;
 }
+
+/* ============================================================================
+ * Google Workspace Dark Mode (ativado por `html.dark` via ThemeToggle)
+ * Preserva as 6 cores exclusivas das Grandes Áreas com contraste WCAG AA.
+ * ============================================================================ */
+html.dark {
+  color-scheme: dark;
+  --surface-bg: #131314;
+  --surface-card: #1e1f20;
+  --surface-hover: #282a2c;
+  --border-subtle: #3c4043;
+  --text-primary: #e8eaed;
+  --text-secondary: #9aa0a6;
+  --accent-primary: #8ab4f8;
+  --accent-primary-hover: #aecbfa;
+  --accent-soft: #1a2c47;
+  --status-good: #81c995;
+  --status-good-bg: #133120;
+  --status-warn: #fdd663;
+  --status-warn-bg: #36290c;
+  --status-bad: #f28b82;
+  --status-bad-bg: #3c1917;
+}
+
+/* Superfícies principais */
+html.dark .bg-\[\#f8f9fa\],
+html.dark .bg-\[\#f8f9fa\]\/80 {
+  background-color: #131314 !important;
+}
+html.dark .bg-white {
+  background-color: #1e1f20 !important;
+}
+html.dark .bg-\[\#f1f3f4\],
+html.dark .bg-\[\#f8fbff\],
+html.dark .hover\:bg-\[\#f8f9fa\]:hover,
+html.dark .hover\:bg-\[\#f1f3f4\]:hover {
+  background-color: #282a2c !important;
+}
+
+/* Textos */
+html.dark .text-\[\#202124\],
+html.dark .hover\:text-\[\#202124\]:hover {
+  color: #e8eaed !important;
+}
+html.dark .text-\[\#3c4043\] {
+  color: #dadce0 !important;
+}
+html.dark .text-\[\#5f6368\] {
+  color: #9aa0a6 !important;
+}
+
+/* Bordas e divisores */
+html.dark .border-\[\#dadce0\],
+html.dark .border-\[\#eceff1\],
+html.dark .border-\[\#f1f3f4\] {
+  border-color: #3c4043 !important;
+}
+html.dark .divide-\[\#dadce0\] > :not(:last-child) {
+  border-color: #3c4043 !important;
+}
+
+/* Acentos azuis (Clínica Médica / botões secundários / destaques) */
+html.dark .bg-\[\#e8f0fe\],
+html.dark .bg-\[\#e8f0fe\]\/40,
+html.dark .hover\:bg-\[\#e8f0fe\]:hover {
+  background-color: #1a2c47 !important;
+}
+html.dark .text-\[\#1a73e8\],
+html.dark .text-\[\#174ea6\],
+html.dark .text-\[\#1967d2\],
+html.dark .hover\:text-\[\#1a73e8\]:hover {
+  color: #8ab4f8 !important;
+}
+html.dark .border-\[\#aecbfa\],
+html.dark .border-\[\#d2e3fc\] {
+  border-color: #395b8f !important;
+}
+
+/* Verde (Pediatria / Sucesso / Em dia) */
+html.dark .bg-\[\#e6f4ea\] {
+  background-color: #133120 !important;
+}
+html.dark .text-\[\#137333\],
+html.dark .text-\[\#1e8e3e\] {
+  color: #81c995 !important;
+}
+html.dark .border-\[\#a8dab5\] {
+  border-color: #2c6e46 !important;
+}
+
+/* Vermelho (Cirurgia / Erro / Revisão) */
+html.dark .bg-\[\#fce8e6\],
+html.dark .bg-\[\#fce8e6\]\/40,
+html.dark .hover\:bg-\[\#fce8e6\]:hover,
+html.dark .hover\:bg-\[\#fad2cf\]:hover {
+  background-color: #3c1917 !important;
+}
+html.dark .text-\[\#c5221f\],
+html.dark .text-\[\#a50e0e\],
+html.dark .text-\[\#d93025\] {
+  color: #f28b82 !important;
+}
+html.dark .border-\[\#f6aea9\] {
+  border-color: #7c3531 !important;
+}
+
+/* Âmbar (Medicina Preventiva / Alertas) */
+html.dark .bg-\[\#fef7e0\] {
+  background-color: #36290c !important;
+}
+html.dark .text-\[\#b06000\] {
+  color: #fdd663 !important;
+}
+html.dark .border-\[\#fdd663\] {
+  border-color: #7c5c19 !important;
+}
+
+/* Rosa (Ginecologia e Obstetrícia) */
+html.dark .bg-\[\#fce4ec\] {
+  background-color: #3b1728 !important;
+}
+html.dark .text-\[\#ad1457\] {
+  color: #f48fb1 !important;
+}
+html.dark .border-\[\#f48fb1\] {
+  border-color: #7a2d4f !important;
+}
+
+/* Roxo (Outros / Prompt Socrático) */
+html.dark .bg-\[\#f3e8fd\],
+html.dark .hover\:bg-\[\#e9d5ff\]:hover {
+  background-color: #2d1b42 !important;
+}
+html.dark .text-\[\#6a1b9a\] {
+  color: #d7aefb !important;
+}
+html.dark .border-\[\#d7aefb\] {
+  border-color: #5e3887 !important;
+}
+
+/* Inputs, selects e SVGs de gráficos em /estatisticas */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #e8eaed;
+}
+html.dark svg line[stroke="#dadce0"] {
+  stroke: #3c4043;
+}
+html.dark svg text[fill="#5f6368"] {
+  fill: #9aa0a6;
+}
+html.dark svg text[fill="#3c4043"] {
+  fill: #dadce0;
+}
+html.dark svg rect[fill="#fef7e0"] {
+  fill: #36290c;
+}
+html.dark svg rect[fill="#e6f4ea"] {
+  fill: #133120;
+}
+html.dark svg rect[fill="#fce8e6"] {
+  fill: #3c1917;
+}
+html.dark svg rect[fill="#e8f0fe"] {
+  fill: #1a2c47;
+}

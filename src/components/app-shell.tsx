@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logoutAction } from "@/app/auth/actions";
+import { PomodoroTimer } from "@/components/pomodoro-timer";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { UserRole } from "@/lib/auth-rules";
 
 interface AppShellProps {
@@ -68,6 +70,9 @@ export function AppShell({ user, children }: AppShellProps) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <PomodoroTimer />
+          <ThemeToggle />
+
           <Link
             href="/importar"
             className="rounded-lg bg-[#1a73e8] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1557b0] sm:text-sm"

@@ -328,3 +328,67 @@ export async function confirmCatalogoAction(
     };
   }
 }
+
+export interface ResetHistoryActionState {
+  ok: boolean;
+  error?: string;
+  success?: string;
+}
+
+/**
+ * Reseta exclusivamente o histórico de estudo do usuário logado (RLS `auth.uid() = user_id`),
+ * exigindo confirmação explícita "RESETAR".
+ * Preserva base compartilhada de provas, catálogo oficial, agenda, regras de bolso e token do coletor.
+ */
+export async function resetMyHistoryAction(
+  confirmText: string,
+): Promise<ResetHistoryActionState> {
+  const user = await requireUser();
+  if (confirmText.trim().toUpperCase() !== "RESETAR") {
+    return {
+      ok: false,
+      error: 'Digite "RESETAR" para confirmar a limpeza do seu histórico.',
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const tabelas = [
+      "respostas_usuario",
+      "fila_ingestao_usuario",
+      "progresso_subtema_usuario",
+      "agenda_itens_usuario",
+      "historico_evolucao_usuario",
+    ] as const;
+
+    for (const tabela of tabelas) {
+      const { error } = await supabase
+        .from(tabela)
+        .delete()
+        .eq("user_id", user.id);
+      if (error) {
+        throw new Error(`Falha ao limpar ${tabela}: ${error.message}`);
+      }
+    }
+
+    revalidatePath("/");
+    revalidatePath("/areas");
+    revalidatePath("/importar");
+    revalidatePath("/estatisticas");
+    revalidatePath("/agenda");
+
+    return {
+      ok: true,
+      success:
+        "Seu histórico de testes foi zerado com sucesso. Provas, catálogo, agenda e token do coletor foram preservados.",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível resetar seu histórico.",
+    };
+  }
+}

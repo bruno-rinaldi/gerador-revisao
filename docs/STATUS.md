@@ -50,6 +50,10 @@
   - `src/lib/erros-filter.ts`: filtro por **Dia**, **Tópico** e busca rápida ao copiar IDs de erros em `/estatisticas`.
   - `src/lib/notas-corte-bancas.ts` + seletor de especialidade em `/estatisticas`: média histórica de corte (1ª fase objetiva + nota final quando houver currículo/prática) nas 12 bancas para **Psiquiatria** e 12 demais principais especialidades de Acesso Direto, com comparativo direto contra a Nota Estimada.
 
+- [x] **Pomodoro Inteligente (`45–50 min foco` + `18 min descanso`) e Reset Seguro de Histórico:**
+  - `src/lib/pomodoro.ts`, `src/app/api/pomodoro/ultima-questao/route.ts` e `src/components/pomodoro-timer.tsx` acoplado ao `AppShell`: gatilho automático na 1ª questão concluída após os 45 min + notificação interativa em modo Teoria (ou teto 50 min) aguardando resposta para iniciar os 18 min de descanso + `tests/unit/pomodoro.test.ts`.
+  - `resetMyHistoryAction` (`src/app/(workspace)/importar/actions.ts`) + `src/components/reset-history-card.tsx` em `/importar` (confirmação `RESETAR`, RLS individual, preservando provas compartilhadas, catálogo, agenda e token).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*

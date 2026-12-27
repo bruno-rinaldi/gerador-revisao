@@ -5,6 +5,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Pomodoro Inteligente (`45–50 min foco` + `18 min descanso`), Tema Claro/Escuro e Reset Seguro de Histórico:**
+  - `src/lib/theme.ts`, `src/components/theme-toggle.tsx`, `src/app/layout.tsx` (script anti-FOUC) e `src/app/globals.css`: seletor de tema **Claro / Escuro** (Google Workspace Dark Mode preservando as 6 cores das Grandes Áreas e gráficos SVG) + `tests/unit/theme.test.ts`.
+  - `src/lib/pomodoro.ts` + `GET /api/pomodoro/ultima-questao` + `src/components/pomodoro-timer.tsx` no `AppShell`: iniciado manualmente pelo usuário, inicia os 18 min de descanso automaticamente após a 1ª questão concluída depois dos 45 min (via Tampermonkey) ou emite notificação interativa aguardando confirmação quando o usuário está vendo teoria + `tests/unit/pomodoro.test.ts` (4 testes TDD).
+  - `resetMyHistoryAction` + `src/components/reset-history-card.tsx` em `/importar`: limpeza individual do próprio histórico de treinos mediante confirmação `RESETAR`, preservando provas compartilhadas (9.816 questões), catálogo oficial, agenda, regras de bolso e token do coletor.
 - **Notas de Corte Históricas por Banca e Especialidade + Melhorias de Agenda e Erros:**
   - `src/lib/notas-corte-bancas.ts` + seletor de especialidade em `/estatisticas`: média histórica (2024–2026) da **1ª fase (objetiva)** e **nota final** (quando há currículo/prática) nas 12 bancas para **Psiquiatria** (padrão) e mais 12 especialidades de Acesso Direto, exibindo o delta frente à Nota Estimada + `tests/unit/notas-corte-bancas.test.ts`.
   - `src/lib/agenda-projection.ts` + `src/components/agenda-workspace.tsx`: reprojeção instantânea dos 28 dias ao trocar o tipo de semana (*Padrão / Leve / Sprint*) ou os minutos disponíveis de cada dia.
