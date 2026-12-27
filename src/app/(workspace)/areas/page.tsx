@@ -1,11 +1,18 @@
-import { ModulePlaceholder } from "@/components/module-placeholder";
+import { AreasTreeExplorer } from "@/components/areas-tree-explorer";
+import { requireUser } from "@/lib/auth";
+import { carregarArvoreAreasUsuario } from "@/lib/areas-view-service";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default function AreasPage() {
+export default async function AreasPage() {
+  const user = await requireUser();
+  const supabase = await createSupabaseServerClient();
+  const payload = await carregarArvoreAreasUsuario(supabase, user.id);
+
   return (
-    <ModulePlaceholder
-      title="6 Grandes Áreas"
-      description="Árvore dinâmica (Clínica Médica, Cirurgia, Ginecologia e Obstetrícia, Pediatria, Medicina Preventiva e Outros) construída a partir do tema_path das suas questões."
-      stage="Estágio 3 / 5"
+    <AreasTreeExplorer
+      arvore={payload.arvore}
+      detalhesPorCaminho={payload.detalhesPorCaminho}
+      totalRespostas={payload.totalRespostas}
     />
   );
 }

@@ -11,7 +11,7 @@ Aplicação web minimalista — inspirada na experiência limpa do **Google Work
 
 Desenvolvida de forma independente sob os princípios de **Spec-Driven Development**, **Contract-First**, **TDD** e **zero over-engineering**, priorizando clareza arquitetural e manutenção humana direta.
 
-> **Status do Projeto:** **Estágio 4 Concluído** (App Next.js + Auth Server-Only + API `POST /api/coletor/respostas` com Token Pessoal e **fila de ingestão por usuário** + botão **Processar minha fila** + núcleo TDD em `src/lib/` + `collector/` v4.0.1 e `pdf-extractor/` v2.0 prontos e testados). Próximo marco: **Estágio 5 — Interface Web Completa (Google Apps Workspace) + E2E + Produção Vercel (`https://gerador-revisao.vercel.app`)**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
+> **Status do Projeto:** **Estágio 5A Concluído** (App Web na Vercel `https://gerador-revisao.vercel.app` + Supabase `gerador_revisao` ativo + Auth Server-Only + `npm run admin:senha` + **Hoje `/`, 6 Grandes Áreas `/areas` e Importar `/importar` com prévia JSON/CSV funcionais** + `collector/` v4.0.1 e `pdf-extractor/` v2.0). Próximo marco: **Estágio 5B — Estatísticas & Provas, Agenda & Cronograma (`.ICS`), Regras de Bolso e E2E Playwright**. Acompanhe em [`docs/STATUS.md`](./docs/STATUS.md).
 
 ---
 
@@ -158,7 +158,7 @@ Na **Vercel**, cadastre as mesmas variáveis com `APP_URL=https://gerador-revisa
 
 ## 6. Guia do Usuário — Como Iniciar o Sistema
 
-> *Nota de ciclo de vida: o App Web (`npm run dev`, login, `/auth/confirm`, `/definir-senha`, `/admin/usuarios` e navegação Google Apps), o coletor [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e o extrator [`pdf-extractor/extrair_provas.py`](./pdf-extractor/extrair_provas.py) já estão **operacionais**; as telas de dados do painel entram no **Estágio 5** ([`docs/STATUS.md`](./docs/STATUS.md)).*
+> *Nota de ciclo de vida: o App Web (Auth, `/admin/usuarios`, **Hoje `/`, 6 Grandes Áreas `/areas`, Importar `/importar`**, API de fila e `npm run admin:senha`), o coletor [`collector/medtracker-collector.user.js`](./collector/medtracker-collector.user.js) e o extrator [`pdf-extractor/extrair_provas.py`](./pdf-extractor/extrair_provas.py) já estão **operacionais em produção** (`https://gerador-revisao.vercel.app`); os módulos `/estatisticas`, `/agenda` e `/regras` entram no **Estágio 5B** ([`docs/STATUS.md`](./docs/STATUS.md)).*
 
 ### 6.1 Primeiro Acesso na Web (Usuário Convidado)
 1. Aguarde o convite enviado pelo Admin para o seu e-mail.

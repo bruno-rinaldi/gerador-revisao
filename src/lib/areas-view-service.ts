@@ -1,0 +1,236 @@
+import type { createSupabaseServerClient } from "@/lib/supabase/server";
+import { calcularDesempenhoEfetivo } from "@/lib/algoritmo";
+import {
+  construirArvore6Areas,
+  normalizarGrandeArea,
+  OUTROS_ESPECIALIDADES,
+  type ArvoreAreaNode,
+} from "@/lib/areas";
+import {
+  splitTopicPath,
+  type DataOrigem,
+  type Dificuldade,
+  type MotivoResposta,
+  type RespostaNormalizada,
+  type TopicoItem,
+} from "@/lib/parsers/respostas-json";
+
+type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+export interface QuestaoRecenteNode {
+  id_questao: string;
+  data: string;
+  acertou: boolean;
+  motivo: MotivoResposta;
+  dificuldade: Dificuldade;
+  tema: string;
+  caderno_nome: string | null;
+}
+
+export interface DetalheNoArea {
+  caminho: string;
+  nome: string;
+  total: number;
+  acertos: number;
+  pctAcerto: number;
+  dEffPct: number;
+  ultimaData: string | null;
+  motivos: Record<MotivoResposta, number>;
+  recentes: QuestaoRecenteNode[];
+}
+
+export interface AreasViewPayload {
+  arvore: ArvoreAreaNode[];
+  detalhesPorCaminho: Record<string, DetalheNoArea>;
+  totalRespostas: number;
+}
+
+function norm(texto: string | null | undefined): string {
+  return (texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function matchOutrosEspecialidade(
+  ...candidatos: Array<string | null | undefined>
+): (typeof OUTROS_ESPECIALIDADES)[number] | null {
+  for (const c of candidatos) {
+    const n = norm(c);
+    if (!n) continue;
+    for (const esp of OUTROS_ESPECIALIDADES) {
+      if (n === norm(esp) || n.includes(norm(esp))) {
+        return esp;
+      }
+    }
+  }
+  return null;
+}
+
+function emptyMotivos(): Record<MotivoResposta, number> {
+  return {
+    acerto_consciente: 0,
+    nao_classificado: 0,
+    nao_sei: 0,
+    confundi: 0,
+    interpretacao: 0,
+    atencao: 0,
+    chute: 0,
+  };
+}
+
+/**
+ * Calcula métricas detalhadas (desempenho efetivo, motivos de erro 1..5 e últimas questões)
+ * para cada caminho da árvore das 6 Grandes Áreas, alimentando o Drawer lateral em `/areas`.
+ */
+export function construirDetalhesPorNo(
+  respostas: RespostaNormalizada[],
+): Record<string, DetalheNoArea> {
+  const bucket = new Map<string, RespostaNormalizada[]>();
+
+  const pushTo = (caminho: string, item: RespostaNormalizada) => {
+    let list = bucket.get(caminho);
+    if (!list) {
+      list = [];
+      bucket.set(caminho, list);
+    }
+    list.push(item);
+  };
+
+  for (const r of respostas) {
+    const areaCanon = normalizarGrandeArea(r.grande_area, r.especialidade);
+    pushTo(areaCanon, r);
+
+    const rawSegments =
+      r.topic_segments.length > 0
+        ? r.topic_segments
+        : [r.grande_area, r.especialidade, r.tema_central, r.tema].filter(
+            (s) => s && s !== "pendente",
+          );
+
+    let subPath: string[];
+    if (areaCanon === "Ginecologia e Obstetrícia") {
+      const subGrupo = norm(r.grande_area).includes("obstetricia")
+        ? "Obstetrícia"
+        : "Ginecologia";
+      subPath = [subGrupo, ...rawSegments.slice(1)];
+    } else if (areaCanon === "Outros") {
+      const espOutros = matchOutrosEspecialidade(
+        r.especialidade,
+        r.grande_area,
+        ...rawSegments,
+      );
+      if (!espOutros) continue;
+      const idxEsp = rawSegments.findIndex((s) => norm(s) === norm(espOutros));
+      const rest =
+        idxEsp >= 0 ? rawSegments.slice(idxEsp + 1) : rawSegments.slice(1);
+      subPath = [espOutros, ...rest];
+    } else {
+      const firstIsRoot = norm(rawSegments[0]) === norm(areaCanon);
+      subPath = firstIsRoot ? rawSegments.slice(1) : rawSegments;
+    }
+
+    let caminhoAtual: string = areaCanon;
+    for (const seg of subPath) {
+      const label = seg.trim();
+      if (!label || label.toLowerCase() === "pendente") continue;
+      caminhoAtual = `${caminhoAtual} > ${label}`;
+      pushTo(caminhoAtual, r);
+    }
+  }
+
+  const detalhes: Record<string, DetalheNoArea> = {};
+
+  for (const [caminho, lista] of bucket.entries()) {
+    const motivos = emptyMotivos();
+    let acertos = 0;
+
+    for (const r of lista) {
+      if (r.acertou) acertos += 1;
+      motivos[r.motivo] = (motivos[r.motivo] ?? 0) + 1;
+    }
+
+    const dEff = calcularDesempenhoEfetivo(
+      lista.map((r) => ({
+        data: r.data,
+        acertou: r.acertou,
+        motivo: r.motivo,
+        dificuldade: r.dificuldade,
+      })),
+    );
+
+    const ordenadas = [...lista].sort((a, b) => b.data.localeCompare(a.data));
+    const nome = caminho.split(" > ").at(-1) ?? caminho;
+
+    detalhes[caminho] = {
+      caminho,
+      nome,
+      total: lista.length,
+      acertos,
+      pctAcerto: lista.length > 0 ? Math.round((acertos / lista.length) * 100) : 0,
+      dEffPct: Math.round(dEff * 100),
+      ultimaData: ordenadas[0]?.data ?? null,
+      motivos,
+      recentes: ordenadas.slice(0, 12).map((r) => ({
+        id_questao: r.id_questao,
+        data: r.data,
+        acertou: r.acertou,
+        motivo: r.motivo,
+        dificuldade: r.dificuldade,
+        tema: r.tema !== "pendente" ? r.tema : r.tema_central,
+        caderno_nome: r.caderno_nome,
+      })),
+    };
+  }
+
+  return detalhes;
+}
+
+export async function carregarArvoreAreasUsuario(
+  db: ServerDb,
+  userId: string,
+): Promise<AreasViewPayload> {
+  const { data: rows, error } = await db
+    .from("respostas_usuario")
+    .select(
+      "source, id_questao, data_resposta, acertou, motivo, grande_area, especialidade, tema_central, tema, tema_path, topicos, caderno_id, caderno_nome, ano_prova, dificuldade, dificuldade_raw, origem, data_origem",
+    )
+    .eq("user_id", userId)
+    .order("data_resposta", { ascending: false })
+    .limit(5000);
+
+  if (error) {
+    throw new Error(`Falha ao carregar respostas para 6 Áreas: ${error.message}`);
+  }
+
+  const normalizadas: RespostaNormalizada[] = (rows ?? []).map((row) => ({
+    source: String(row.source),
+    id_questao: String(row.id_questao),
+    data: String(row.data_resposta),
+    acertou: Boolean(row.acertou),
+    motivo: row.motivo as MotivoResposta,
+    grande_area: String(row.grande_area),
+    especialidade: String(row.especialidade),
+    tema_central: String(row.tema_central),
+    tema: String(row.tema),
+    tema_path: row.tema_path ? String(row.tema_path) : null,
+    topic_segments: splitTopicPath(row.tema_path ? String(row.tema_path) : null),
+    topicos: Array.isArray(row.topicos) ? (row.topicos as TopicoItem[]) : [],
+    caderno_id: row.caderno_id ? String(row.caderno_id) : null,
+    caderno_nome: row.caderno_nome ? String(row.caderno_nome) : null,
+    ano_prova: typeof row.ano_prova === "number" ? row.ano_prova : null,
+    dificuldade: (row.dificuldade ?? "desconhecida") as Dificuldade,
+    dificuldade_raw: row.dificuldade_raw ? String(row.dificuldade_raw) : null,
+    origem: String(row.origem ?? "QUESTOES"),
+    data_origem: (row.data_origem ?? "api") as DataOrigem,
+  }));
+
+  return {
+    arvore: construirArvore6Areas(normalizadas),
+    detalhesPorCaminho: construirDetalhesPorNo(normalizadas),
+    totalRespostas: normalizadas.length,
+  };
+}

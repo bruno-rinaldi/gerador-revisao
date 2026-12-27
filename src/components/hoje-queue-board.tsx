@@ -1,0 +1,334 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { concluirBlocoHojeAction } from "@/app/(workspace)/actions";
+import type { ResumoPainelHoje } from "@/lib/hoje-service";
+
+type FiltroHoje = "todos" | "revisao" | "estudo_novo" | "pendentes";
+
+interface HojeQueueBoardProps {
+  resumo: ResumoPainelHoje;
+  userEmail: string;
+}
+
+export function HojeQueueBoard({ resumo, userEmail }: HojeQueueBoardProps) {
+  const [filtro, setFiltro] = useState<FiltroHoje>("todos");
+  const [showEmDia, setShowEmDia] = useState(false);
+  const [concluidosLocais, setConcluidosLocais] = useState<Set<string>>(
+    () =>
+      new Set(
+        resumo.filaHoje
+          .filter((b) => b.concluidoHoje)
+          .map((b) => b.subtemaSlug),
+      ),
+  );
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [pendingSlug, setPendingSlug] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const blocosComEstado = resumo.filaHoje.map((b) => ({
+    ...b,
+    concluidoHoje: b.concluidoHoje || concluidosLocais.has(b.subtemaSlug),
+  }));
+
+  const filtrados = blocosComEstado.filter((b) => {
+    if (filtro === "revisao") return b.tipo === "revisao";
+    if (filtro === "estudo_novo") return b.tipo === "estudo_novo";
+    if (filtro === "pendentes") return !b.concluidoHoje;
+    return true;
+  });
+
+  const totalBlocos = blocosComEstado.length;
+  const totalConcluidos = blocosComEstado.filter((b) => b.concluidoHoje).length;
+  const pctProgresso =
+    totalBlocos > 0 ? Math.round((totalConcluidos / totalBlocos) * 100) : 0;
+
+  function handleConcluir(bloco: (typeof blocosComEstado)[number]) {
+    setFeedback(null);
+    setPendingSlug(bloco.subtemaSlug);
+    startTransition(async () => {
+      const res = await concluirBlocoHojeAction({
+        subtemaId: bloco.subtemaId,
+        tipo: bloco.tipo,
+        minutosEstimados: bloco.minutosEstimados,
+      });
+      setPendingSlug(null);
+      if (!res.ok) {
+        setFeedback(res.error ?? "Erro ao concluir bloco.");
+        return;
+      }
+      setConcluidosLocais((prev) => new Set([...prev, bloco.subtemaSlug]));
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Cabeçalho e KPIs do dia */}
+      <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-medium text-[#202124]">
+              Plano de Hoje ({formatDateBr(resumo.hojeIso)})
+            </h1>
+            <p className="mt-1 text-sm text-[#5f6368]">
+              {resumo.metricas.justificativaDivisao} · Conta{" "}
+              <strong className="font-medium text-[#202124]">{userEmail}</strong>
+            </p>
+          </div>
+          <Link
+            href="/agenda"
+            className="rounded-lg border border-[#dadce0] px-3 py-1.5 text-xs font-medium text-[#1a73e8] transition hover:bg-[#e8f0fe]"
+          >
+            Ajustar agenda e provas
+          </Link>
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-4">
+            <p className="text-xs font-medium text-[#5f6368]">Meta de hoje</p>
+            <p className="mt-1 text-2xl font-semibold text-[#202124] tabular-nums">
+              {totalConcluidos}/{totalBlocos}
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#dadce0]">
+              <div
+                className="h-full rounded-full bg-[#1a73e8] transition-all"
+                style={{ width: `${pctProgresso}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#5f6368] tabular-nums">
+              {resumo.metricas.minutosHoje} min disponíveis hoje
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-4">
+            <p className="text-xs font-medium text-[#5f6368]">
+              Questões consolidadas
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-[#202124] tabular-nums">
+              {resumo.metricas.totalRespostas}
+            </p>
+            <p className="mt-1 text-xs text-[#5f6368] tabular-nums">
+              Acerto geral:{" "}
+              <strong className="text-[#202124]">
+                {resumo.metricas.taxaAcertoGeral}%
+              </strong>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-4">
+            <p className="text-xs font-medium text-[#5f6368]">
+              Cobertura do catálogo
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-[#202124] tabular-nums">
+              {resumo.metricas.subtemasEstudados}/
+              {resumo.metricas.totalCatalogo}
+            </p>
+            <p className="mt-1 text-xs text-[#5f6368]">
+              Subtemas iniciados (Trilha ENARE)
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-4">
+            <p className="text-xs font-medium text-[#5f6368]">
+              Protegidos (Em dia)
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-[#1e8e3e] tabular-nums">
+              {resumo.revisoesEmDia.length}
+            </p>
+            <p className="mt-1 text-xs text-[#5f6368]">
+              Subtemas dominados sem furar fila
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Fila executável estilo Google Tasks */}
+      <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-medium text-[#202124]">
+              Fila Prioritária de Hoje
+            </h2>
+            <p className="mt-0.5 text-xs text-[#5f6368]">
+              Ordenada por 45% Incidência · 35% Fraqueza · 20% Atraso, limitada
+              ao seu tempo disponível (sem bola de neve).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ["todos", "Todos"],
+                ["pendentes", "Pendentes"],
+                ["revisao", "Revisões"],
+                ["estudo_novo", "Estudo novo"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFiltro(key)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                  filtro === key
+                    ? "bg-[#e8f0fe] text-[#1a73e8]"
+                    : "border border-[#dadce0] bg-white text-[#5f6368] hover:bg-[#f1f3f4]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {feedback && (
+          <div className="mt-4 rounded-xl border border-[#d93025]/30 bg-[#fce8e6] p-3 text-sm text-[#c5221f]">
+            {feedback}
+          </div>
+        )}
+
+        {filtrados.length === 0 ? (
+          <div className="mt-5 rounded-xl border border-dashed border-[#dadce0] bg-[#f8f9fa] p-6 text-center">
+            <p className="text-sm font-medium text-[#202124]">
+              {resumo.metricas.minutosHoje === 0
+                ? "Hoje está configurado como dia de descanso (0 min na Agenda Fixa)."
+                : "Nenhum bloco neste filtro."}
+            </p>
+            <p className="mt-1 text-xs text-[#5f6368]">
+              Você pode importar novas questões em{" "}
+              <Link href="/importar" className="text-[#1a73e8] hover:underline">
+                Importar
+              </Link>{" "}
+              ou ajustar sua carga em{" "}
+              <Link href="/agenda" className="text-[#1a73e8] hover:underline">
+                Agenda
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
+          <ul className="mt-4 divide-y divide-[#dadce0] rounded-xl border border-[#dadce0]">
+            {filtrados.map((bloco) => {
+              const isBusy = pendingSlug === bloco.subtemaSlug;
+              return (
+                <li
+                  key={`${bloco.tipo}-${bloco.subtemaSlug}`}
+                  className={`flex flex-wrap items-center justify-between gap-4 p-4 transition ${
+                    bloco.concluidoHoje ? "bg-[#f8f9fa]/80" : "bg-white hover:bg-[#f8f9fa]"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          bloco.tipo === "revisao"
+                            ? "bg-[#fce8e6] text-[#c5221f]"
+                            : "bg-[#e8f0fe] text-[#1a73e8]"
+                        }`}
+                      >
+                        {bloco.tipo === "revisao" ? "Revisão" : "Estudo novo"}
+                      </span>
+
+                      <span className="rounded-full bg-[#f1f3f4] px-2.5 py-0.5 text-[11px] text-[#5f6368]">
+                        {bloco.grandeArea}
+                      </span>
+
+                      {bloco.score !== null && (
+                        <span className="rounded-full bg-[#fef7e0] px-2.5 py-0.5 text-[11px] font-semibold text-[#b06000] tabular-nums">
+                          Score {bloco.score}
+                        </span>
+                      )}
+
+                      <span className="text-[11px] text-[#5f6368] tabular-nums">
+                        {bloco.minutosEstimados} min
+                      </span>
+                    </div>
+
+                    <p
+                      className={`text-sm font-medium ${
+                        bloco.concluidoHoje
+                          ? "text-[#5f6368] line-through"
+                          : "text-[#202124]"
+                      }`}
+                    >
+                      {bloco.subtemaNome}
+                    </p>
+                    <p className="text-xs text-[#5f6368]">
+                      {bloco.blocoTema} · {bloco.justificativa}
+                    </p>
+                  </div>
+
+                  <div>
+                    {bloco.concluidoHoje ? (
+                      <span className="inline-flex items-center rounded-lg bg-[#e6f4ea] px-3 py-1.5 text-xs font-medium text-[#137333]">
+                        ✓ Concluído hoje
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleConcluir(bloco)}
+                        className="rounded-lg border border-[#1a73e8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#1a73e8] transition hover:bg-[#e8f0fe] disabled:opacity-50"
+                      >
+                        {isBusy ? "Salvando..." : "Concluir bloco"}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* Trava Em dia (transparência do algoritmo) */}
+      {resumo.revisoesEmDia.length > 0 && (
+        <section className="rounded-2xl border border-[#dadce0] bg-white p-5">
+          <button
+            type="button"
+            onClick={() => setShowEmDia((v) => !v)}
+            className="flex w-full items-center justify-between text-left"
+          >
+            <div>
+              <h3 className="text-sm font-medium text-[#202124]">
+                Subtemas protegidos pela trava &ldquo;Em dia&rdquo; (
+                {resumo.revisoesEmDia.length})
+              </h3>
+              <p className="text-xs text-[#5f6368]">
+                Desempenho efetivo ≥ 80% dentro da janela segura — não furam a
+                fila de hoje.
+              </p>
+            </div>
+            <span className="text-xs font-medium text-[#1a73e8]">
+              {showEmDia ? "Ocultar" : "Ver lista"}
+            </span>
+          </button>
+
+          {showEmDia && (
+            <ul className="mt-4 divide-y divide-[#dadce0] rounded-xl border border-[#dadce0]">
+              {resumo.revisoesEmDia.slice(0, 15).map((item) => (
+                <li
+                  key={item.subtemaSlug}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                >
+                  <span className="font-medium text-[#202124]">
+                    {item.subtemaNome}
+                  </span>
+                  <span className="text-[#137333] tabular-nums">
+                    {item.justificativa}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function formatDateBr(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}

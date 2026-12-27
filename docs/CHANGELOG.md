@@ -5,6 +5,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Estágio 5A concluído (Rotina Diária: `/importar`, `/` Hoje e `/areas`):**
+  - `src/lib/importar-provas-service.ts` + `previewRespostasJsonParaUsuario` + `src/components/manual-import-cards.tsx`: upload manual com prévia (`novos/atualizáveis/duplicados/inválidos`) para JSON individual (`SPEC-005`) e CSV compartilhado de provas (`SPEC-006`, exclusivo Admin).
+  - `src/lib/hoje-service.ts` + `src/app/(workspace)/actions.ts` + `src/components/hoje-queue-board.tsx`: fila executável de Hoje priorizada por `src/lib/algoritmo.ts`, marcação de bloco concluído com atualização de `progresso_subtema_usuario` e transparência da trava `em_dia`.
+  - `src/lib/areas-view-service.ts` + `src/components/areas-tree-explorer.tsx`: árvore dinâmica das 6 Grandes Áreas com chips de filtro/zona, busca e Drawer lateral com desempenho efetivo ($D_{\text{eff}}$), distribuição de motivos (`1..5`) e últimas questões.
+  - Suíte TDD `tests/unit/bloco-5a.test.ts` (5 testes).
 - **CLI exclusiva de console para senha do Admin (`npm run admin:senha`):**
   - `scripts/definir-senha-admin.mjs` + `scripts/lib/admin-password-core.mjs` + `tests/unit/admin-password-cli.test.ts`: pergunta a senha e confirmação de forma oculta no console (bloqueia argumentos de CLI e execução não interativa), cria/atualiza a senha do Admin oficial (`bru.rin@gmail.com`) diretamente no banco de dados (Supabase Auth junto aos demais usuários) e garante `role = 'admin'` em `gerador_revisao.perfis`, mantendo zero senhas no repositório.
 - **Fila de Ingestão por Usuário + Domínios Oficiais Dev/Prod (`ADR-0005` rev.):**

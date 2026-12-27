@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import {
   generateCollectorToken,
   hashCollectorToken,
@@ -10,8 +10,21 @@ import {
   processarFilaDoUsuario,
   type ProcessamentoFilaConsolidado,
 } from "@/lib/fila-ingestao-service";
+import {
+  importarProvasCsvParaAdmin,
+  previewProvasCsvParaAdmin,
+  type ImportProvasCsvSummary,
+  type PreviewProvasCsvResult,
+} from "@/lib/importar-provas-service";
+import {
+  importarRespostasParaUsuario,
+  previewRespostasJsonParaUsuario,
+  type ImportRespostasSummary,
+} from "@/lib/importar-respostas-service";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const MAX_UPLOAD_CHARS = 4 * 1024 * 1024; // 4 MB (margem segura Vercel Free Tier)
 
 export interface CollectorTokenActionState {
   error?: string;
@@ -112,6 +125,140 @@ export async function processMyQueueAction(): Promise<ProcessQueueActionState> {
         err instanceof Error
           ? err.message
           : "Não foi possível processar sua fila. Verifique a migration 0004.",
+    };
+  }
+}
+
+export interface ManualJsonActionState {
+  error?: string;
+  success?: string;
+  summary?: ImportRespostasSummary;
+}
+
+export interface ManualCsvActionState {
+  error?: string;
+  success?: string;
+  preview?: PreviewProvasCsvResult;
+  summary?: ImportProvasCsvSummary;
+}
+
+export async function previewManualJsonAction(
+  rawJson: string,
+): Promise<ManualJsonActionState> {
+  const user = await requireUser();
+  if (!rawJson || rawJson.length > MAX_UPLOAD_CHARS) {
+    return {
+      error: "Arquivo JSON vazio ou acima do limite permitido (4 MB).",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const summary = await previewRespostasJsonParaUsuario(
+      supabase,
+      user.id,
+      rawJson,
+    );
+    return { summary };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível analisar o JSON enviado.",
+    };
+  }
+}
+
+export async function confirmManualJsonAction(
+  rawJson: string,
+): Promise<ManualJsonActionState> {
+  const user = await requireUser();
+  if (!rawJson || rawJson.length > MAX_UPLOAD_CHARS) {
+    return {
+      error: "Arquivo JSON vazio ou acima do limite permitido (4 MB).",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const summary = await importarRespostasParaUsuario(
+      supabase,
+      user.id,
+      rawJson,
+    );
+
+    revalidatePath("/");
+    revalidatePath("/importar");
+    revalidatePath("/areas");
+    revalidatePath("/estatisticas");
+
+    return {
+      summary,
+      success: `Importação concluída: ${summary.novos} novas, ${summary.atualizados} atualizadas, ${summary.ignorados} já existentes.`,
+    };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível gravar o JSON no banco.",
+    };
+  }
+}
+
+export async function previewProvasCsvAction(
+  rawCsv: string,
+): Promise<ManualCsvActionState> {
+  await requireAdmin();
+  if (!rawCsv || rawCsv.length > MAX_UPLOAD_CHARS) {
+    return {
+      error: "Arquivo CSV vazio ou acima do limite permitido (4 MB).",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const preview = await previewProvasCsvParaAdmin(supabase, rawCsv);
+    return { preview };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível analisar o CSV enviado.",
+    };
+  }
+}
+
+export async function confirmProvasCsvAction(
+  rawCsv: string,
+): Promise<ManualCsvActionState> {
+  await requireAdmin();
+  if (!rawCsv || rawCsv.length > MAX_UPLOAD_CHARS) {
+    return {
+      error: "Arquivo CSV vazio ou acima do limite permitido (4 MB).",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const summary = await importarProvasCsvParaAdmin(supabase, rawCsv);
+
+    revalidatePath("/");
+    revalidatePath("/importar");
+    revalidatePath("/estatisticas");
+
+    return {
+      summary,
+      success: `Base compartilhada atualizada: ${summary.novos} novas questões e ${summary.atualizaveis} atualizadas.`,
+    };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível gravar o CSV de provas.",
     };
   }
 }

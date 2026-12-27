@@ -1,5 +1,5 @@
 import { CollectorTokenCard } from "@/components/collector-token-card";
-import { ModulePlaceholder } from "@/components/module-placeholder";
+import { ManualImportCards } from "@/components/manual-import-cards";
 import { QueueProcessCard } from "@/components/queue-process-card";
 import { requireUser } from "@/lib/auth";
 import { getServerEnv } from "@/lib/env";
@@ -11,14 +11,22 @@ export default async function ImportarPage() {
   const { appUrl } = getServerEnv();
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: perfil }, resumoFila] = await Promise.all([
-    supabase
-      .from("perfis")
-      .select("collector_token_hash, collector_token_updated_at")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    obterResumoFilaUsuario(supabase, user.id),
-  ]);
+  const [{ data: perfil }, resumoFila, countRespostas, countProvas] =
+    await Promise.all([
+      supabase
+        .from("perfis")
+        .select("collector_token_hash, collector_token_updated_at")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      obterResumoFilaUsuario(supabase, user.id),
+      supabase
+        .from("respostas_usuario")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id),
+      supabase
+        .from("provas_questoes")
+        .select("id", { count: "exact", head: true }),
+    ]);
 
   const endpointUrl = `${appUrl}/api/coletor/respostas`;
 
@@ -30,7 +38,7 @@ export default async function ImportarPage() {
         </h1>
         <p className="mt-1 text-sm text-[#5f6368]">
           Conecte o coletor automático, processe sua fila de respostas ou
-          importe arquivos manualmente.
+          importe arquivos manualmente com prévia.
         </p>
       </div>
 
@@ -46,14 +54,10 @@ export default async function ImportarPage() {
         }
       />
 
-      <ModulePlaceholder
-        title="Upload Manual de Arquivos"
-        description={
-          user.role === "admin"
-            ? "Upload com prévia para JSON individual de backup (SPEC-005) e CSV compartilhado de provas antigas (SPEC-006)."
-            : "Upload com prévia para JSON individual de backup (SPEC-005)."
-        }
-        stage="Estágio 5"
+      <ManualImportCards
+        isAdmin={user.role === "admin"}
+        totalRespostas={countRespostas.count ?? 0}
+        totalProvas={countProvas.count ?? 0}
       />
     </div>
   );

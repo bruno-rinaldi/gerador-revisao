@@ -39,9 +39,9 @@ logs/
 *.bak
 
 # Arquivos de referência pessoais/volumosos em resources/ (ex.: PDF com marca d'água/CPF)
-resources/*.pdf
-resources/*.csv
-resources/*.json
+resources/**/*.pdf
+resources/**/*.csv
+resources/**/*.json
 
 # Pastas de trabalho local do extrator Python (PDFs grandes e CSVs gerados)
 pdf-extractor/entrada/

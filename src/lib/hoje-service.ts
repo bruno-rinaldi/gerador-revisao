@@ -1,0 +1,545 @@
+import type { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  avaliarPrioridadeSubtema,
+  calcularDesempenhoEfetivo,
+  calcularIncidenciaPonderada,
+  calcularIntervaloAlvo,
+  montarFilaHoje,
+  ordenarAgendaBase,
+  sugerirDivisaoRevisao,
+  type AvaliacaoSubtemaResult,
+  type ItemFilaHoje,
+  type ModoTrilha,
+  type ProvaAlvoConfig,
+  type TentativaAlgoritmo,
+} from "@/lib/algoritmo";
+import { vincularSubtema } from "@/lib/areas";
+import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
+
+type ServerDb = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+export interface SubtemaDbItem {
+  id: string;
+  slug: string;
+  grande_area: GrandeAreaCanon;
+  especialidade: string;
+  bloco_tema: string;
+  subtema: string;
+  nivel_complexidade: 1 | 2 | 3;
+  ordem_pedagogica: number;
+}
+
+export interface RespostaHojeRow {
+  id_questao: string;
+  data_resposta: string;
+  acertou: boolean;
+  motivo: MotivoResposta;
+  dificuldade: Dificuldade;
+  subtema_id: string | null;
+  grande_area: string;
+  especialidade: string;
+  tema_central: string;
+  tema: string;
+}
+
+export interface ProgressoSubtemaRow {
+  subtema_id: string;
+  status: "nao_iniciado" | "em_andamento" | "concluido";
+  ciclos_revisao_bons: number;
+  ultima_revisao_em: string | null;
+}
+
+export interface ConfigEstudoHoje {
+  provasAlvo: ProvaAlvoConfig[];
+  modoTrilha: ModoTrilha;
+  pctRevisao: number | null;
+  agendaFixa: Record<string, number>;
+}
+
+export interface BlocoFilaHojeView extends ItemFilaHoje {
+  subtemaId: string;
+  grandeArea: string;
+  blocoTema: string;
+  concluidoHoje: boolean;
+}
+
+export interface ResumoPainelHoje {
+  hojeIso: string;
+  filaHoje: BlocoFilaHojeView[];
+  revisoesEmDia: AvaliacaoSubtemaResult[];
+  metricas: {
+    totalRespostas: number;
+    taxaAcertoGeral: number;
+    subtemasEstudados: number;
+    totalCatalogo: number;
+    minutosHoje: number;
+    pctRevisao: number;
+    justificativaDivisao: string;
+    concluidosHoje: number;
+  };
+}
+
+const WEEKDAY_KEYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
+const DEFAULT_MINUTOS_DIA = 120;
+
+export function getHojeIso(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function diffDaysIso(fromIso: string, toIso: string): number {
+  const a = Date.parse(`${fromIso}T00:00:00Z`);
+  const b = Date.parse(`${toIso}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
+export function addDaysIso(baseIso: string, days: number): string {
+  const ms = Date.parse(`${baseIso}T00:00:00Z`) + days * 86_400_000;
+  const d = new Date(ms);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Lê a carga horária (em minutos) configurada para o dia da semana na Agenda Fixa.
+ */
+export function extrairMinutosDia(
+  agendaFixa: Record<string, number> | null | undefined,
+  hojeIso: string,
+): number {
+  if (!agendaFixa || Object.keys(agendaFixa).length === 0) {
+    return DEFAULT_MINUTOS_DIA;
+  }
+
+  const dt = new Date(`${hojeIso}T12:00:00Z`);
+  const key = WEEKDAY_KEYS[dt.getUTCDay()];
+  const raw = agendaFixa[key];
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
+    return Math.round(raw);
+  }
+  return DEFAULT_MINUTOS_DIA;
+}
+
+function calcularHorasSemanais(agendaFixa: Record<string, number>): number | null {
+  const values = Object.values(agendaFixa).filter(
+    (v) => typeof v === "number" && Number.isFinite(v) && v >= 0,
+  );
+  if (values.length === 0) return null;
+  const totalMin = values.reduce((acc, v) => acc + v, 0);
+  return Number((totalMin / 60).toFixed(1));
+}
+
+function calcularMesesAteProximaProva(
+  provasAlvo: ProvaAlvoConfig[],
+  hojeIso: string,
+): number | null {
+  const datas = provasAlvo
+    .map((p) => p.dataProva)
+    .filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+
+  const proxima = datas.find((d) => d >= hojeIso);
+  if (!proxima) return null;
+  return Number((diffDaysIso(hojeIso, proxima) / 30).toFixed(1));
+}
+
+/**
+ * Motor puro de composição da tela Hoje (`/`), conectando respostas reais,
+ * catálogo de subtemas, incidência das provas e algoritmo `SPEC-007`.
+ */
+export function montarResumoHoje(params: {
+  hojeIso: string;
+  respostas: RespostaHojeRow[];
+  catalogo: SubtemaDbItem[];
+  progressoPorSubtemaId: Map<string, ProgressoSubtemaRow>;
+  provasQuestoes: Array<{ instituicao: string; subtemaId: string | null }>;
+  config: ConfigEstudoHoje;
+  concluidosHojeSlugs: Set<string>;
+}): ResumoPainelHoje {
+  const byId = new Map<string, SubtemaDbItem>();
+  const bySlug = new Map<string, SubtemaDbItem>();
+  for (const s of params.catalogo) {
+    byId.set(s.id, s);
+    bySlug.set(s.slug, s);
+  }
+
+  // 1. Mapeia tentativas do usuário por subtema
+  const tentativasPorSubtemaId = new Map<string, TentativaAlgoritmo[]>();
+  let totalAcertos = 0;
+
+  for (const r of params.respostas) {
+    if (r.acertou) totalAcertos += 1;
+
+    let subtemaId = r.subtema_id;
+    if (!subtemaId) {
+      const matched = vincularSubtema(r);
+      subtemaId = matched ? (bySlug.get(matched.slug)?.id ?? null) : null;
+    }
+    if (!subtemaId || !byId.has(subtemaId)) continue;
+
+    let list = tentativasPorSubtemaId.get(subtemaId);
+    if (!list) {
+      list = [];
+      tentativasPorSubtemaId.set(subtemaId, list);
+    }
+    list.push({
+      data: r.data_resposta,
+      acertou: r.acertou,
+      motivo: r.motivo,
+      dificuldade: r.dificuldade,
+    });
+  }
+
+  // 2. Incidência ponderada nas provas-alvo
+  const provasComSlug = params.provasQuestoes.map((q) => ({
+    instituicao: q.instituicao,
+    subtemaSlug: q.subtemaId ? (byId.get(q.subtemaId)?.slug ?? null) : null,
+  }));
+  const incidenciaMap = calcularIncidenciaPonderada(
+    provasComSlug,
+    params.config.provasAlvo,
+  );
+
+  // 3. Avalia revisões (Frente B) para subtemas já estudados
+  const revisoesAvaliadas: AvaliacaoSubtemaResult[] = [];
+  const estudadosIds = new Set<string>([
+    ...tentativasPorSubtemaId.keys(),
+    ...[...params.progressoPorSubtemaId.values()]
+      .filter((p) => p.status !== "nao_iniciado")
+      .map((p) => p.subtema_id),
+  ]);
+
+  for (const subId of estudadosIds) {
+    const sub = byId.get(subId);
+    if (!sub) continue;
+
+    const tentativas = tentativasPorSubtemaId.get(subId) ?? [];
+    const prog = params.progressoPorSubtemaId.get(subId);
+    const dEff = calcularDesempenhoEfetivo(tentativas);
+
+    const ultimaDataResposta =
+      tentativas.length > 0
+        ? tentativas
+            .map((t) => t.data)
+            .sort()
+            .at(-1)!
+        : null;
+
+    const ultimaReferencia = [ultimaDataResposta, prog?.ultima_revisao_em ?? null]
+      .filter((d): d is string => Boolean(d))
+      .sort()
+      .at(-1);
+
+    const diasSemVer = ultimaReferencia
+      ? diffDaysIso(ultimaReferencia, params.hojeIso)
+      : 7;
+
+    revisoesAvaliadas.push(
+      avaliarPrioridadeSubtema({
+        subtemaSlug: sub.slug,
+        subtemaNome: sub.subtema,
+        dEff,
+        totalQuestoes: tentativas.length,
+        incidenciaUser: incidenciaMap.get(sub.slug) ?? 0.5,
+        diasSemVer,
+        ciclosBons: prog?.ciclos_revisao_bons ?? 0,
+      }),
+    );
+  }
+
+  // 4. Ordena subtemas novos (Frente A)
+  const subtemasNovos = params.catalogo.filter((s) => !estudadosIds.has(s.id));
+  const agendaBaseOrdenada = ordenarAgendaBase(
+    subtemasNovos,
+    incidenciaMap,
+    params.config.modoTrilha,
+  );
+
+  // 5. Calcula carga do dia e divisão Revisão x Estudo Novo
+  const minutosHoje = extrairMinutosDia(params.config.agendaFixa, params.hojeIso);
+  const taxaAcertoGeral =
+    params.respostas.length > 0
+      ? Math.round((totalAcertos / params.respostas.length) * 100)
+      : 0;
+
+  const sugestao = sugerirDivisaoRevisao(
+    calcularMesesAteProximaProva(params.config.provasAlvo, params.hojeIso),
+    params.respostas.length > 0 ? totalAcertos / params.respostas.length : null,
+    calcularHorasSemanais(params.config.agendaFixa),
+  );
+
+  const pctRevisao = params.config.pctRevisao ?? sugestao.pctRevisao;
+  const justificativaDivisao =
+    params.config.pctRevisao !== null
+      ? `Divisão personalizada: ${pctRevisao}% revisão / ${100 - pctRevisao}% novo (${sugestao.justificativa})`
+      : sugestao.justificativa;
+
+  const itens = montarFilaHoje({
+    revisoesAvaliadas,
+    agendaBaseOrdenada,
+    minutosDisponiveisHoje: minutosHoje,
+    pctRevisao,
+  });
+
+  const filaHoje: BlocoFilaHojeView[] = itens.map((item) => {
+    const sub = bySlug.get(item.subtemaSlug)!;
+    return {
+      ...item,
+      subtemaId: sub.id,
+      grandeArea: sub.grande_area,
+      blocoTema: sub.bloco_tema,
+      concluidoHoje: params.concluidosHojeSlugs.has(item.subtemaSlug),
+    };
+  });
+
+  const revisoesEmDia = revisoesAvaliadas
+    .filter((r) => r.estado === "em_dia")
+    .sort((a, b) => b.dEff - a.dEff);
+
+  return {
+    hojeIso: params.hojeIso,
+    filaHoje,
+    revisoesEmDia,
+    metricas: {
+      totalRespostas: params.respostas.length,
+      taxaAcertoGeral,
+      subtemasEstudados: estudadosIds.size,
+      totalCatalogo: params.catalogo.length,
+      minutosHoje,
+      pctRevisao,
+      justificativaDivisao,
+      concluidosHoje: filaHoje.filter((b) => b.concluidoHoje).length,
+    },
+  };
+}
+
+/**
+ * Carrega todas as fontes necessárias do Supabase (respeitando RLS do usuário logado)
+ * e monta o painel completo da tela Hoje (`/`).
+ */
+export async function carregarPainelHoje(
+  db: ServerDb,
+  userId: string,
+  hojeIso = getHojeIso(),
+): Promise<ResumoPainelHoje> {
+  const [
+    { data: catalogoRows },
+    { data: respostasRows },
+    { data: progressoRows },
+    { data: configRow },
+    { data: provasRows },
+    { data: agendaHojeRows },
+  ] = await Promise.all([
+    db
+      .from("subtemas_catalogo")
+      .select(
+        "id, slug, grande_area, especialidade, bloco_tema, subtema, nivel_complexidade, ordem_pedagogica",
+      )
+      .order("ordem_pedagogica", { ascending: true }),
+    db
+      .from("respostas_usuario")
+      .select(
+        "id_questao, data_resposta, acertou, motivo, dificuldade, subtema_id, grande_area, especialidade, tema_central, tema",
+      )
+      .eq("user_id", userId)
+      .order("data_resposta", { ascending: false })
+      .limit(5000),
+    db
+      .from("progresso_subtema_usuario")
+      .select("subtema_id, status, ciclos_revisao_bons, ultima_revisao_em")
+      .eq("user_id", userId),
+    db
+      .from("config_estudo_usuario")
+      .select("provas_alvo, modo_trilha, pct_revisao, agenda_fixa")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    db.from("provas_questoes").select("instituicao, subtema_id").limit(10000),
+    db
+      .from("agenda_itens_usuario")
+      .select("subtema_id, concluido")
+      .eq("user_id", userId)
+      .eq("data_agendada", hojeIso)
+      .eq("concluido", true),
+  ]);
+
+  const catalogo: SubtemaDbItem[] = (catalogoRows ?? []).map((row) => ({
+    id: String(row.id),
+    slug: String(row.slug),
+    grande_area: row.grande_area as GrandeAreaCanon,
+    especialidade: String(row.especialidade),
+    bloco_tema: String(row.bloco_tema),
+    subtema: String(row.subtema),
+    nivel_complexidade: Number(row.nivel_complexidade) as 1 | 2 | 3,
+    ordem_pedagogica: Number(row.ordem_pedagogica),
+  }));
+
+  const idToSlug = new Map(catalogo.map((s) => [s.id, s.slug]));
+
+  const respostas: RespostaHojeRow[] = (respostasRows ?? []).map((row) => ({
+    id_questao: String(row.id_questao),
+    data_resposta: String(row.data_resposta),
+    acertou: Boolean(row.acertou),
+    motivo: row.motivo as MotivoResposta,
+    dificuldade: (row.dificuldade ?? "desconhecida") as Dificuldade,
+    subtema_id: row.subtema_id ? String(row.subtema_id) : null,
+    grande_area: String(row.grande_area),
+    especialidade: String(row.especialidade),
+    tema_central: String(row.tema_central),
+    tema: String(row.tema),
+  }));
+
+  const progressoPorSubtemaId = new Map<string, ProgressoSubtemaRow>();
+  for (const row of progressoRows ?? []) {
+    progressoPorSubtemaId.set(String(row.subtema_id), {
+      subtema_id: String(row.subtema_id),
+      status: row.status as ProgressoSubtemaRow["status"],
+      ciclos_revisao_bons: Number(row.ciclos_revisao_bons ?? 0),
+      ultima_revisao_em: row.ultima_revisao_em
+        ? String(row.ultima_revisao_em)
+        : null,
+    });
+  }
+
+  const config: ConfigEstudoHoje = {
+    provasAlvo: Array.isArray(configRow?.provas_alvo)
+      ? (configRow.provas_alvo as ProvaAlvoConfig[])
+      : [],
+    modoTrilha: (configRow?.modo_trilha ?? "hibrido") as ModoTrilha,
+    pctRevisao:
+      typeof configRow?.pct_revisao === "number" ? configRow.pct_revisao : null,
+    agendaFixa:
+      configRow?.agenda_fixa && typeof configRow.agenda_fixa === "object"
+        ? (configRow.agenda_fixa as Record<string, number>)
+        : {},
+  };
+
+  const concluidosHojeSlugs = new Set<string>();
+  for (const row of agendaHojeRows ?? []) {
+    if (row.subtema_id) {
+      const slug = idToSlug.get(String(row.subtema_id));
+      if (slug) concluidosHojeSlugs.add(slug);
+    }
+  }
+
+  return montarResumoHoje({
+    hojeIso,
+    respostas,
+    catalogo,
+    progressoPorSubtemaId,
+    provasQuestoes: (provasRows ?? []).map((r) => ({
+      instituicao: String(r.instituicao),
+      subtemaId: r.subtema_id ? String(r.subtema_id) : null,
+    })),
+    config,
+    concluidosHojeSlugs,
+  });
+}
+
+/**
+ * Registra a conclusão de um bloco de Hoje (`agenda_itens_usuario`) e atualiza
+ * a memória de revisão do subtema (`progresso_subtema_usuario`).
+ */
+export async function concluirBlocoHoje(
+  db: ServerDb,
+  userId: string,
+  params: {
+    subtemaId: string;
+    tipo: "revisao" | "estudo_novo";
+    minutosEstimados: number;
+    hojeIso?: string;
+  },
+): Promise<void> {
+  const hojeIso = params.hojeIso ?? getHojeIso();
+
+  // 1. Verifica se já existe registro hoje para evitar duplicar
+  const { data: existingAgenda } = await db
+    .from("agenda_itens_usuario")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("subtema_id", params.subtemaId)
+    .eq("data_agendada", hojeIso)
+    .maybeSingle();
+
+  if (existingAgenda?.id) {
+    await db
+      .from("agenda_itens_usuario")
+      .update({
+        concluido: true,
+        concluido_em: new Date().toISOString(),
+      })
+      .eq("id", existingAgenda.id)
+      .eq("user_id", userId);
+  } else {
+    const { error: insertErr } = await db.from("agenda_itens_usuario").insert({
+      user_id: userId,
+      subtema_id: params.subtemaId,
+      data_agendada: hojeIso,
+      tipo: params.tipo,
+      minutos_estimados: params.minutosEstimados,
+      concluido: true,
+      concluido_em: new Date().toISOString(),
+    });
+    if (insertErr) {
+      throw new Error(`Falha ao registrar bloco concluído: ${insertErr.message}`);
+    }
+  }
+
+  // 2. Atualiza memória do algoritmo no subtema
+  const [{ data: prog }, { data: tentativasRows }] = await Promise.all([
+    db
+      .from("progresso_subtema_usuario")
+      .select("ciclos_revisao_bons")
+      .eq("user_id", userId)
+      .eq("subtema_id", params.subtemaId)
+      .maybeSingle(),
+    db
+      .from("respostas_usuario")
+      .select("data_resposta, acertou, motivo, dificuldade")
+      .eq("user_id", userId)
+      .eq("subtema_id", params.subtemaId)
+      .order("data_resposta", { ascending: false })
+      .limit(25),
+  ]);
+
+  const tentativas: TentativaAlgoritmo[] = (tentativasRows ?? []).map((r) => ({
+    data: String(r.data_resposta),
+    acertou: Boolean(r.acertou),
+    motivo: r.motivo as MotivoResposta,
+    dificuldade: (r.dificuldade ?? "desconhecida") as Dificuldade,
+  }));
+
+  const dEff = calcularDesempenhoEfetivo(tentativas);
+  const ciclosAtuais = Number(prog?.ciclos_revisao_bons ?? 0);
+  const novosCiclos =
+    params.tipo === "revisao" && dEff >= 0.75 ? ciclosAtuais + 1 : ciclosAtuais;
+
+  const intervaloDias = calcularIntervaloAlvo(
+    dEff,
+    tentativas.length,
+    0.5,
+    novosCiclos,
+  );
+
+  const { error: upsertErr } = await db
+    .from("progresso_subtema_usuario")
+    .upsert(
+      {
+        user_id: userId,
+        subtema_id: params.subtemaId,
+        status: dEff >= 0.8 && tentativas.length >= 10 ? "concluido" : "em_andamento",
+        ciclos_revisao_bons: novosCiclos,
+        ultima_revisao_em: hojeIso,
+        proxima_revisao_em: addDaysIso(hojeIso, intervaloDias),
+      },
+      { onConflict: "user_id,subtema_id" },
+    );
+
+  if (upsertErr) {
+    throw new Error(
+      `Falha ao atualizar progresso do subtema: ${upsertErr.message}`,
+    );
+  }
+}
