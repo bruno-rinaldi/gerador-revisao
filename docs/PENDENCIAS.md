@@ -23,8 +23,8 @@
 - [x] **P03 — Registro de Simulados e Provas na Íntegra (Domingos)** *(Concluído em 2026-12-27 · branch `feat/p03-registro-simulados`)*
   - **Entregue:** migration `0008_simulados_usuario.sql` (`gerador_revisao.simulados_usuario` com RLS individual, também incluída no backup `P01`), serviço/validação `src/lib/simulados-service.ts`, modal leve **`+ Registrar Simulado`** e histórico em `/estatisticas` (com detalhamento opcional por 6 Grandes Áreas), plotagem integrada na curva de **Evolução** (marcadores roxos), soma automática no indicador **"Na própria banca"** e atalho direto **`Registrar Simulado →`** no card de Simulado em **Hoje (`/`)**. Na agenda e em fila prioritária em hoje (após P15) os simulados e prova antiga devem constar como "SIMULADO" no lugar de "GRANDE AREA"
 
-- [ ] **P04 — Meta diária de questões ao vivo em Hoje (`/`)**
-  - **Objetivo:** exibir no KPI principal de **Hoje** quantas questões já foram consolidadas **hoje** frente à meta diária configurada (ex.: `34 / 50 q hoje`), com barra de progresso independente da meta de blocos.
+- [x] **P04 — Meta diária de questões ao vivo em Hoje (`/`)** *(Concluído em 2026-12-27 · branch `feat/p04-meta-diaria-questoes`)*
+  - **Entregue:** cálculo em tempo real em `src/lib/hoje-service.ts` (`questoesHoje`, `acertosHoje`, `taxaAcertoHoje`, `pctMetaQuestoesHoje`) e KPI dedicado **`Meta diária de questões`** em `src/components/hoje-queue-board.tsx` (`X / Y q hoje`, barra de progresso independente azul→verde ao atingir 100%, preservando acerto de hoje + total acumulado), coberto por TDD em `tests/unit/p04-meta-questoes-hoje.test.ts`.
 
 - [ ] **P05 — Notas de corte editáveis por banca**
   - **Objetivo:** permitir ajustar manualmente o **Corte alvo (%)** (1ª fase e nota final) de cada banca em `/agenda` ou `/estatisticas` para refletir novos editais ou hospitais específicos do PSU-MG / ENARE.

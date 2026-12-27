@@ -64,6 +64,9 @@
 - [x] **P03 — Registro de Simulados e Provas na Íntegra (Domingos):**
   - Migration `supabase/migrations/0008_simulados_usuario.sql` (`gerador_revisao.simulados_usuario` com RLS `auth.uid() = user_id`), incluída no backup `P01` (11 tabelas), `src/lib/simulados-service.ts`, Server Actions (`criarSimuladoAction`, `excluirSimuladoAction`), `src/components/simulados-modal-section.tsx` integrado ao Bloco 3 (Evolução) e Bloco 4 (*"Na própria banca"*) de `/estatisticas`, atalho no card de Simulado em **Hoje (`/`)** e suíte TDD em `tests/unit/simulados-p03.test.ts`.
 
+- [x] **P04 — Meta Diária de Questões ao Vivo em Hoje (`/`):**
+  - `src/lib/hoje-service.ts` (`questoesHoje`, `acertosHoje`, `taxaAcertoHoje`, `pctMetaQuestoesHoje`), `src/components/hoje-queue-board.tsx` (KPI `X / Y q hoje` com barra de progresso própria independente dos blocos) e suíte TDD `tests/unit/p04-meta-questoes-hoje.test.ts` (3 testes).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
