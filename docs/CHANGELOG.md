@@ -5,6 +5,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 ## [Unreleased] — 2026-12-26
 
 ### Adicionado
+- **Notas de Corte Históricas por Banca e Especialidade + Melhorias de Agenda e Erros:**
+  - `src/lib/notas-corte-bancas.ts` + seletor de especialidade em `/estatisticas`: média histórica (2024–2026) da **1ª fase (objetiva)** e **nota final** (quando há currículo/prática) nas 12 bancas para **Psiquiatria** (padrão) e mais 12 especialidades de Acesso Direto, exibindo o delta frente à Nota Estimada + `tests/unit/notas-corte-bancas.test.ts`.
+  - `src/lib/agenda-projection.ts` + `src/components/agenda-workspace.tsx`: reprojeção instantânea dos 28 dias ao trocar o tipo de semana (*Padrão / Leve / Sprint*) ou os minutos disponíveis de cada dia.
+  - `src/lib/erros-filter.ts` + `src/components/estatisticas-dashboard.tsx`: filtro por **Dia**, **Tópico** e busca rápida ao copiar IDs de erros.
 - **Regra do 1º Dia de Estudo + Processamento Automático da Fila (Next.js `after()` + Vercel Cron):**
   - `src/lib/algoritmo.ts`, `src/lib/hoje-service.ts` e `src/lib/agenda-service.ts`: tópicos estudados pela 1ª vez hoje já têm a 1ª revisão calculada pelas respostas do dia, mas nunca entram como tarefa de revisão no mesmo dia (agendados automaticamente para dia posterior na Agenda 28d).
   - `src/app/api/coletor/respostas/route.ts`: processamento automático em segundo plano via `after()` logo após responder `202 Accepted` ao Tampermonkey.

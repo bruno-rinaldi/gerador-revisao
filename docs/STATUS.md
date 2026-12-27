@@ -45,6 +45,11 @@
   - Regra do 1º dia (`src/lib/algoritmo.ts`, `src/lib/hoje-service.ts`, `src/lib/agenda-service.ts`): respostas do 1º dia de estudo já calculam a 1ª revisão no FSRS, mas nunca geram tarefa de revisão no mesmo dia (agendada automaticamente em dia posterior na Agenda 28d).
   - Processamento automático da fila via `after()` do Next.js 15 em `POST /api/coletor/respostas` + rede de segurança via Vercel Cron diário (`GET /api/cron/processar-fila` + `vercel.json` protegido por `CRON_SECRET`).
 
+- [x] **Agenda Dinâmica + Filtro de IDs de Erros + Notas de Corte Históricas (2024–2026):**
+  - `src/lib/agenda-projection.ts`: reprojeção instantânea dos 28 dias em `/agenda` ao alternar tipo de semana (*Padrão / Leve / Sprint*) ou minutos diários.
+  - `src/lib/erros-filter.ts`: filtro por **Dia**, **Tópico** e busca rápida ao copiar IDs de erros em `/estatisticas`.
+  - `src/lib/notas-corte-bancas.ts` + seletor de especialidade em `/estatisticas`: média histórica de corte (1ª fase objetiva + nota final quando houver currículo/prática) nas 12 bancas para **Psiquiatria** e 12 demais principais especialidades de Acesso Direto, com comparativo direto contra a Nota Estimada.
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*

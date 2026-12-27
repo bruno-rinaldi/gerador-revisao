@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { registrarSnapshotHojeAction } from "@/app/(workspace)/estatisticas/actions";
 import type { ArvoreAreaNode } from "@/lib/areas";
 import {
@@ -10,6 +10,11 @@ import {
   listarTopicosComErros,
 } from "@/lib/erros-filter";
 import type { AnaliseDesempenhoData } from "@/lib/estatisticas-service";
+import {
+  ESPECIALIDADES_ACESSO_DIRETO,
+  obterNotaCorteBanca,
+  type EspecialidadeAcessoDireto,
+} from "@/lib/notas-corte-bancas";
 
 const GA_STYLE: Record<string, string> = {
   "Clínica Médica": "bg-[#e8f0fe] text-[#174ea6] border-[#aecbfa]",
@@ -76,10 +81,35 @@ export function EstatisticasDashboard({
   } | null>(null);
   const [snapPending, startSnapTransition] = useTransition();
 
-  // Bloco 4: Filtro de tier das provas
+  // Bloco 4: Filtro de tier das provas + Especialidade prestada (notas de corte)
   const [tierFilter, setTierFilter] = useState<"todas" | "Q1" | "Q2" | "Q3">(
     "todas",
   );
+  const [especialidadeAlvo, setEspecialidadeAlvo] =
+    useState<EspecialidadeAcessoDireto>("Psiquiatria");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("gr_especialidade_alvo");
+      if (
+        saved &&
+        (ESPECIALIDADES_ACESSO_DIRETO as readonly string[]).includes(saved)
+      ) {
+        setEspecialidadeAlvo(saved as EspecialidadeAcessoDireto);
+      }
+    } catch {
+      // ignora indisponibilidade de storage
+    }
+  }, []);
+
+  function handleChangeEspecialidade(nova: EspecialidadeAcessoDireto) {
+    setEspecialidadeAlvo(nova);
+    try {
+      window.localStorage.setItem("gr_especialidade_alvo", nova);
+    } catch {
+      // ignora indisponibilidade de storage
+    }
+  }
 
   // Copiar IDs de Erros com filtro por Dia e Tópico
   const [mostrarFiltroErros, setMostrarFiltroErros] = useState(false);
@@ -631,28 +661,52 @@ export function EstatisticasDashboard({
           </div>
 
           {data.predicoesProvas.length > 0 && (
-            <div className="inline-flex overflow-hidden rounded-full border border-[#dadce0] bg-[#f8f9fa]">
-              {(
-                [
-                  ["todas", `Todas (${data.predicoesProvas.length})`],
-                  ["Q1", "Q1"],
-                  ["Q2", "Q2"],
-                  ["Q3", "Q3"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTierFilter(key)}
-                  className={`px-3 py-1.5 text-xs font-medium transition ${
-                    tierFilter === key
-                      ? "bg-[#e8f0fe] text-[#1a73e8]"
-                      : "text-[#5f6368] hover:text-[#202124]"
-                  }`}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="flex items-center gap-2 text-xs text-[#5f6368]">
+                <span className="font-medium text-[#202124]">
+                  Especialidade:
+                </span>
+                <select
+                  aria-label="Selecionar especialidade prestada"
+                  value={especialidadeAlvo}
+                  onChange={(e) =>
+                    handleChangeEspecialidade(
+                      e.target.value as EspecialidadeAcessoDireto,
+                    )
+                  }
+                  className="rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#202124] outline-none focus:border-[#1a73e8]"
                 >
-                  {label}
-                </button>
-              ))}
+                  {ESPECIALIDADES_ACESSO_DIRETO.map((esp) => (
+                    <option key={esp} value={esp}>
+                      {esp}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="inline-flex overflow-hidden rounded-full border border-[#dadce0] bg-[#f8f9fa]">
+                {(
+                  [
+                    ["todas", `Todas (${data.predicoesProvas.length})`],
+                    ["Q1", "Q1"],
+                    ["Q2", "Q2"],
+                    ["Q3", "Q3"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTierFilter(key)}
+                    className={`px-3 py-1.5 text-xs font-medium transition ${
+                      tierFilter === key
+                        ? "bg-[#e8f0fe] text-[#1a73e8]"
+                        : "text-[#5f6368] hover:text-[#202124]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -668,7 +722,23 @@ export function EstatisticasDashboard({
           </div>
         ) : (
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {examsVisiveis.map((p) => (
+            {examsVisiveis.map((p) => {
+              const corte = obterNotaCorteBanca(
+                p.instituicao,
+                especialidadeAlvo,
+              );
+              const deltaPrimeiraFase =
+                data.totalRespostas > 0 &&
+                corte &&
+                corte.cortePrimeiraFasePct !== null
+                  ? Number(
+                      (p.notaEstimadaPct - corte.cortePrimeiraFasePct).toFixed(
+                        1,
+                      ),
+                    )
+                  : null;
+
+              return (
               <article
                 key={p.instituicao}
                 className="flex flex-col gap-3 rounded-xl border border-[#dadce0] bg-white p-4 transition hover:border-[#aecbfa]"
@@ -698,6 +768,66 @@ export function EstatisticasDashboard({
                       : "—"}
                   </div>
                 </div>
+
+                {/* Média histórica de corte (1ª fase + nota final c/ currículo/prática) */}
+                {corte && (
+                  <div className="rounded-lg border border-[#d2e3fc] bg-[#f8fbff] px-3 py-2 text-[11px] tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-semibold text-[#174ea6]">
+                        Corte médio · {corte.especialidade} ({corte.periodo})
+                      </span>
+                      {corte.tipoDado === "estimado" && (
+                        <span className="rounded bg-[#fef7e0] px-1.5 py-0.5 text-[10px] font-medium text-[#b06000]">
+                          Ref. estimada
+                        </span>
+                      )}
+                    </div>
+
+                    {corte.tipoDado === "nao_ofertada" ? (
+                      <p className="mt-1 text-[#5f6368]">
+                        {corte.observacao ??
+                          "Sem oferta regular em Acesso Direto nesta banca."}
+                      </p>
+                    ) : (
+                      <>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[#202124]">
+                          <span>
+                            1ª fase (Obj):{" "}
+                            <strong>
+                              {corte.cortePrimeiraFasePct?.toFixed(1)}%
+                            </strong>
+                          </span>
+                          {corte.corteFinalPct !== null && (
+                            <span>
+                              Nota final:{" "}
+                              <strong>
+                                {corte.corteFinalPct.toFixed(1)}%
+                              </strong>
+                            </span>
+                          )}
+                          {deltaPrimeiraFase !== null && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                deltaPrimeiraFase >= 0
+                                  ? "bg-[#e6f4ea] text-[#137333]"
+                                  : "bg-[#fce8e6] text-[#c5221f]"
+                              }`}
+                            >
+                              {deltaPrimeiraFase >= 0
+                                ? `+${deltaPrimeiraFase.toFixed(1)} pts`
+                                : `${deltaPrimeiraFase.toFixed(1)} pts`}{" "}
+                              vs 1ª fase
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[10px] text-[#5f6368]">
+                          {corte.composicaoFases}
+                          {corte.observacao ? ` · ${corte.observacao}` : ""}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div className="rounded-lg border border-[#eceff1] bg-[#f8f9fa] px-3 py-2 text-[11px] text-[#5f6368] tabular-nums">
                   <div>
@@ -754,7 +884,8 @@ export function EstatisticasDashboard({
                   )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
