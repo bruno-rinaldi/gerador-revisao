@@ -4,7 +4,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
-- Próximas melhorias serão desenvolvidas em branches dedicadas e integradas via **Pull Request** seguindo [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P10`).
+- **Prompt Socrático exclusivo do Admin + `.gitignore` para `sessoes-socraticas/`:**
+  - `src/lib/prompt-socratico.ts` (`podeUsarPromptSocratico`), `src/app/(workspace)/page.tsx`, `src/components/hoje-queue-board.tsx`, `src/app/(workspace)/areas/page.tsx` e `src/components/areas-tree-explorer.tsx`: restringe a exibição do botão **Prompt Socrático** exclusivamente para contas com `role = 'admin'`, coberto por teste TDD em `tests/unit/etapa-b-fsrs.test.ts`.
+  - `.gitignore`: ignora a pasta local `sessoes-socraticas/` (prompts e conversas socráticas do Admin no Antigravity).
+- Próximas melhorias seguem [`docs/PENDENCIAS.md`](./PENDENCIAS.md) em branches dedicadas via **Pull Request**.
 
 ## [1.0.0] — 2026-12-27 (Primeira Versão Estável)
 

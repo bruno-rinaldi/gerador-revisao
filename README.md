@@ -232,10 +232,10 @@ O comando pergunta a nova senha e a confirmação de forma oculta (`*`) no termi
 2. **Base de Provas (`SPEC-006`):** execute `extrair_provas.py` localmente sobre os PDFs desejados, rode `classificar_provas.py` usando o catálogo exportado (`SPEC-009`) para pré-classificar em lote (revisando eventuais pendentes na planilha) e envie o `.csv` final em **Importar** (seção de Base de Provas visível ao Admin). A base fica imediatamente disponível em leitura para todos os usuários.
 
 ### 7.5 Estudar no Painel (Módulos Estilo Google Apps)
-- **Hoje:** consulte os blocos prioritários (padrão `45 min`) que cabem na sua Agenda Fixa do dia — com justificativa do score FSRS, alertas de *Execução* / *Base teórica*, botões rápidos **Copiar IDs** (para refazer os erros direto no banco de questões) e **Prompt Socrático** (prompt blindado de 6 turnos para colar na IA de sua preferência, sem API paga) — e marque concluídos.
+- **Hoje:** consulte os blocos prioritários (padrão `45 min`) que cabem na sua Agenda Fixa do dia — com justificativa do score FSRS, alertas de *Execução* / *Base teórica*, botão rápido **Copiar IDs** (para refazer os erros direto no banco de questões) e **Prompt Socrático** *(exclusivo Admin — prompt blindado de 6 turnos para colar na IA de sua preferência, sem API paga)* — e marque concluídos.
 - **Pomodoro Inteligente e Tema Claro/Escuro (barra superior):** inicie no app blocos de **45 a 50 min de foco** com **18 min de descanso** (gatilho automático na 1ª questão após 45 min via Tampermonkey ou notificação interativa em Teoria) e alterne a qualquer momento entre **tema claro e escuro** (Google Workspace Dark Mode, salvo no navegador sem piscar ao recarregar).
 - **Resetar Meu Histórico (`/importar`):** qualquer usuário pode zerar exclusivamente o próprio histórico de treinos/testes (exigindo digitar `RESETAR`), preservando a base de provas compartilhada, catálogo oficial, agenda, regras de bolso e token do coletor.
-- **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes, **Copiar IDs de Erros** e **Copiar Prompt Socrático** no painel lateral.
+- **6 Grandes Áreas:** navegue pela árvore dinâmica (`Clínica Médica`, `Cirurgia`, `Ginecologia e Obstetrícia`, `Pediatria`, `Medicina Preventiva`, `Outros`) e clique em qualquer tópico para abrir detalhes, **Copiar IDs de Erros** e **Copiar Prompt Socrático** *(exclusivo Admin)* no painel lateral.
 - **Estatísticas & Provas:** cruze a base compartilhada de CSVs com seu desempenho individual (Relatório expansível, Matriz de Quadrantes `65% / 500 questões`, Histórico de Evolução por snapshots, Erros de Execução, **Copiar IDs de Erros com filtro por Dia e Tópico**, e Predição Bayesiana por banca com seletor de **especialidade prestada** — iniciando por **Psiquiatria** e 12 principais de Acesso Direto — exibindo corte médio de **1ª fase** e **nota final** quando houver currículo/prática).
 - **Agenda & Cronograma:** configure provas-alvo, presets de **Semana Atípica** (*Padrão / Leve / Sprint Final*) com **reprojeção instantânea** dos 28 dias conforme os minutos disponíveis de cada dia, tamanho do bloco (`30/45/50 min`), meta diária de questões (`50`), marcos reais (início com *Simulado de Balizamento* e corte `18/09` de matéria nova), regime de descanso progressivo por terços e exportação `.ICS` / Google Calendar.
 - **Regras de Bolso:** registre e pesquise anotações rápidas vinculadas aos seus subtemas e motivos de erro.
@@ -292,7 +292,7 @@ npm run test:e2e
 Gerador_de_Revisão/
 ├── README.md                                  # Documentação principal (atualizada a cada entrega)
 ├── GEMINI.md                                  # Diretrizes de engenharia (minimalismo, TDD, PowerShell, segurança)
-├── .gitignore                                 # Protege .env*, node_modules/, .next/ e arquivos pessoais em resources/
+├── .gitignore                                 # Protege .env*, node_modules/, .next/, resources/ e sessoes-socraticas/
 ├── .agents/                                   # Skills sob demanda e hook secret-guard do Antigravity
 ├── docs/
 │   ├── STATUS.md                              # Estágio atual, entregues e próximos passos

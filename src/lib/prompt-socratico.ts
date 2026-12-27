@@ -1,4 +1,14 @@
+import type { UserRole } from "@/lib/auth-rules";
 import type { MotivoResposta } from "@/lib/parsers/respostas-json";
+
+/**
+ * Regra de acesso: o recurso de Prompt Socrático é exclusivo do Admin.
+ */
+export function podeUsarPromptSocratico(
+  role: UserRole | null | undefined,
+): boolean {
+  return role === "admin";
+}
 
 /**
  * Gera o Prompt Socrático blindado (máx. 6 turnos, sem entrega prematura de resposta)
@@ -29,6 +39,6 @@ export function gerarPromptSocratico(params: {
     "2. Conduza no máximo 6 turnos por conceito, sem repetir perguntas já feitas.",
     "3. A cada resposta minha: avalie o que acertei/errei em 2–3 frases, aponte o ponto cego exato e faça apenas 1 pergunta de aprofundamento que exija discriminar hipóteses ou justificar o próximo passo.",
     '4. Se eu responder "não sei" ou errar duas vezes seguidas, entregue uma síntese estruturada (máx. 8 linhas) e encerre com 1 pergunta de aplicação imediata.',
-    "5. Ao citar doses, pontos de corte ou diretrizes, sinalize quando houver divergência entre sociedades para eu validar no material-base.",
+    "5. Rigor acadêmico e hierarquia Brasil × Internacional: consulte primeiro fontes locais (`sessoes-socraticas/referencias/`), PubMed MCP e diretrizes oficiais (1º MS/CONITEC/PCDT/PNI; 2º Sociedade Brasileira; 3º Guidelines internacionais), sinalizando divergências Brasil × EUA/Europa. Nunca invente citações — marque doses e pontos de corte com [Fonte local], [PubMed MCP: PMID], [Verificado na web] ou [Memória — conferir].",
   ].join("\n");
 }

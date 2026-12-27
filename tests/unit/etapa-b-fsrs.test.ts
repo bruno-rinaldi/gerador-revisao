@@ -4,7 +4,10 @@ import {
   calcularEstadoFsrs,
   calcularRegimeDescansoTerco,
 } from "@/lib/algoritmo";
-import { gerarPromptSocratico } from "@/lib/prompt-socratico";
+import {
+  gerarPromptSocratico,
+  podeUsarPromptSocratico,
+} from "@/lib/prompt-socratico";
 import { calcularAnaliseDesempenho } from "@/lib/estatisticas-service";
 import { montarResumoHoje } from "@/lib/hoje-service";
 import { gerarProjecao28Dias } from "@/lib/agenda-service";
@@ -136,6 +139,15 @@ describe("Etapa B — Prompt Socrático Blindado e Refino Bayesiano por Banca", 
     expect(prompt).toContain("Tromboembolismo Pulmonar (TEP)");
     expect(prompt).toContain("6 turnos");
     expect(prompt).toContain("NÃO dê a resposta completa");
+    expect(prompt).toContain("Brasil × Internacional");
+    expect(prompt).toContain("[PubMed MCP: PMID]");
+  });
+
+  it("restringe a função de Prompt Socrático exclusivamente ao Admin", () => {
+    expect(podeUsarPromptSocratico("admin")).toBe(true);
+    expect(podeUsarPromptSocratico("user")).toBe(false);
+    expect(podeUsarPromptSocratico(null)).toBe(false);
+    expect(podeUsarPromptSocratico(undefined)).toBe(false);
   });
 
   it("aplica suavização Bayesiana, perfil da banca e fallback por caderno_nome em /estatisticas", () => {

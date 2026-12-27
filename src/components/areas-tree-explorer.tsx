@@ -11,6 +11,7 @@ interface AreasTreeExplorerProps {
   arvore: ArvoreAreaNode[];
   detalhesPorCaminho: Record<string, DetalheNoArea>;
   totalRespostas: number;
+  canUseSocraticPrompt?: boolean;
 }
 
 type ZonaDesempenho = "todas" | "critico" | "atencao" | "forte";
@@ -86,6 +87,7 @@ export function AreasTreeExplorer({
   arvore,
   detalhesPorCaminho,
   totalRespostas,
+  canUseSocraticPrompt = false,
 }: AreasTreeExplorerProps) {
   const [areaSelecionada, setAreaSelecionada] = useState<string>("Todas");
   const [zona, setZona] = useState<ZonaDesempenho>("todas");
@@ -296,10 +298,11 @@ export function AreasTreeExplorer({
               </p>
             )}
 
-            {/* Ações rápidas: Copiar IDs de Erros + Prompt Socrático */}
+            {/* Ações rápidas: Copiar IDs de Erros + Prompt Socrático (exclusivo Admin) */}
             {(detalheAtivo.idsErros.length > 0 ||
-              detalheAtivo.motivos.nao_sei > 0 ||
-              detalheAtivo.motivos.confundi > 0) && (
+              (canUseSocraticPrompt &&
+                (detalheAtivo.motivos.nao_sei > 0 ||
+                  detalheAtivo.motivos.confundi > 0))) && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {detalheAtivo.idsErros.length > 0 && (
                   <button
@@ -319,8 +322,9 @@ export function AreasTreeExplorer({
                   </button>
                 )}
 
-                {(detalheAtivo.motivos.nao_sei > 0 ||
-                  detalheAtivo.motivos.confundi > 0) && (
+                {canUseSocraticPrompt &&
+                  (detalheAtivo.motivos.nao_sei > 0 ||
+                    detalheAtivo.motivos.confundi > 0) && (
                   <button
                     type="button"
                     onClick={async () => {
