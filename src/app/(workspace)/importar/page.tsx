@@ -3,6 +3,7 @@ import { CollectorTokenCard } from "@/components/collector-token-card";
 import { ManualImportCards } from "@/components/manual-import-cards";
 import { QueueProcessCard } from "@/components/queue-process-card";
 import { ResetHistoryCard } from "@/components/reset-history-card";
+import { UserBackupCard } from "@/components/user-backup-card";
 import { requireUser } from "@/lib/auth";
 import { getServerEnv } from "@/lib/env";
 import { obterResumoFilaUsuario } from "@/lib/fila-ingestao-service";
@@ -17,6 +18,9 @@ export default async function ImportarPage() {
     { data: perfil },
     resumoFila,
     countRespostas,
+    countRegras,
+    countSimulados,
+    countPomodoro,
     countProvas,
     countCatAtivos,
     countCatInativos,
@@ -29,6 +33,18 @@ export default async function ImportarPage() {
     obterResumoFilaUsuario(supabase, user.id),
     supabase
       .from("respostas_usuario")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id),
+    supabase
+      .from("regras_bolso_usuario")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id),
+    supabase
+      .from("simulados_usuario")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id),
+    supabase
+      .from("pomodoro_sessoes_usuario")
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id),
     supabase
@@ -80,6 +96,13 @@ export default async function ImportarPage() {
         isAdmin={user.role === "admin"}
         totalRespostas={countRespostas.count ?? 0}
         totalProvas={countProvas.count ?? 0}
+      />
+
+      <UserBackupCard
+        totalRespostas={countRespostas.count ?? 0}
+        totalRegras={countRegras.count ?? 0}
+        totalSimulados={countSimulados.count ?? 0}
+        totalPomodoro={countPomodoro.count ?? 0}
       />
 
       <ResetHistoryCard totalRespostas={countRespostas.count ?? 0} />
