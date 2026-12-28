@@ -103,6 +103,9 @@
 - [x] **P09 — Exportação de Backup Pessoal do Usuário (`.json` / `.csv`) em `/importar`:**
   - Núcleo puro `src/lib/user-backup.ts` (JSON completo pessoal com SHA-256 + CSVs UTF-8 BOM de respostas e regras de bolso), rota `GET /api/meu-backup` (RLS individual + paginação `fetchAllSupabaseRows`) e card `src/components/user-backup-card.tsx` em `/importar`. Validado em `tests/unit/p09-user-backup.test.ts` (4 testes TDD).
 
+- [x] **P11 + P12 — Identidade Visual (Favicon, Apple Icon, Thumbnails OG + E-mail) e Remoção da Barra Vercel / Next.js:**
+  - `src/app/icon.svg`, `src/app/apple-icon.tsx`, `src/app/opengraph-image.tsx`, `src/app/twitter-image.tsx`, `src/app/layout.tsx` (`metadataBase`/`openGraph`/`twitter`), `src/middleware.ts` (liberação de ícones/previews), `public/email-thumbnail.png` + templates `supabase/templates/{invite,recovery}.html`, `devIndicators: false` em `next.config.ts` e Vercel Toolbar desativada via API (`enablePreviewFeedback: false`, `enableProductionFeedback: false`). Validado em `tests/unit/p11-p12-metadata.test.ts` (4 testes TDD).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -110,7 +113,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P11`..`P14`, `P20`..`P22`, `P26`..`P32`; concluídos: toda a Prioridade Alta + `P06`, `P07`, `P08`, `P09` e `P25`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P13`, `P14`, `P20`..`P22`, `P26`..`P32`; concluídos: toda a Prioridade Alta + `P06`..`P09`, `P11`, `P12` e `P25`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.
