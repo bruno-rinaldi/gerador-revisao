@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import {
+  PreceptorSocraticoDrawer,
+  type PreceptorSessionTarget,
+} from "@/components/preceptor-socratico-drawer";
 import type { ArvoreAreaNode } from "@/lib/areas";
 import type { DetalheNoArea } from "@/lib/areas-view-service";
 import type { MotivoResposta } from "@/lib/parsers/respostas-json";
@@ -97,6 +101,11 @@ export function AreasTreeExplorer({
   );
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const [drawerCopied, setDrawerCopied] = useState<"ids" | "prompt" | null>(
+    null,
+  );
+  const [preceptorTarget, setPreceptorTarget] =
+    useState<PreceptorSessionTarget | null>(null);
+  const [preceptorSavedMsg, setPreceptorSavedMsg] = useState<string | null>(
     null,
   );
 
@@ -298,11 +307,8 @@ export function AreasTreeExplorer({
               </p>
             )}
 
-            {/* Ações rápidas: Copiar IDs de Erros + Prompt Socrático (exclusivo Admin) */}
-            {(detalheAtivo.idsErros.length > 0 ||
-              (canUseSocraticPrompt &&
-                (detalheAtivo.motivos.nao_sei > 0 ||
-                  detalheAtivo.motivos.confundi > 0))) && (
+            {/* Ações rápidas: Copiar IDs de Erros + Preceptor IA + Prompt Socrático (exclusivo Admin) */}
+            {(detalheAtivo.idsErros.length > 0 || canUseSocraticPrompt) && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {detalheAtivo.idsErros.length > 0 && (
                   <button
@@ -319,6 +325,43 @@ export function AreasTreeExplorer({
                     {drawerCopied === "ids"
                       ? "✓ IDs copiados!"
                       : `Copiar IDs de Erros (${detalheAtivo.idsErros.length})`}
+                  </button>
+                )}
+
+                {canUseSocraticPrompt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const slug = detalheAtivo.caminho
+                        .normalize("NFD")
+                        .replace(/[\u0300-\u036f]/g, "")
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/^-+|-+$/g, "")
+                        .slice(0, 100);
+                      setPreceptorTarget({
+                        subtemaId: null,
+                        subtemaSlug: slug || "topico-areas",
+                        subtemaNome: detalheAtivo.nome,
+                        grandeArea:
+                          detalheAtivo.caminho.split(" > ")[0] ||
+                          "Clínica Médica",
+                        temaCentral: detalheAtivo.caminho,
+                        caminhosErros:
+                          detalheAtivo.caminhosErrosTeoricos.length > 0
+                            ? detalheAtivo.caminhosErrosTeoricos
+                            : [detalheAtivo.caminho],
+                        errosIds: detalheAtivo.idsErros,
+                        motivoDominante:
+                          detalheAtivo.motivos.confundi >=
+                          detalheAtivo.motivos.nao_sei
+                            ? "confundi"
+                            : "nao_sei",
+                      });
+                    }}
+                    className="rounded-lg bg-[#6a1b9a] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#53157a]"
+                  >
+                    Preceptor IA
                   </button>
                 )}
 
@@ -408,6 +451,23 @@ export function AreasTreeExplorer({
             </div>
           </aside>
         </div>
+      )}
+
+      {preceptorSavedMsg && (
+        <div className="fixed bottom-4 right-4 z-40 rounded-xl border border-[#a8dab5] bg-[#e6f4ea] px-4 py-2.5 text-xs font-medium text-[#137333] shadow-lg">
+          {preceptorSavedMsg}
+        </div>
+      )}
+
+      {canUseSocraticPrompt && (
+        <PreceptorSocraticoDrawer
+          target={preceptorTarget}
+          onClose={() => setPreceptorTarget(null)}
+          onSaved={(msg) => {
+            setPreceptorSavedMsg(msg);
+            setTimeout(() => setPreceptorSavedMsg(null), 4000);
+          }}
+        />
       )}
     </div>
   );

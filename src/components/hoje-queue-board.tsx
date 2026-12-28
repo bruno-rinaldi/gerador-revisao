@@ -5,6 +5,10 @@ import { useEffect, useState, useTransition } from "react";
 import { concluirBlocoHojeAction } from "@/app/(workspace)/actions";
 import type { ResumoPainelHoje } from "@/lib/hoje-service";
 import {
+  PreceptorSocraticoDrawer,
+  type PreceptorSessionTarget,
+} from "@/components/preceptor-socratico-drawer";
+import {
   calcularDistribuicaoListaBloco,
   selecionarQuestoesListaBloco,
 } from "@/lib/lista-bloco-sugestao";
@@ -79,6 +83,8 @@ export function HojeQueueBoard({
   const [codigosAbertosPorSlug, setCodigosAbertosPorSlug] = useState<
     Record<string, boolean>
   >({});
+  const [preceptorTarget, setPreceptorTarget] =
+    useState<PreceptorSessionTarget | null>(null);
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -596,6 +602,27 @@ export function HojeQueueBoard({
                       </button>
                     )}
 
+                    {canUseSocraticPrompt && bloco.tipo !== "simulado" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreceptorTarget({
+                            subtemaId: bloco.subtemaId,
+                            subtemaSlug: bloco.subtemaSlug,
+                            subtemaNome: bloco.subtemaNome,
+                            grandeArea: bloco.grandeArea,
+                            temaCentral: bloco.blocoTema,
+                            caminhosErros: bloco.caminhosErrosTeoricos,
+                            errosIds: bloco.errosIds,
+                            motivoDominante: bloco.motivoDominante,
+                          })
+                        }
+                        className="rounded-lg bg-[#6a1b9a] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#53157a]"
+                      >
+                        Preceptor IA
+                      </button>
+                    )}
+
                     {canUseSocraticPrompt && bloco.temErroTeorico && (
                       <button
                         type="button"
@@ -935,6 +962,14 @@ export function HojeQueueBoard({
             </ul>
           )}
         </section>
+      )}
+
+      {canUseSocraticPrompt && (
+        <PreceptorSocraticoDrawer
+          target={preceptorTarget}
+          onClose={() => setPreceptorTarget(null)}
+          onSaved={(msg) => setFeedback({ tipo: "sucesso", texto: msg })}
+        />
       )}
     </div>
   );
