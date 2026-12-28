@@ -15,6 +15,10 @@ import {
   type CatalogoDbRow,
 } from "@/lib/catalogo-service";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import {
+  calcularEvolucaoPorGrandeArea,
+  type SerieEvolucaoArea,
+} from "@/lib/evolucao-areas";
 import { getHojeIso } from "@/lib/hoje-service";
 import { isProvaRPlus } from "@/lib/lista-bloco-sugestao";
 import {
@@ -121,6 +125,8 @@ export interface AnaliseDesempenhoData {
   pontosQuadranteTemas: PontoQuadrante[];
   /** Bloco 3: histórico real de snapshots do usuário. */
   evolucaoSnapshots: SnapshotEvolucaoRow[];
+  /** Bloco 3 (P08): evolução cronológica semanal por Grande Área. */
+  evolucaoPorArea: Partial<Record<GrandeAreaCanon, SerieEvolucaoArea>>;
   /** Bloco 3/4 (P03): simulados e provas na íntegra lançados manualmente pelo usuário. */
   simulados: SimuladoUsuarioItem[];
   /** Bloco 4: predição real apenas para bancas importadas em `provas_questoes`. */
@@ -809,6 +815,7 @@ export function calcularAnaliseDesempenho(params: {
     evolucaoSnapshots: [...params.snapshots].sort((a, b) =>
       a.data_snapshot.localeCompare(b.data_snapshot),
     ),
+    evolucaoPorArea: calcularEvolucaoPorGrandeArea(params.respostas),
     simulados: [...(params.simulados ?? [])].sort((a, b) =>
       a.data_realizacao.localeCompare(b.data_realizacao),
     ),

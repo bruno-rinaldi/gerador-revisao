@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P08 — Comparativo de Evolução por Grande Área + Alerta "Maior Retorno por Hora" em `/estatisticas`:**
+  - `src/lib/evolucao-areas.ts`: agregador semanal cronológico por Grande Área (`calcularEvolucaoPorGrandeArea`), ranking de retorno marginal entre as 5 Grandes Áreas de peso igual (`calcularRetornoPorHoraAreas` — `PMID 41689547`) e extrator de simulados por área (`extrairSimuladosPorArea`), coberto por TDD em `tests/unit/p08-evolucao-areas.test.ts`.
+  - `src/lib/estatisticas-service.ts` e `src/components/estatisticas-dashboard.tsx`: Bloco 3 com alerta **`⚡ Maior retorno por hora`**, 5 mini-cards clicáveis por ROI, filtro **`Geral | 6 Grandes Áreas`** e gráfico SVG dedicado com curva acumulada, curva semanal, simulados da área e linha de corte médio da 1ª fase.
 - **P07 — Atalho rápido `+ Regra` em Hoje (`/`) e 6 Grandes Áreas (`/areas`) + Molde Contrastivo (*Illness Script*):**
   - `src/lib/regras-cloze.ts`: `montarUrlNovaRegra`, `parsearPrefillNovaRegra` e `MOLDE_REGRA_CONTRASTIVA` (`Se {{achado/cenário}} → {{conduta/diagnóstico}} (e NÃO {{distrator}}, porque {{critério discriminador}}).`), cobertos por TDD em `tests/unit/p25-regras-cloze.test.ts`.
   - `src/components/hoje-queue-board.tsx` e `src/components/areas-tree-explorer.tsx`: botão `+ Regra` nos cards de Hoje e no Drawer de detalhes em `/areas` abrindo `/regras` pré-preenchida.
