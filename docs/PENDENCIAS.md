@@ -32,8 +32,8 @@
 - [x] **P17 — Sugestão de questões por lista (Opção B — Híbrida)** *(Concluído em 2026-12-27 · branch `feat/p17-sugestao-questoes-bloco`)*
   - **Entregue:** motor puro `src/lib/lista-bloco-sugestao.ts` integrado em `hoje-service.ts` e nos cards de **Hoje (`/`)** (`Lista (Nq)` expansível com seletor instantâneo `8/12/15/20/25q`): sugere a quantidade exata por subdivisão (ponderada por fraqueza em Revisões via `tema_path` e por incidência nas Provas-Alvo em Estudo Novo via `tags_estrategia`), mostra quebra por Banca-Alvo e o split **Pré-teste × Fixação**.
 
-- [ ] **P18 - Rotina personalizada**
-  **Objetivo** faça um questionário sobre a rotina do usuario para formar o cronograma personalizado para cada usuario
+- [x] **P18 — Rotina personalizada (Questionário Guiado em 5 passos)** *(Concluído em 2026-12-27 · branch `feat/p18-rotina-personalizada`)*
+  - **Entregue:** motor puro `src/lib/rotina-personalizada.ts` + modal interativo em 5 passos (`src/components/rotina-wizard-modal.tsx`, validado em protótipo HTML antes da implementação) integrado em `/agenda` (`src/components/agenda-workspace.tsx`): coleta perfil (Internato, Plantonista, Dedicação Exclusiva ou Rotina Apertada), nível de base teórica, disponibilidade semanal por turno/±30 min, duração de bloco (`30/45/50 min`), ritmo de questões (calculando `meta_questoes_dia` em múltiplos de 5), provas-alvo com pesos e corte automático de matéria nova (~45d antes da 1ª prova), entregando prévia gráfica semanal, alertas de viabilidade e opção de **Aplicar (revisar)** ou **Aplicar e Salvar Agora**. Coberto por TDD em `tests/unit/p18-rotina-personalizada.test.ts`.
 
 - [ ] **P05 — Notas de corte editáveis por banca**
   - **Objetivo:** permitir ajustar manualmente o **Corte alvo (%)** (1ª fase e nota final) de cada banca em `/agenda` ou `/estatisticas` para refletir novos editais ou hospitais específicos do PSU-MG / ENARE.
