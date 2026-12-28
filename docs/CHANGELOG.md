@@ -4,6 +4,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **Upgrade Híbrido `P19 + P24` — NIH/PubMed nativo, 3 modos de estudo (`Vinheta / Feynman / Roteiro 2PL2R`), gravação local `.md` e atalho Pós-Pré-teste (Admin):**
+  - `src/lib/pubmed-referencias.ts` e `POST /api/admin/socratico/referencias`: busca gratuita server-side no Europe PMC / NIH PubMed com PMIDs reais clicáveis injetados no contexto do Gemini.
+  - `src/lib/socratico-markdown.ts` e `src/lib/local-folder-export.ts`: vinculação da pasta raiz `sessoes-socraticas/` gravando automaticamente `conversas/<area>/AAAA-MM-DD_<slug>.md` e `referencias/<area>/<slug>.md` (mantendo o Supabase enxuto para o backup `P01`).
+  - `src/lib/gemini-socratico.ts`, `src/components/preceptor-socratico-drawer.tsx` e `src/components/hoje-queue-board.tsx`: seletor de 3 modos (**`Vinheta`** | **`Feynman`** | **`Roteiro 2PL2R`**) + botão **`Preceptor pós-pré-teste →`** na faixa do Pré-teste (`P24`), coberto por TDD em `tests/unit/p19-pubmed-e-modos.test.ts`. Registrado `P25` (Lacunas Cloze em `/regras` + recuperação pós-teoria fora do Pomodoro) em `docs/PENDENCIAS.md`.
 - **P19 — Preceptor Socrático nativo no App via API do Gemini (exclusivo Admin):**
   - Migration `supabase/migrations/0010_sessoes_socraticas_admin.sql` (`gerador_revisao.sessoes_socraticas_usuario` com RLS exclusivo Admin, incluída no backup `P01` — 12 tabelas).
   - `src/lib/gemini-socratico.ts` (`GEMINI_API_KEY` server-only, `gemini-3.5-flash`, streaming SSE e fallback automático de `google_search`), rotas `/api/admin/socratico/{chat,resumo,salvar}` (bloqueio `403` não-Admin) e `src/components/preceptor-socratico-drawer.tsx` integrado em **Hoje (`/`)** e **6 Grandes Áreas (`/areas`)** salvando **Regra de Bolso** direto em `/regras` + arquivamento pronto para `P13`/`P14`. Coberto por TDD em `tests/unit/p19-preceptor-gemini.test.ts`.

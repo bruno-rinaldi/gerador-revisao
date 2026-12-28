@@ -765,22 +765,51 @@ export function HojeQueueBoard({
                                   · inéditas recentes · pilares distintos
                                 </span>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  copiarTexto(
-                                    `lista-pre-${bloco.subtemaSlug}`,
-                                    selecaoLista.preTeste
-                                      .map((q) => q.idQuestao)
-                                      .join(", "),
-                                  )
-                                }
-                                className="rounded-lg border border-[#d7aefb] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6a1b9a] transition hover:bg-[#f3e8fd]"
-                              >
-                                {copiadoKey === `lista-pre-${bloco.subtemaSlug}`
-                                  ? "✓ Copiado"
-                                  : `Copiar ${selecaoLista.preTeste.length} IDs`}
-                              </button>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    copiarTexto(
+                                      `lista-pre-${bloco.subtemaSlug}`,
+                                      selecaoLista.preTeste
+                                        .map((q) => q.idQuestao)
+                                        .join(", "),
+                                    )
+                                  }
+                                  className="rounded-lg border border-[#d7aefb] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6a1b9a] transition hover:bg-[#f3e8fd]"
+                                >
+                                  {copiadoKey === `lista-pre-${bloco.subtemaSlug}`
+                                    ? "✓ Copiado"
+                                    : `Copiar ${selecaoLista.preTeste.length} IDs`}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const pilares = [
+                                      ...new Set(
+                                        selecaoLista.preTeste
+                                          .map((q) => q.subdivisao?.trim() ?? "")
+                                          .filter(Boolean),
+                                      ),
+                                    ];
+                                    setPreceptorTarget({
+                                      subtemaId: bloco.subtemaId,
+                                      subtemaSlug: bloco.subtemaSlug,
+                                      subtemaNome: bloco.subtemaNome,
+                                      grandeArea: bloco.grandeArea,
+                                      temaCentral: bloco.blocoTema,
+                                      caminhosErros: bloco.caminhosErrosTeoricos,
+                                      errosIds: bloco.errosIds,
+                                      motivoDominante: bloco.motivoDominante,
+                                      pilaresPreTeste: pilares,
+                                      modoInicial: "vinheta",
+                                    });
+                                  }}
+                                  className="rounded-lg bg-[#6a1b9a] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#53157a]"
+                                >
+                                  Preceptor pós-pré-teste →
+                                </button>
+                              </div>
                             </div>
                           )}
 

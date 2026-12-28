@@ -22,6 +22,21 @@ const chatSchema = z.object({
     errosIds: z.array(z.string().max(40)).max(20).default([]),
     motivoDominante: z.enum(["nao_sei", "confundi"]).nullable().default(null),
     usarBuscaWeb: z.boolean().default(false),
+    modo: z.enum(["vinheta", "feynman", "roteiro_2pl2r"]).default("vinheta"),
+    pilaresPreTeste: z.array(z.string().max(180)).max(10).default([]),
+    referenciasPubMed: z
+      .array(
+        z.object({
+          pmid: z.string().max(24),
+          title: z.string().max(260),
+          journal: z.string().max(120),
+          year: z.string().max(10),
+          url: z.string().url().max(400),
+          abstractSnippet: z.string().max(400),
+        }),
+      )
+      .max(6)
+      .default([]),
   }),
   mensagens: z
     .array(

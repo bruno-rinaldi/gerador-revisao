@@ -41,6 +41,7 @@ const salvarSchema = z.object({
     .max(30)
     .default([]),
   salvarEmRegras: z.boolean().default(true),
+  salvouLocalMd: z.boolean().default(false),
   idQuestaoReferencia: z.string().max(40).nullable().optional(),
 });
 
@@ -106,7 +107,9 @@ export async function POST(request: Request) {
         regra_de_bolso: d.regraDeBolso || null,
         divergencias_brasil_intl: d.divergenciasBrasilIntl || null,
         fontes_verificadas: d.fontesVerificadas,
-        mensagens: d.mensagens,
+        // Modelo híbrido enxuto: quando a transcrição completa foi salva localmente em `.md`,
+        // guarda apenas metadados leves no Supabase para preservar o tamanho do backup P01.
+        mensagens: d.salvouLocalMd ? [] : d.mensagens.slice(-6),
         salvou_em_regras: deveCriarRegra,
       })
       .select("id")

@@ -7,6 +7,7 @@
 const DB_NAME = "gr_admin_local_fs";
 const STORE_NAME = "handles";
 const HANDLE_KEY = "socratic_prompts_dir";
+const HANDLE_ROOT_KEY = "socratic_root_dir";
 
 export interface MinimalWritable {
   write: (data: string) => Promise<void>;
@@ -77,13 +78,15 @@ function abrirDb(): Promise<IDBDatabase> {
   });
 }
 
-async function lerHandleSalvo(): Promise<MinimalDirectoryHandle | null> {
+async function lerHandlePorChave(
+  key: string,
+): Promise<MinimalDirectoryHandle | null> {
   if (typeof indexedDB === "undefined") return null;
   try {
     const db = await abrirDb();
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).get(HANDLE_KEY);
+      const req = tx.objectStore(STORE_NAME).get(key);
       req.onsuccess = () =>
         resolve((req.result as MinimalDirectoryHandle | undefined) ?? null);
       req.onerror = () => reject(req.error);
@@ -93,7 +96,8 @@ async function lerHandleSalvo(): Promise<MinimalDirectoryHandle | null> {
   }
 }
 
-async function gravarHandleSalvo(
+async function gravarHandlePorChave(
+  key: string,
   handle: MinimalDirectoryHandle | null,
 ): Promise<void> {
   if (typeof indexedDB === "undefined") return;
@@ -101,10 +105,20 @@ async function gravarHandleSalvo(
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     const store = tx.objectStore(STORE_NAME);
-    const req = handle ? store.put(handle, HANDLE_KEY) : store.delete(HANDLE_KEY);
+    const req = handle ? store.put(handle, key) : store.delete(key);
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
   });
+}
+
+async function lerHandleSalvo(): Promise<MinimalDirectoryHandle | null> {
+  return lerHandlePorChave(HANDLE_KEY);
+}
+
+async function gravarHandleSalvo(
+  handle: MinimalDirectoryHandle | null,
+): Promise<void> {
+  return gravarHandlePorChave(HANDLE_KEY, handle);
 }
 
 function formatarRotuloPasta(dirHandle: MinimalDirectoryHandle): string {
@@ -190,4 +204,113 @@ export async function salvarPromptSocraticoLocal(params: {
 
   baixarArquivoMarkdown(params.fileName, params.content);
   return { destino: "download", label: params.fileName };
+}
+
+/**
+ * Vinculação da pasta raiz `sessoes-socraticas/` (Chrome/Edge File System Access API)
+ * para gravar automaticamente `conversas/<area>/` e `referencias/<area>/` ao encerrar
+ * uma sessão no Preceptor IA (`P19`), mantendo a nuvem leve.
+ */
+export async function obterNomePastaRaizSocratica(): Promise<string | null> {
+  const handle = await lerHandlePorChave(HANDLE_ROOT_KEY);
+  return handle ? `${handle.name}/` : null;
+}
+
+export async function vincularPastaRaizSocratica(): Promise<string | null> {
+  if (!suportaPastaLocal()) return null;
+  const picker = (window as DirectoryPickerWindow).showDirectoryPicker!;
+  const chosen = await picker({
+    id: "gerador-revisao-sessoes-socraticas",
+    mode: "readwrite",
+  });
+  await gravarHandlePorChave(HANDLE_ROOT_KEY, chosen);
+  // Se o usuário selecionou a raiz, já garante `prompts/` também para o fluxo de Hoje
+  if (chosen.name.trim().toLowerCase() !== "prompts") {
+    try {
+      const promptsDir = await chosen.getDirectoryHandle("prompts", {
+        create: true,
+      });
+      await gravarHandleSalvo(promptsDir);
+    } catch {
+      // ignora erro secundário
+    }
+  }
+  return `${chosen.name}/`;
+}
+
+export async function desvincularPastaRaizSocratica(): Promise<void> {
+  await gravarHandlePorChave(HANDLE_ROOT_KEY, null);
+}
+
+export async function garantirPermissaoPastaRaizSocratica(): Promise<MinimalDirectoryHandle | null> {
+  const handle = await lerHandlePorChave(HANDLE_ROOT_KEY);
+  if (!handle) return null;
+  try {
+    const current = await handle.queryPermission?.({ mode: "readwrite" });
+    if (current === "granted") return handle;
+    const requested = await handle.requestPermission?.({ mode: "readwrite" });
+    return requested === "granted" ? handle : null;
+  } catch {
+    return null;
+  }
+}
+
+async function gravarEmSubpastas(
+  root: MinimalDirectoryHandle,
+  subfolders: string[],
+  fileName: string,
+  content: string,
+): Promise<boolean> {
+  let dir = root;
+  for (const sub of subfolders) {
+    dir = await dir.getDirectoryHandle(sub, { create: true });
+  }
+  if (typeof dir.getFileHandle !== "function") return false;
+  const fh = await dir.getFileHandle(fileName, { create: true });
+  const w = await fh.createWritable();
+  await w.write(content);
+  await w.close();
+  return true;
+}
+
+export async function salvarSessaoSocraticaLocal(params: {
+  conversa: { areaPasta: string; fileName: string; content: string };
+  referencias?: { areaPasta: string; fileName: string; content: string } | null;
+  authorizedHandle?: MinimalDirectoryHandle | null;
+}): Promise<{ destino: "pasta" | "download"; label: string }> {
+  const root =
+    params.authorizedHandle ?? (await garantirPermissaoPastaRaizSocratica());
+
+  if (root) {
+    try {
+      const okConv = await gravarEmSubpastas(
+        root,
+        ["conversas", params.conversa.areaPasta],
+        params.conversa.fileName,
+        params.conversa.content,
+      );
+      let okRef = false;
+      if (params.referencias) {
+        okRef = await gravarEmSubpastas(
+          root,
+          ["referencias", params.referencias.areaPasta],
+          params.referencias.fileName,
+          params.referencias.content,
+        );
+      }
+      if (okConv) {
+        return {
+          destino: "pasta",
+          label: okRef
+            ? `${root.name}/conversas/${params.conversa.areaPasta}/${params.conversa.fileName} + referencias/`
+            : `${root.name}/conversas/${params.conversa.areaPasta}/${params.conversa.fileName}`,
+        };
+      }
+    } catch {
+      // Fallback para download .md
+    }
+  }
+
+  baixarArquivoMarkdown(params.conversa.fileName, params.conversa.content);
+  return { destino: "download", label: params.conversa.fileName };
 }
