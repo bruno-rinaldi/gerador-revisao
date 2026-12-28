@@ -20,7 +20,8 @@ export interface TabelaBackupSpec {
     | "fila_ingestao_usuario"
     | "historico_evolucao_usuario"
     | "simulados_usuario"
-    | "sessoes_socraticas_usuario";
+    | "sessoes_socraticas_usuario"
+    | "pomodoro_sessoes_usuario";
   select: string;
   orderBy: readonly string[];
   compartilhada: boolean;
@@ -99,6 +100,12 @@ export const TABELAS_BACKUP_ADMIN: readonly TabelaBackupSpec[] = [
   },
   {
     table: "sessoes_socraticas_usuario",
+    select: "*",
+    orderBy: ["id"],
+    compartilhada: false,
+  },
+  {
+    table: "pomodoro_sessoes_usuario",
     select: "*",
     orderBy: ["id"],
     compartilhada: false,

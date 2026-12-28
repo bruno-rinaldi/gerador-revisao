@@ -76,6 +76,12 @@ export const TABELAS_BACKUP_CLI = [
     orderBy: ["id"],
     compartilhada: false,
   },
+  {
+    table: "pomodoro_sessoes_usuario",
+    select: "*",
+    orderBy: ["id"],
+    compartilhada: false,
+  },
 ];
 
 /**

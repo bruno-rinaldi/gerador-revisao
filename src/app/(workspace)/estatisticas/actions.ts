@@ -12,6 +12,7 @@ import {
   type EspecialidadeAcessoDireto,
   type NotasCorteCustomMap,
 } from "@/lib/notas-corte-bancas";
+import { excluirSessaoPomodoroUsuario } from "@/lib/pomodoro-historico-service";
 import {
   criarSimuladoUsuario,
   excluirSimuladoUsuario,
@@ -184,6 +185,30 @@ export async function salvarNotaCorteCustomAction(input: {
         err instanceof Error
           ? err.message
           : "Não foi possível salvar a nota de corte agora.",
+    };
+  }
+}
+
+export async function excluirSessaoPomodoroAction(
+  sessaoId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const user = await requireUser();
+  if (!sessaoId || typeof sessaoId !== "string") {
+    return { ok: false, message: "ID de sessão inválido." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    await excluirSessaoPomodoroUsuario(supabase, user.id, sessaoId);
+    revalidatePath("/estatisticas");
+    return { ok: true, message: "Sessão removida." };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível excluir a sessão agora.",
     };
   }
 }

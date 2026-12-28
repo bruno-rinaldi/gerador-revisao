@@ -48,8 +48,8 @@
 
 ## 2. Prioridade Média — Qualidade de Vida e Produtividade
 
-- [ ] **P06 — Histórico de sessões do Pomodoro (`45–50/18`)**
-  - **Objetivo:** registrar no banco os ciclos de foco concluídos por dia (minutos líquidos focados, modo *Questões* vs *Teoria*) para acompanhar consistência semanal de horas líquidas.
+- [x] **P06 — Histórico de sessões do Pomodoro (`45–50/18`)** *(Concluído em 2026-12-28 · branch `feat/p06-historico-pomodoro`)*
+  - **Entregue:** migration `supabase/migrations/0011_pomodoro_sessoes_usuario.sql` (`gerador_revisao.pomodoro_sessoes_usuario` com RLS individual e dedupe `UNIQUE (user_id, iniciada_em)`, aplicada no Supabase remoto e incluída no backup `P01` — 13 tabelas), núcleo puro `src/lib/pomodoro-historico.ts`, serviço server-only `src/lib/pomodoro-historico-service.ts`, rota `POST /api/pomodoro/sessoes`, gravação silenciosa em `src/components/pomodoro-timer.tsx` (sem alterar o visual minimalista do cronômetro), card `src/components/pomodoro-historico-card.tsx` em `/estatisticas` (4 KPIs, barras empilhadas Questões × Teoria em 7d/14d, sequência de dias e acordeão de sessões recentes com exclusão) e suíte TDD `tests/unit/p06-pomodoro-historico.test.ts` (5 testes).
 
 - [x] **P25 — Revisão Ativa em `/regras` (Lacunas `{{...}}` Cloze) + Lembrete de Recuperação Pós-Teoria** *(Concluído em 2026-12-28 · branch `feat/p25-revisao-ativa-regras`)*
   - **Entregue:** parser puro e reversível `src/lib/regras-cloze.ts` (zero migration SQL), toggle **`Revisão ativa`** em `/regras` (`src/components/regras-bolso-board.tsx` + query params `?ativo=1&area=...` em `src/app/(workspace)/regras/page.tsx`) ocultando lacunas `{{...}}` em pílulas clicáveis `[ ••• ]` e ocultando o corpo de regras antigas sem marcação com **`Revelar regra`**, botão **`{{ Marcar lacuna }}`** na criação e edição, faixa discreta de recuperação pós-teoria em **Hoje (`/`)** ao concluir blocos (fora do Pomodoro, mantendo-o 100% intocado, com atalhos **`Feynman no Preceptor →`** e **`Revisão ativa em /regras →`**) e guia completo em [`docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`](./GUIA_PRECEPTOR_E_REVISAO_ATIVA.md). Coberto por TDD em `tests/unit/p25-regras-cloze.test.ts`.
@@ -121,6 +121,9 @@
 
 - [ ] **P24 - Ligar regra de bolso a preceptor**
   - **Objetivo** ver se é possivel facilitar o registro das regras de bolso enquanto resolve se as qustoes e conectar as regras ao preceptor para gerar prompts melhor guiados às minhas dificuldades
+
+- [ ] **P32 — Retry + Fallback automático de modelo no Preceptor IA para `HTTP 503`/`429` do Gemini (exclusivo Admin)**
+  - **Objetivo:** em `src/lib/gemini-socratico.ts` (`abrirStreamGeminiSocratico` e `gerarResumoFechamentoGemini`), ao receber `HTTP 503` (pico temporário de demanda) ou `429`, executar 1 retry curto (~700 ms) e, se persistir, cair automaticamente para os modelos reserva validados na chave (`gemini-3-flash-preview` → `gemini-3.5-flash-lite`), exibindo mensagem clara em pt-BR caso todos estejam indisponíveis.
 
 ---
 

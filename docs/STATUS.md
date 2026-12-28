@@ -91,6 +91,9 @@
 - [x] **P25 — Revisão Ativa em `/regras` (`{{...}}` Cloze reversível) + Lembrete Pós-Teoria (Fora do Pomodoro):**
   - Parser puro `src/lib/regras-cloze.ts` (zero migration SQL, 100% reversível), toggle **`Revisão ativa`** + barra de sessão + botão **`{{ Marcar lacuna }}`** em `src/components/regras-bolso-board.tsx` e `src/app/(workspace)/regras/page.tsx` (`?ativo=1&area=...`), faixa discreta pós-conclusão de bloco em `src/components/hoje-queue-board.tsx` com atalhos **`Feynman no Preceptor →`** (Admin) e **`Revisão ativa em /regras →`** mantendo `pomodoro-timer.tsx` 100% intocado, e guia prático em `docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`. Validado em `tests/unit/p25-regras-cloze.test.ts` (7 testes TDD).
 
+- [x] **P06 — Histórico de Sessões do Pomodoro (`45–50/18`) em `/estatisticas`:**
+  - Migration `supabase/migrations/0011_pomodoro_sessoes_usuario.sql` aplicada no Supabase remoto (`gerador_revisao.pomodoro_sessoes_usuario`, RLS individual, incluída no backup `P01` — 13 tabelas), núcleo `src/lib/pomodoro-historico.ts`, serviço `src/lib/pomodoro-historico-service.ts`, rota `POST /api/pomodoro/sessoes`, gravação silenciosa em `src/components/pomodoro-timer.tsx` (zero alteração visual) e `src/components/pomodoro-historico-card.tsx` em `/estatisticas` (4 KPIs, barras empilhadas Questões × Teoria 7d/14d, streak e acordeão de sessões com exclusão). Validado em `tests/unit/p06-pomodoro-historico.test.ts` (5 testes TDD).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -98,7 +101,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P06`..`P14`, `P20`..`P22`; concluídos: toda a Prioridade Alta — `P01`, `P03`, `P04`, `P05`, `P15`, `P16`, `P17`, `P18`, `P19`, `P23`, `P24` — e `P25`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P07`..`P14`, `P20`..`P22`, `P26`..`P32`; concluídos: toda a Prioridade Alta + `P06` e `P25`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

@@ -4,6 +4,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P06 — Histórico de sessões do Pomodoro (`45–50/18`) e Consistência Semanal em `/estatisticas`:**
+  - Migration `supabase/migrations/0011_pomodoro_sessoes_usuario.sql` (`gerador_revisao.pomodoro_sessoes_usuario` com RLS individual `auth.uid() = user_id` e dedupe `UNIQUE (user_id, iniciada_em)`, incluída no backup `P01` — 13 tabelas).
+  - `src/lib/pomodoro-historico.ts`, `src/lib/pomodoro-historico-service.ts`, `POST /api/pomodoro/sessoes` e gravação silenciosa em `src/components/pomodoro-timer.tsx` (mantendo o visual minimalista do cronômetro intocado).
+  - `src/components/pomodoro-historico-card.tsx` integrado em `/estatisticas`: 4 KPIs (horas líquidas, média por dia ativo, split `Questões × Teoria` e sequência de dias), barras empilhadas para `7d` / `14d` e acordeão de sessões recentes com exclusão (`excluirSessaoPomodoroAction`). Coberto por TDD em `tests/unit/p06-pomodoro-historico.test.ts`.
 - **P25 (Entrega 2) — Revisão Ativa em `/regras` (`{{...}}` Cloze reversível) + Lembrete Pós-Teoria fora do Pomodoro + Guia prático `P19 + P25`:**
   - `src/lib/regras-cloze.ts`: parser puro de lacunas `{{...}}`, limpeza reversível para busca/leitura, helper de envolvimento/toggle de seleção e builders de URL/lembrete pós-teoria (zero migration SQL), coberto por TDD em `tests/unit/p25-regras-cloze.test.ts`.
   - `src/components/regras-bolso-board.tsx` e `src/app/(workspace)/regras/page.tsx`: toggle reversível **`Revisão ativa`**, pílulas clicáveis `[ ••• ]`, suporte automático a regras antigas sem marcação (**`Revelar regra`**), botão **`{{ Marcar lacuna }}`** na criação e edição, barra de sessão (`Só com {{lacunas}}`, `Revelar tudo`, `Ocultar tudo`, `X/Y revisadas`) e suporte a `/regras?ativo=1&area=...`.

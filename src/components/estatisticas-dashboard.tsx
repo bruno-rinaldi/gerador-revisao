@@ -13,11 +13,14 @@ import {
   listarTopicosComErros,
 } from "@/lib/erros-filter";
 import { SimuladoGeneratorCard } from "@/components/simulado-generator-card";
+import { PomodoroHistoricoCard } from "@/components/pomodoro-historico-card";
 import {
   SimuladosHistoricoList,
   SimuladosModalButton,
 } from "@/components/simulados-modal-section";
+import { getHojeIso } from "@/lib/date-br";
 import type { AnaliseDesempenhoData } from "@/lib/estatisticas-service";
+import type { PomodoroSessaoItem } from "@/lib/pomodoro-historico";
 import {
   ESPECIALIDADES_ACESSO_DIRETO,
   obterNotaCorteComCustom,
@@ -72,8 +75,12 @@ function collectExpandablePaths(
 
 export function EstatisticasDashboard({
   data,
+  pomodoroSessoes = [],
+  hojeIso = getHojeIso(),
 }: {
   data: AnaliseDesempenhoData;
+  pomodoroSessoes?: PomodoroSessaoItem[];
+  hojeIso?: string;
 }) {
   // Bloco 1: Relatório expansível
   const [perfMode, setPerfMode] = useState<"pct" | "tot">("pct");
@@ -1019,6 +1026,12 @@ export function EstatisticasDashboard({
           </div>
         )}
       </section>
+
+      {/* Bloco 5: Consistência e Horas Líquidas do Pomodoro (P06) */}
+      <PomodoroHistoricoCard
+        sessoesIniciais={pomodoroSessoes}
+        hojeIso={hojeIso}
+      />
 
       {/* Drawer Lateral Direito de Detalhamento da Banca (P23 — Opção 2) */}
       {bancaAtiva && (
