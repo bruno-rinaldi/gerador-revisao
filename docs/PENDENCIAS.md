@@ -85,6 +85,9 @@
 - [ ] **P22 — Entrada em linguagem natural no Assistente de Rotina (`P18`) via Gemini Flash**
   - **Objetivo:** permitir que o usuário descreva sua rotina em texto livre (internato, plantões, trabalho, bancas-alvo) e o Gemini Flash converta em JSON estruturado da `Agenda Fixa`, blocos e metas para revisão e salvamento com 1 clique em `/agenda` (server-only, com controle de cota).
 
+- [ ] **P23 — Redesenho enxuto da Predição de Provas em `/estatisticas` (Card limpo + Janela flutuante de detalhes)**
+  - **Objetivo:** reduzir poluição visual nos cards de **Predição de Desempenho nas Provas** (exibindo no card principal apenas o essencial — ex.: nome da banca, porcentagem estimada e corte médio) e, ao clicar no card da banca, abrir uma janela flutuante/modal (ou drawer) com o detalhamento completo: margem ±, cobertura %, confiança, perfil de dificuldade, *"Na própria banca"*, observações do corte e lista ampliada de **principais gargalos** (ex.: top 8–10 temas em vez de apenas 3).
+
 ---
 
 ## 3. Prioridade Baixa — Infraestrutura Opcional
