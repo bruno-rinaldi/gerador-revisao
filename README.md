@@ -309,6 +309,7 @@ Gerador_de_Revisão/
 │   ├── PENDENCIAS.md                          # Lista oficial priorizada de pendências e melhorias (P01..P23)
 │   ├── CHANGELOG.md                           # Histórico de mudanças
 │   ├── GUIA_PRECEPTOR_E_REVISAO_ATIVA.md      # Guia prático de uso integrado (P24 + P19 + P25)
+│   ├── GUIA_FOLHA_DE_DISTRACOES.md            # Guia prático da Folha de Distrações no papel (45–50/18)
 │   ├── adr/                                   # Architecture Decision Records (ADR-0001..0005)
 │   └── specs/                                 # Especificações vivas e contratos (SPEC-004..008)
 ├── src/                                       # App Web Next.js (App Router — proxy server-only para Supabase)
@@ -345,6 +346,7 @@ Gerador_de_Revisão/
 | [`docs/PENDENCIAS.md`](./docs/PENDENCIAS.md) | Lista oficial de pendências e melhorias priorizadas (`P01`..`P23`) |
 | [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Registro cronológico de alterações |
 | [`docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`](./docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md) | Guia prático passo a passo de uso integrado (`P24` + `P19` + `P25`) |
+| [`docs/GUIA_FOLHA_DE_DISTRACOES.md`](./docs/GUIA_FOLHA_DE_DISTRACOES.md) | Guia prático da Folha de Distrações no papel integrada ao Pomodoro `45–50/18` |
 | [`docs/specs/00-visao-geral.md`](./docs/specs/00-visao-geral.md) | Índice mestre das especificações |
 | [`docs/specs/01-requisitos-funcionais.md`](./docs/specs/01-requisitos-funcionais.md) | Requisitos funcionais (`RF01`..`RF07`) |
 | [`docs/specs/02-requisitos-nao-funcionais.md`](./docs/specs/02-requisitos-nao-funcionais.md) | Requisitos não funcionais (`RNF01`..`RNF04`) |

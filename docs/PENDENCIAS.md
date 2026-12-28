@@ -54,11 +54,11 @@
 - [x] **P25 — Revisão Ativa em `/regras` (Lacunas `{{...}}` Cloze) + Lembrete de Recuperação Pós-Teoria** *(Concluído em 2026-12-28 · branch `feat/p25-revisao-ativa-regras`)*
   - **Entregue:** parser puro e reversível `src/lib/regras-cloze.ts` (zero migration SQL), toggle **`Revisão ativa`** em `/regras` (`src/components/regras-bolso-board.tsx` + query params `?ativo=1&area=...` em `src/app/(workspace)/regras/page.tsx`) ocultando lacunas `{{...}}` em pílulas clicáveis `[ ••• ]` e ocultando o corpo de regras antigas sem marcação com **`Revelar regra`**, botão **`{{ Marcar lacuna }}`** na criação e edição, faixa discreta de recuperação pós-teoria em **Hoje (`/`)** ao concluir blocos (fora do Pomodoro, mantendo-o 100% intocado, com atalhos **`Feynman no Preceptor →`** e **`Revisão ativa em /regras →`**) e guia completo em [`docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`](./GUIA_PRECEPTOR_E_REVISAO_ATIVA.md). Coberto por TDD em `tests/unit/p25-regras-cloze.test.ts`.
 
-- [ ] **P07 — Atalho rápido `+ Regra` em Hoje (`/`) e 6 Grandes Áreas (`/areas`)**
-  - **Objetivo:** adicionar botão rápido ao lado de cada subtema para abrir `/regras` já pré-preenchido com a Grande Área e o subtema atual.
+- [ ] **P07 — Atalho rápido `+ Regra` em Hoje (`/`) e 6 Grandes Áreas (`/areas`) + Formato Contrastivo (*Illness Script*)**
+  - **Objetivo:** adicionar botão rápido ao lado de cada subtema para abrir `/regras` já pré-preenchido com a Grande Área e o subtema atual, sugerindo o formato contrastivo pronto para `{{lacunas}}` (`Se [achado] → [conduta/diagnóstico], e NÃO [distrator] porque [critério]`, `PMID 39434098`).
 
-- [ ] **P08 — Comparativo de Evolução por Grande Área em `/estatisticas`**
-  - **Objetivo:** permitir filtrar o gráfico de **Histórico de Evolução** para visualizar separadamente a evolução de cada uma das 6 Grandes Áreas ao longo do tempo.
+- [ ] **P08 — Comparativo de Evolução por Grande Área + Alerta "Maior Retorno por Hora" em `/estatisticas`**
+  - **Objetivo:** permitir filtrar o gráfico de **Histórico de Evolução** para visualizar separadamente cada uma das 6 Grandes Áreas ao longo do tempo e exibir um indicador enxuto de **"Maior Retorno por Hora"** apontando qual das 5 Grandes Áreas (peso igual de 20% na maioria das provas) está mais abaixo do corte-alvo e gera maior ganho marginal na nota (`PMID 41689547`).
 
 - [ ] **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`)**
   - **Objetivo:** botão em `/importar` para qualquer usuário baixar uma cópia completa das próprias respostas consolidadas e regras de bolso (`AAAA-MM-DD_meu_backup.json`).
@@ -71,10 +71,10 @@
     - **Produção / Preview (Vercel Toolbar):** desativar no painel da Vercel (*Project Settings → General → Vercel Toolbar → Off* em *Production* e *Pre-Production* + redeploy), pois a Vercel não permite desabilitar a Toolbar via `vercel.json` ou CLI.
     - **Ambiente local (`npm run dev`, opcional):** caso o botão visto localmente seja o indicador `N` do Next.js no canto inferior esquerdo, adicionar `devIndicators: false` em `next.config.ts`.
 
-- [ ] **P13 — Sincronização das sessões socráticas com `/regras` + Alerta de Reincidência no cronograma (exclusivo Admin)**
+- [ ] **P13 — Sincronização das sessões socráticas com `/regras` + Alerta de Reincidência + Dupla Confirmação com Transferência (exclusivo Admin)**
   - **Objetivo:** fechar o ciclo entre as conversas socráticas salvas e o app:
     - **Importar Regras de Bolso em lote:** ler as seções `## 4. Regra de Bolso` dos arquivos `.md` de `sessoes-socraticas/conversas/` e subir direto para `/regras` sem copiar manualmente.
-    - **Sinal de "Ponto Cego Crônico" na Agenda/FSRS:** se o mesmo subtema gerar 2 ou mais sessões socráticas (ou tiver travamento / 2 erros seguidos), agendar automaticamente uma bateria curta de confirmação em **+48h/+72h** e sinalizar em **Hoje (`/`)** *"Base teórica reincidente — revisar diretriz antes de insistir em novas questões"*.
+    - **Sinal de "Ponto Cego Crônico" + Dupla Confirmação com Transferência na Agenda/FSRS (`PMID 39250798`, `PMID 39434098`):** se o mesmo subtema gerar 2 ou mais sessões socráticas (ou tiver travamento / 2 erros seguidos), agendar automaticamente **2 confirmações espaçadas (+48h/+72h e reforço seguinte) priorizando questões inéditas da mesma subdivisão (`tema_path`)** em vez de apenas repetir os mesmos IDs, provando transferência real, e sinalizar em **Hoje (`/`)** *"Base teórica reincidente — revisar diretriz antes de insistir em novas questões"*.
 
 - [ ] **P14 — Medição de "Antes × Depois" (ROI das sessões socráticas) em `/estatisticas` (exclusivo Admin)**
   - **Objetivo:** cruzar a data de cada sessão socrática registrada com a taxa de acerto nas questões do mesmo subtema **antes vs. depois** da sessão, evidenciando objetivamente quais pontos cegos foram sanados e quais voltaram a cair.
@@ -93,6 +93,24 @@
 
 - [x] **P23 — Redesenho enxuto da Predição de Provas em `/estatisticas` (Opção 2: Card limpo + Drawer lateral)** *(Concluído em 2026-12-27 · branch `feat/p23-predicao-provas-drawer`)*
   - **Entregue:** cards da grade simplificados exibindo apenas **Banca + Tier + Nota Estimada (%) + Card compacto de Corte Médio**; ao clicar, abre **Drawer lateral direito** com troca rápida de banca em 1 clique, **Margem ±**, **Cobertura %**, **Confiança**, **"Na própria banca"**, observações do edital e lista ampliada de **Top 10 principais gargalos** ordenados por impacto na nota (`estatisticas-service.ts` + `estatisticas-dashboard.tsx`).
+
+- [ ] **P26 — Treino Intercalado de Confundíveis (`[2] Confundi` · *Interleaving* & Hipercorreção) + Refutação no Preceptor IA**
+  - **Objetivo:** gerar uma bateria opcional de **12–20 IDs embaralhados** combinando os 2–4 subtemas onde o usuário mais erra por `[2] Confundi` (discriminação diagnóstica diferencial e priorização por hipercorreção em erros de alta convicção — `PMID 31556629`, `PMID 35950522`, `PMID 27648988`), priorizando questões inéditas de transferência (`PMID 39250798`) e ajustando o prompt do **Preceptor IA** para ativar automaticamente o protocolo de **Refutação & Discriminação** (`PMID 32758215`) quando `motivoDominante === "confundi"`.
+
+- [ ] **P27 — "Revisão da Noite" (5–10 min · Consolidação do Sono) em `/regras`**
+  - **Objetivo:** adicionar filtro/atalho de 1 clique **`Revisão da noite`** que abre `/regras` já em **Modo Revisão Ativa (`P25`)** filtrando apenas as regras criadas/atualizadas hoje ou ligadas aos subtemas estudados/errados no dia (teto enxuto de ~5–8 cards para revisão rápida antes de dormir — `PMID 35749391`).
+
+- [ ] **P28 — Prévia do Dia Seguinte (`Ver amanhã ▾`) + Destaque do "Sapo do Dia" em Hoje (`/`)**
+  - **Objetivo:** exibir um acordeão discreto no rodapé de **Hoje (`/`)** com o Dia 1 da `montarProjecao28DiasDeBase` (ritual noturno de planejamento para eliminar fadiga decisória ao acordar) e destacar/ordenar no topo o bloco de maior carga cognitiva para execução no horário de pico.
+
+- [ ] **P29 — Indicador de Calibração / Falso Domínio em `/estatisticas`**
+  - **Objetivo:** adicionar na radiografia de erros já existente em `/estatisticas` um alerta objetivo de **Falso Domínio** destacando temas com acerto bruto alto (`≥ 75%`), porém alta taxa de `[5] Chute` ou `[2] Confundi`, combatendo ilusão de competência (`PMID 38406231`, `PMID 32758215`).
+
+- [ ] **P30 — Ritmo de Prova (*Pacing* `min/questão`) nos Simulados e Diagnóstico de Estratégia de Prova**
+  - **Objetivo:** calcular automaticamente `min/questão` no histórico de Simulados (`P03`) em `/estatisticas` comparado ao ritmo exigido pelas Provas-Alvo (`~2,5–3,0 min/q`), cruzando com erros de execução (`[3] Interpretação` + `[4] Atenção`) para diagnosticar pressa excessiva vs. risco de estourar o tempo (`PMID 42106816`).
+
+- [ ] **P31 — *Mirror Step* (Espelho Cognitivo), Hipótese Independente 1º e Regra Contrastiva no Preceptor IA (exclusivo Admin)**
+  - **Objetivo:** evoluir o protocolo do Preceptor IA (`P19` em `src/lib/gemini-socratico.ts` e `preceptor-socratico-drawer.tsx`) contra viés de automação (`PMID 43236066`, `PMID 42984493`): (1) exigir 1ª hipótese independente antes de liberar referências/síntese no modo Vinheta; (2) registrar em 1 linha no resumo `.md` o **`Viés/Gatilho do Erro`** (*Mirror Step*); e (3) gerar a **Regra de Bolso** automaticamente no formato contrastivo pronto para `{{lacunas}}` (`Se X → Y, e NÃO Z porque...`, `PMID 39434098`).
 
 ---
 
