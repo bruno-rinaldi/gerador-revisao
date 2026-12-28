@@ -7,6 +7,13 @@ import {
   salvarNotaCorteCustomAction,
 } from "@/app/(workspace)/estatisticas/actions";
 import type { ArvoreAreaNode } from "@/lib/areas";
+import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import {
+  calcularRetornoPorHoraAreas,
+  extrairSimuladosPorArea,
+  type PontoSimuladoArea,
+  type SerieEvolucaoArea,
+} from "@/lib/evolucao-areas";
 import {
   filtrarIdsErrosCopiaveis,
   listarDiasComErros,
@@ -44,6 +51,15 @@ const GA_HEX: Record<string, string> = {
   Pediatria: "#1e8e3e",
   "Medicina Preventiva": "#e37400",
   Outros: "#7627bb",
+};
+
+const GA_SHORT: Record<GrandeAreaCanon, string> = {
+  "Clínica Médica": "Clínica Médica",
+  Cirurgia: "Cirurgia",
+  "Ginecologia e Obstetrícia": "GO",
+  Pediatria: "Pediatria",
+  "Medicina Preventiva": "Preventiva",
+  Outros: "Outros",
 };
 
 function barColor(pct: number): string {
@@ -90,7 +106,10 @@ export function EstatisticasDashboard({
   const [quadGroup, setQuadGroup] = useState<"areas" | "temas">("areas");
   const [hoveredIdx, setHoveredIdx] = useState<number>(-1);
 
-  // Bloco 3: Snapshots
+  // Bloco 3: Snapshots + filtro por Grande Área (P08)
+  const [evolucaoAreaFiltro, setEvolucaoAreaFiltro] = useState<
+    "Geral" | GrandeAreaCanon
+  >("Geral");
   const [snapMsg, setSnapMsg] = useState<{
     ok: boolean;
     text: string;
@@ -116,6 +135,60 @@ export function EstatisticasDashboard({
     text: string;
   } | null>(null);
   const [cortePending, startCorteTransition] = useTransition();
+
+  // Corte médio de 1ª fase das provas-alvo para referência de ROI no Bloco 3 (P08)
+  const corteReferenciaPct = useMemo(() => {
+    const cortes = data.predicoesProvas
+      .map((p) =>
+        obterNotaCorteComCustom(
+          p.instituicao,
+          especialidadeAlvo,
+          notasCorteCustom,
+        )?.cortePrimeiraFasePct,
+      )
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+    if (cortes.length === 0) return 75;
+    return Number(
+      (cortes.reduce((acc, v) => acc + v, 0) / cortes.length).toFixed(1),
+    );
+  }, [data.predicoesProvas, especialidadeAlvo, notasCorteCustom]);
+
+  const retornoPorHora = useMemo(
+    () =>
+      calcularRetornoPorHoraAreas({
+        areas: data.pontosQuadranteAreas.map((p) => ({
+          grandeArea: p.grandeArea,
+          acertos: p.acertos,
+          total: p.total,
+        })),
+        corteReferenciaPct,
+      }),
+    [data.pontosQuadranteAreas, corteReferenciaPct],
+  );
+
+  const serieAreaAtiva =
+    evolucaoAreaFiltro !== "Geral"
+      ? (data.evolucaoPorArea?.[evolucaoAreaFiltro] ?? null)
+      : null;
+
+  const simuladosAreaAtiva = useMemo(
+    () =>
+      evolucaoAreaFiltro !== "Geral"
+        ? extrairSimuladosPorArea(data.simulados, evolucaoAreaFiltro)
+        : [],
+    [data.simulados, evolucaoAreaFiltro],
+  );
+
+  const chipsEvolucaoAreas = useMemo(() => {
+    const base: Array<"Geral" | GrandeAreaCanon> = [
+      "Geral",
+      ...retornoPorHora.ranking.map((r) => r.grandeArea),
+    ];
+    if (data.evolucaoPorArea?.["Outros"]) {
+      base.push("Outros");
+    }
+    return base;
+  }, [retornoPorHora.ranking, data.evolucaoPorArea]);
 
   useEffect(() => {
     setNotasCorteCustom(data.notasCorteCustom ?? {});
@@ -746,16 +819,20 @@ export function EstatisticasDashboard({
         </div>
       </section>
 
-      {/* BLOCO 3: Histórico de Evolução (Acerto Geral × Nota Média Q1 × Simulados) */}
+      {/* BLOCO 3: Histórico de Evolução (Geral × por Grande Área + Maior Retorno por Hora — P08) */}
       <section className="rounded-2xl border border-[#dadce0] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-medium text-[#202124]">
-              Histórico de Evolução (Acerto Geral × Nota Média Q1 × Simulados)
+              Histórico de Evolução (Geral × Grandes Áreas × Simulados)
             </h2>
             <p className="mt-0.5 text-xs text-[#5f6368]">
-              Snapshot salvo automaticamente a cada importação/processamento de
-              questões, manualmente ou ao registrar simulados/provas em papel.
+              Compare sua curva geral ou filtre por Grande Área sobre suas
+              respostas reais e simulados (corte ref. 1ª fase:{" "}
+              <strong className="text-[#202124] tabular-nums">
+                {corteReferenciaPct.toFixed(1)}%
+              </strong>
+              ).
             </p>
           </div>
 
@@ -775,6 +852,111 @@ export function EstatisticasDashboard({
           </div>
         </div>
 
+        {/* Alerta "Maior Retorno por Hora" entre as 5 Grandes Áreas (P08 · PMID 41689547) */}
+        {retornoPorHora.destaque && (
+          <div className="mt-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fdd663] bg-[#fef7e0] px-3.5 py-2.5 text-xs text-[#5c3400]">
+              <div>
+                <strong className="text-[#202124]">
+                  ⚡ Maior retorno por hora:{" "}
+                  {retornoPorHora.destaque.grandeArea} (
+                  {retornoPorHora.destaque.acertoPct.toFixed(1)}% ·{" "}
+                  {retornoPorHora.destaque.deltaCortePp >= 0 ? "+" : ""}
+                  {retornoPorHora.destaque.deltaCortePp.toFixed(1)} pp do corte)
+                </strong>{" "}
+                — nas provas de Acesso Direto as 5 Grandes Áreas valem ~20%
+                cada; elevar esta área gera o maior ganho marginal na nota.
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setEvolucaoAreaFiltro(retornoPorHora.destaque!.grandeArea)
+                }
+                className="shrink-0 rounded-lg border border-[#fdd663] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#b06000] transition hover:bg-[#fff8e1]"
+              >
+                Ver curva →
+              </button>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-5">
+              {retornoPorHora.ranking.map((item, idx) => {
+                const selected = evolucaoAreaFiltro === item.grandeArea;
+                const isTop = idx === 0 && item.total > 0;
+                return (
+                  <button
+                    key={item.grandeArea}
+                    type="button"
+                    onClick={() => setEvolucaoAreaFiltro(item.grandeArea)}
+                    className={`rounded-xl border p-2.5 text-left transition ${
+                      selected
+                        ? "border-[#1a73e8] bg-[#e8f0fe]/40 ring-1 ring-[#1a73e8]/30"
+                        : isTop
+                          ? "border-[#fdd663] bg-[#fffdf5] hover:border-[#1a73e8]"
+                          : "border-[#dadce0] bg-white hover:border-[#1a73e8]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase text-[#5f6368]">
+                      <span className="truncate">
+                        {GA_SHORT[item.grandeArea]}
+                      </span>
+                      {isTop && (
+                        <span className="shrink-0 text-[#b06000]">#1 ROI</span>
+                      )}
+                    </div>
+                    <p
+                      className={`mt-1 text-base font-bold tabular-nums ${
+                        item.total === 0
+                          ? "text-[#5f6368]"
+                          : item.acertoPct >= corteReferenciaPct
+                            ? "text-[#137333]"
+                            : item.acertoPct >= 65
+                              ? "text-[#b06000]"
+                              : "text-[#c5221f]"
+                      }`}
+                    >
+                      {item.total > 0 ? `${item.acertoPct.toFixed(1)}%` : "—"}
+                    </p>
+                    <p className="text-[10px] text-[#5f6368] tabular-nums">
+                      {item.total > 0
+                        ? `${item.deltaCortePp >= 0 ? "+" : ""}${item.deltaCortePp.toFixed(1)} pp · ${item.total}q`
+                        : "Sem questões"}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Chips de filtro da curva de evolução */}
+        {data.totalRespostas > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {chipsEvolucaoAreas.map((opt) => {
+              const active = evolucaoAreaFiltro === opt;
+              const dotColor =
+                opt === "Geral" ? "#1a73e8" : (GA_HEX[opt] ?? "#1a73e8");
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setEvolucaoAreaFiltro(opt)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                    active
+                      ? "bg-[#e8f0fe] text-[#174ea6] font-semibold"
+                      : "border border-[#dadce0] bg-white text-[#5f6368] hover:bg-[#f1f3f4]"
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: dotColor }}
+                  />
+                  {opt === "Geral" ? "Geral (Todas)" : GA_SHORT[opt]}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {snapMsg && (
           <div
             className={`mt-3 rounded-xl border p-3 text-xs font-medium ${
@@ -787,35 +969,130 @@ export function EstatisticasDashboard({
           </div>
         )}
 
-        {data.evolucaoSnapshots.length === 0 && data.simulados.length === 0 ? (
+        {evolucaoAreaFiltro === "Geral" ? (
+          data.evolucaoSnapshots.length === 0 && data.simulados.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-[#dadce0] bg-[#f8f9fa] p-8 text-center text-sm text-[#5f6368]">
+              Importe questões, clique em{" "}
+              <strong>Registrar Snapshot Hoje</strong> ou use{" "}
+              <strong>+ Registrar Simulado</strong> para iniciar sua curva de
+              evolução.
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 overflow-x-auto rounded-xl border border-[#dadce0] bg-white p-3">
+                <EvolucaoSvg
+                  snapshots={data.evolucaoSnapshots}
+                  simulados={data.simulados}
+                  corteReferenciaPct={corteReferenciaPct}
+                />
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-5 text-xs text-[#5f6368]">
+                <span>
+                  <strong className="text-[#1a73e8]">━━●━━</strong> Acerto Geral
+                  (%)
+                </span>
+                <span>
+                  <strong className="text-[#137333]">━━●━━</strong> Nota Média
+                  Q1 (%)
+                </span>
+                <span>
+                  <strong className="text-[#7627bb]">◆</strong> Simulado / Prova
+                  na Íntegra (%)
+                </span>
+                <span>
+                  <strong className="text-[#174ea6]">- - -</strong> Corte médio
+                  1ª fase ({corteReferenciaPct.toFixed(1)}%)
+                </span>
+              </div>
+              <SimuladosHistoricoList simulados={data.simulados} />
+            </>
+          )
+        ) : !serieAreaAtiva && simuladosAreaAtiva.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-[#dadce0] bg-[#f8f9fa] p-8 text-center text-sm text-[#5f6368]">
-            Importe questões, clique em <strong>Registrar Snapshot Hoje</strong>{" "}
-            ou use <strong>+ Registrar Simulado</strong> para iniciar sua curva
-            de evolução.
+            Nenhuma questão consolidada em{" "}
+            <strong>{evolucaoAreaFiltro}</strong> ainda. Resolva questões desta
+            área para visualizar sua curva semanal.
           </div>
         ) : (
           <>
-            <div className="mt-4 overflow-x-auto rounded-xl border border-[#dadce0] bg-white p-3">
-              <EvolucaoSvg
-                snapshots={data.evolucaoSnapshots}
-                simulados={data.simulados}
+            {serieAreaAtiva && (
+              <div className="mt-3 flex flex-wrap gap-4 rounded-xl border border-[#dadce0] bg-[#f8f9fa] px-3.5 py-2 text-xs text-[#5f6368] tabular-nums">
+                <span>
+                  Área:{" "}
+                  <strong style={{ color: GA_HEX[evolucaoAreaFiltro] }}>
+                    {evolucaoAreaFiltro}
+                  </strong>
+                </span>
+                <span>
+                  Acerto acumulado:{" "}
+                  <strong className="text-[#202124]">
+                    {serieAreaAtiva.acertoAtualPct.toFixed(1)}%
+                  </strong>{" "}
+                  ({serieAreaAtiva.totalQuestoes}q)
+                </span>
+                <span>
+                  Tendência no período:{" "}
+                  <strong
+                    className={
+                      serieAreaAtiva.tendenciaPp >= 0
+                        ? "text-[#137333]"
+                        : "text-[#c5221f]"
+                    }
+                  >
+                    {serieAreaAtiva.tendenciaPp >= 0 ? "+" : ""}
+                    {serieAreaAtiva.tendenciaPp.toFixed(1)} pp
+                  </strong>
+                </span>
+                <span>
+                  Frente ao corte ({corteReferenciaPct.toFixed(1)}%):{" "}
+                  <strong className="text-[#202124]">
+                    {serieAreaAtiva.acertoAtualPct - corteReferenciaPct >= 0
+                      ? "+"
+                      : ""}
+                    {(
+                      serieAreaAtiva.acertoAtualPct - corteReferenciaPct
+                    ).toFixed(1)}{" "}
+                    pp
+                  </strong>
+                </span>
+              </div>
+            )}
+
+            <div className="mt-3 overflow-x-auto rounded-xl border border-[#dadce0] bg-white p-3">
+              <EvolucaoAreaSvg
+                area={evolucaoAreaFiltro}
+                serie={serieAreaAtiva}
+                simuladosArea={simuladosAreaAtiva}
+                corteReferenciaPct={corteReferenciaPct}
               />
             </div>
+
             <div className="mt-2.5 flex flex-wrap gap-5 text-xs text-[#5f6368]">
               <span>
-                <strong className="text-[#1a73e8]">━━●━━</strong> Acerto Geral
-                (%)
+                <strong style={{ color: GA_HEX[evolucaoAreaFiltro] }}>
+                  ━━●━━
+                </strong>{" "}
+                Acerto Acumulado — {evolucaoAreaFiltro} (%)
               </span>
               <span>
-                <strong className="text-[#137333]">━━●━━</strong> Nota Média Q1
-                (%)
+                <strong
+                  style={{ color: GA_HEX[evolucaoAreaFiltro], opacity: 0.65 }}
+                >
+                  - - -
+                </strong>{" "}
+                Acerto da Semana (%)
               </span>
+              {simuladosAreaAtiva.length > 0 && (
+                <span>
+                  <strong className="text-[#7627bb]">◆</strong> Simulado nesta
+                  área (%)
+                </span>
+              )}
               <span>
-                <strong className="text-[#7627bb]">◆</strong> Simulado / Prova
-                na Íntegra (%)
+                <strong className="text-[#174ea6]">- - -</strong> Corte médio 1ª
+                fase ({corteReferenciaPct.toFixed(1)}%)
               </span>
             </div>
-            <SimuladosHistoricoList simulados={data.simulados} />
           </>
         )}
       </section>
@@ -1797,9 +2074,11 @@ function QuadrantesSvg({
 function EvolucaoSvg({
   snapshots,
   simulados,
+  corteReferenciaPct = 75,
 }: {
   snapshots: AnaliseDesempenhoData["evolucaoSnapshots"];
   simulados: AnaliseDesempenhoData["simulados"];
+  corteReferenciaPct?: number;
 }) {
   const W = 900;
   const H = 250;
@@ -1859,7 +2138,7 @@ function EvolucaoSvg({
       role="img"
       aria-label="Histórico de Evolução"
     >
-      {[0, 25, 50, 65, 75, 100].map((v) => (
+      {[0, 25, 50, 65, 100].map((v) => (
         <g key={`ev-${v}`}>
           <line
             x1={padL}
@@ -1881,6 +2160,27 @@ function EvolucaoSvg({
           </text>
         </g>
       ))}
+      <g>
+        <line
+          x1={padL}
+          y1={yOf(corteReferenciaPct)}
+          x2={padL + plotW}
+          y2={yOf(corteReferenciaPct)}
+          stroke="#174ea6"
+          strokeWidth={1.3}
+          strokeDasharray="4 4"
+        />
+        <text
+          x={padL - 8}
+          y={yOf(corteReferenciaPct) + 4}
+          textAnchor="end"
+          fontSize="10"
+          fontWeight="600"
+          fill="#174ea6"
+        >
+          {Math.round(corteReferenciaPct)}%
+        </text>
+      </g>
 
       {snapshots.length > 1 && (
         <polyline
@@ -2002,6 +2302,191 @@ function EvolucaoSvg({
           </text>
         </g>
       ))}
+    </svg>
+  );
+}
+
+function EvolucaoAreaSvg({
+  area,
+  serie,
+  simuladosArea,
+  corteReferenciaPct,
+}: {
+  area: GrandeAreaCanon;
+  serie: SerieEvolucaoArea | null;
+  simuladosArea: PontoSimuladoArea[];
+  corteReferenciaPct: number;
+}) {
+  const W = 900;
+  const H = 250;
+  const padL = 50;
+  const padR = 28;
+  const padT = 22;
+  const padB = 36;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const color = GA_HEX[area] ?? "#1a73e8";
+
+  const pontos = serie?.pontos ?? [];
+  const datasUnicas = [
+    ...new Set([
+      ...pontos.map((p) => p.dataSemana),
+      ...simuladosArea.map((s) => s.data_realizacao),
+    ]),
+  ].sort();
+
+  const indexPorData = new Map(datasUnicas.map((d, i) => [d, i]));
+  const xOfDate = (dateIso: string) => {
+    const idx = indexPorData.get(dateIso) ?? 0;
+    return (
+      padL +
+      (datasUnicas.length <= 1
+        ? plotW / 2
+        : (idx / (datasUnicas.length - 1)) * plotW)
+    );
+  };
+  const yOf = (v: number) => padT + plotH - (v / 100) * plotH;
+
+  const ptsAcum = pontos
+    .map((p) => `${xOfDate(p.dataSemana)},${yOf(p.acertoAcumuladoPct)}`)
+    .join(" ");
+  const ptsSemana = pontos
+    .map((p) => `${xOfDate(p.dataSemana)},${yOf(p.acertoSemanaPct)}`)
+    .join(" ");
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="h-auto w-full min-w-[520px]"
+      role="img"
+      aria-label={`Evolução em ${area}`}
+    >
+      {[0, 25, 50, 65, 100].map((v) => (
+        <g key={`ea-${v}`}>
+          <line
+            x1={padL}
+            y1={yOf(v)}
+            x2={padL + plotW}
+            y2={yOf(v)}
+            stroke={v === 65 ? "#f9ab00" : "#e8eaed"}
+            strokeWidth={v === 65 ? 1.4 : 1}
+            strokeDasharray={v === 65 ? "4 4" : undefined}
+          />
+          <text
+            x={padL - 8}
+            y={yOf(v) + 4}
+            textAnchor="end"
+            fontSize="10.5"
+            fill={v === 65 ? "#b06000" : "#5f6368"}
+          >
+            {v}%
+          </text>
+        </g>
+      ))}
+
+      <g>
+        <line
+          x1={padL}
+          y1={yOf(corteReferenciaPct)}
+          x2={padL + plotW}
+          y2={yOf(corteReferenciaPct)}
+          stroke="#174ea6"
+          strokeWidth={1.3}
+          strokeDasharray="4 4"
+        />
+        <text
+          x={padL - 8}
+          y={yOf(corteReferenciaPct) + 4}
+          textAnchor="end"
+          fontSize="10"
+          fontWeight="600"
+          fill="#174ea6"
+        >
+          {Math.round(corteReferenciaPct)}%
+        </text>
+      </g>
+
+      {pontos.length > 1 && (
+        <polyline
+          fill="none"
+          stroke={color}
+          strokeOpacity="0.45"
+          strokeWidth="2"
+          strokeDasharray="5 4"
+          points={ptsSemana}
+        />
+      )}
+
+      {pontos.length > 1 && (
+        <polyline
+          fill="none"
+          stroke={color}
+          strokeWidth="2.8"
+          points={ptsAcum}
+        />
+      )}
+
+      {datasUnicas.map((dt) => (
+        <text
+          key={`ea-dt-${dt}`}
+          x={xOfDate(dt)}
+          y={H - 12}
+          textAnchor="middle"
+          fontSize="10"
+          fill="#5f6368"
+        >
+          {`${dt.slice(8, 10)}/${dt.slice(5, 7)}`}
+        </text>
+      ))}
+
+      {pontos.map((p) => {
+        const x = xOfDate(p.dataSemana);
+        const y = yOf(p.acertoAcumuladoPct);
+        return (
+          <g key={`ea-pt-${p.dataSemana}`}>
+            <circle cx={x} cy={y} r="4.8" fill={color} stroke="#fff" strokeWidth="2">
+              <title>{`Semana ${p.dataSemana} — Acumulado: ${p.acertoAcumuladoPct.toFixed(1)}% (${p.questoesAcumuladas}q) · Semana: ${p.acertoSemanaPct.toFixed(1)}% (${p.questoesSemana}q)`}</title>
+            </circle>
+            <text
+              x={x}
+              y={y - 9}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="700"
+              fill={color}
+            >
+              {p.acertoAcumuladoPct.toFixed(1)}%
+            </text>
+          </g>
+        );
+      })}
+
+      {simuladosArea.map((s) => {
+        const x = xOfDate(s.data_realizacao);
+        const y = yOf(s.nota_pct);
+        return (
+          <g key={`ea-sim-${s.id}`}>
+            <polygon
+              points={`${x},${y - 6.5} ${x + 6.5},${y} ${x},${y + 6.5} ${x - 6.5},${y}`}
+              fill="#7627bb"
+              stroke="#fff"
+              strokeWidth="1.8"
+            >
+              <title>{`${s.data_realizacao} — Simulado ${s.banca}${s.ano ? ` ${s.ano}` : ""} (${area}): ${s.nota_pct.toFixed(1)}% (${s.acertos}/${s.total})`}</title>
+            </polygon>
+            <text
+              x={x}
+              y={y + 16}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="700"
+              fill="#7627bb"
+            >
+              {s.nota_pct.toFixed(1)}%
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }
