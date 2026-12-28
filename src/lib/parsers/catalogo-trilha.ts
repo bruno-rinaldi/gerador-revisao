@@ -1,5 +1,6 @@
 import { normalizarGrandeArea } from "@/lib/areas";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
+import { getHojeIso } from "@/lib/date-br";
 
 export interface CatalogoItemSpec009 {
   codigo: string;
@@ -396,7 +397,7 @@ export function exportarCatalogoJson(
     {
       schema_version: "1.0",
       catalogo_nome: meta?.nome ?? "Cronograma Oficial",
-      catalogo_versao: meta?.versao ?? new Date().toISOString().slice(0, 10),
+      catalogo_versao: meta?.versao ?? getHojeIso(),
       items,
     },
     null,

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getHojeIso } from "@/lib/date-br";
 import type { UserRole } from "@/lib/auth-rules";
 
 export const BACKUP_SCHEMA_VERSION = "1.0" as const;
@@ -148,7 +149,7 @@ export function gerarNomeArquivoBackup(params: {
 }): string {
   const data = /^\d{4}-\d{2}-\d{2}$/.test(params.dataIso)
     ? params.dataIso
-    : new Date().toISOString().slice(0, 10);
+    : getHojeIso();
   const sufixoEscopo =
     params.scope === "compartilhado" ? "_compartilhado" : "";
   const ext = params.gzip ? ".json.gz" : ".json";

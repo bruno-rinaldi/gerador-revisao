@@ -1,4 +1,5 @@
 import type { UserRole } from "@/lib/auth-rules";
+import { getHojeIso } from "@/lib/date-br";
 import {
   splitTopicPath,
   type MotivoResposta,
@@ -150,7 +151,7 @@ export function gerarArquivoPromptSocratico(params: {
 }): { fileName: string; content: string } {
   const dataLimpa = /^\d{4}-\d{2}-\d{2}$/.test(params.dataIso)
     ? params.dataIso
-    : new Date().toISOString().slice(0, 10);
+    : getHojeIso();
   const slugLimpo = sanitizarSlugArquivo(params.subtemaSlug || params.subtemaNome);
   const fileName = `${dataLimpa}_prompt_${slugLimpo}.md`;
 

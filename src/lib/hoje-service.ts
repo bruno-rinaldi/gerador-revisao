@@ -1,4 +1,5 @@
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getHojeIso } from "@/lib/date-br";
 import {
   avaliarPrioridadeSubtema,
   calcularDesempenhoEfetivo,
@@ -135,12 +136,7 @@ export interface ResumoPainelHoje {
 
 const WEEKDAY_KEYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
 
-export function getHojeIso(now = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+export { getHojeIso };
 
 export function diffDaysIso(fromIso: string, toIso: string): number {
   const a = Date.parse(`${fromIso}T00:00:00Z`);

@@ -7,6 +7,7 @@ import {
   excluirSimuladoAction,
 } from "@/app/(workspace)/estatisticas/actions";
 import { GRANDES_AREAS } from "@/lib/areas";
+import { getHojeIso } from "@/lib/date-br";
 import {
   calcularNotaSimuladoPct,
   type AcertoAreaSimulado,
@@ -16,14 +17,6 @@ import {
 interface SimuladosSectionProps {
   simulados: SimuladoUsuarioItem[];
   bancasSugeridas: string[];
-}
-
-function getHojeIsoClient(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }
 
 function formatDateBr(iso: string): string {
@@ -43,7 +36,7 @@ export function SimuladosModalButton({
   const [isPending, startTransition] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
 
-  const [dataRealizacao, setDataRealizacao] = useState(getHojeIsoClient);
+  const [dataRealizacao, setDataRealizacao] = useState(() => getHojeIso());
   const [banca, setBanca] = useState(bancasSugeridas[0] ?? "ENARE");
   const [ano, setAno] = useState("2025");
   const [titulo, setTitulo] = useState("");
@@ -71,7 +64,7 @@ export function SimuladosModalButton({
       : null;
 
   function resetForm() {
-    setDataRealizacao(getHojeIsoClient());
+    setDataRealizacao(getHojeIso());
     setTitulo("");
     setTotalAcertos("");
     setObservacoes("");

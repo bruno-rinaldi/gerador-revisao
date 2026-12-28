@@ -7,6 +7,7 @@ import {
   podeGerarBackupAdmin,
 } from "@/lib/admin-backup";
 import { gerarSnapshotBackupAdmin } from "@/lib/admin-backup-service";
+import { getHojeIso } from "@/lib/date-br";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
 
     const jsonBuffer = Buffer.from(JSON.stringify(snapshot), "utf8");
     const gzipBuffer = gzipSync(jsonBuffer, { level: 6 });
-    const dataIso = snapshot.exported_at.slice(0, 10);
+    const dataIso = getHojeIso(new Date(snapshot.exported_at));
     const fileName = gerarNomeArquivoBackup({ dataIso, scope, gzip: true });
 
     const totalRegistros = Object.values(snapshot.counts).reduce(
