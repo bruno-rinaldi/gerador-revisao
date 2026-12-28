@@ -4,6 +4,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P11 + P12 — Identidade Visual (Favicon, Thumbnails OG + E-mail) e Remoção do Botão Vercel / Indicador Next.js:**
+  - `src/app/icon.svg`, `src/app/apple-icon.tsx`, `src/app/opengraph-image.tsx`, `src/app/twitter-image.tsx`, `src/app/layout.tsx` e `src/middleware.ts`: favicon vetorial, ícone mobile 180×180 e thumbnail genérico Open Graph / Twitter Card 1200×630 acessíveis sem bloqueio de autenticação.
+  - `public/email-thumbnail.png`, `supabase/templates/invite.html` e `supabase/templates/recovery.html`: thumbnail específico para envio de e-mail (1200×360 Retina) e templates responsivos compatíveis com Gmail/Outlook.
+  - `next.config.ts` (`devIndicators: false`) + Vercel Toolbar desativada no projeto (`enablePreviewFeedback: false`, `enableProductionFeedback: false`). Coberto por `tests/unit/p11-p12-metadata.test.ts`.
 - **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`) em `/importar`:**
   - `src/lib/user-backup.ts`: geração do backup completo pessoal (`AAAA-MM-DD_meu_backup.json` com checksum `SHA-256` e sanitização de tokens) e planilhas CSV UTF-8 BOM (`AAAA-MM-DD_minhas_respostas.csv` e `AAAA-MM-DD_minhas_regras_bolso.csv`, com escape seguro contra formula injection), coberto por TDD em `tests/unit/p09-user-backup.test.ts`.
   - `GET /api/meu-backup` (`src/app/api/meu-backup/route.ts`) e `src/components/user-backup-card.tsx` integrado em `/importar` (isolado por RLS individual `auth.uid() = user_id` e paginado acima de 1.000 linhas).

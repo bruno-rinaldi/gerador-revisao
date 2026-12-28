@@ -63,13 +63,11 @@
 - [x] **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`)** *(Concluído em 2026-12-28 · branch `feat/p09-backup-pessoal-usuario`)*
   - **Entregue:** núcleo puro `src/lib/user-backup.ts` (`AAAA-MM-DD_meu_backup.json` com checksum SHA-256 e sanitização de tokens, `AAAA-MM-DD_minhas_respostas.csv` e `AAAA-MM-DD_minhas_regras_bolso.csv` em UTF-8 BOM com mitigação contra formula injection), rota server-only `GET /api/meu-backup` (RLS individual `auth.uid() = user_id` + paginação `fetchAllSupabaseRows`), card `src/components/user-backup-card.tsx` em `/importar` (logo acima de Resetar Meu Histórico) e suíte TDD `tests/unit/p09-user-backup.test.ts` (4 testes).
 
-- [ ] **P11 — Inclusão de Favicon e Thumbnail (Open Graph) do projeto, thumbnail generico para todas as paginas e um thumbnail especifico para o envio de email**
-  - **Objetivo:** criar e configurar `favicon` (ícone da aba do navegador + `apple-icon` para atalho no celular) e imagem de `thumbnail` (*Open Graph* / Twitter Card em `src/app/` e `metadata` de `src/app/layout.tsx`) com a identidade visual do **Gerador de Revisão**.
+- [x] **P11 — Inclusão de Favicon e Thumbnail (Open Graph) do projeto, thumbnail generico para todas as paginas e um thumbnail especifico para o envio de email** *(Concluído em 2026-12-28 · branch `feat/p11-p12-favicon-thumbnails-vercel`)*
+  - **Entregue:** `src/app/icon.svg` (favicon vetorial), `src/app/apple-icon.tsx` (180×180 PNG), `src/app/opengraph-image.tsx` e `src/app/twitter-image.tsx` (1200×630 PNG genérico para todas as páginas com `metadataBase`/`openGraph`/`twitter` em `src/app/layout.tsx` e liberação no `src/middleware.ts`), `public/email-thumbnail.png` (1200×360 Retina específico de e-mail) e templates HTML responsivos em `supabase/templates/invite.html` e `recovery.html`. Coberto por TDD em `tests/unit/p11-p12-metadata.test.ts`.
 
-- [ ] **P12 — Retirar botão de opções da Vercel da tela do usuário**
-  - **Objetivo:** remover o botão/barra flutuante da plataforma da tela do usuário final:
-    - **Produção / Preview (Vercel Toolbar):** desativar no painel da Vercel (*Project Settings → General → Vercel Toolbar → Off* em *Production* e *Pre-Production* + redeploy), pois a Vercel não permite desabilitar a Toolbar via `vercel.json` ou CLI.
-    - **Ambiente local (`npm run dev`, opcional):** caso o botão visto localmente seja o indicador `N` do Next.js no canto inferior esquerdo, adicionar `devIndicators: false` em `next.config.ts`.
+- [x] **P12 — Retirar botão de opções da Vercel da tela do usuário** *(Concluído em 2026-12-28 · branch `feat/p11-p12-favicon-thumbnails-vercel`)*
+  - **Entregue:** `devIndicators: false` em `next.config.ts` (remove o indicador `N` em ambiente local) e **Vercel Toolbar desativada via API da Vercel** no projeto `acme-f552/gerador-revisao` (`enablePreviewFeedback: false`, `enableProductionFeedback: false`, `live: false`). Coberto por `tests/unit/p11-p12-metadata.test.ts`.
 
 - [ ] **P13 — Sincronização das sessões socráticas com `/regras` + Alerta de Reincidência + Dupla Confirmação com Transferência (exclusivo Admin)**
   - **Objetivo:** fechar o ciclo entre as conversas socráticas salvas e o app:
