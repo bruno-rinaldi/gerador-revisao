@@ -38,6 +38,9 @@
 - [ ] **P05 — Notas de corte editáveis por banca**
   - **Objetivo:** permitir ajustar manualmente o **Corte alvo (%)** (1ª fase e nota final) de cada banca em `/agenda` ou `/estatisticas` para refletir novos editais ou hospitais específicos do PSU-MG / ENARE.
 
+- [ ] **P19 — Preceptor Socrático nativo no App via API do Gemini (exclusivo Admin)**
+  - **Objetivo:** integrar a API do Gemini (`GEMINI_API_KEY` 100% server-only em `.env.local` / Vercel Env Vars, com *streaming* para respeitar o timeout da Vercel) em uma gaveta/modal nos cards de **Hoje (`/`)** e **6 Grandes Áreas (`/areas`)**, já carregada com o caminho completo até o último nível, IDs de erros e motivo dominante (`[1]`/`[2]`). Usar *Google Search Grounding* em fontes médicas oficiais (MS/SUS, sociedades brasileiras, PubMed), salvar a **Regra de Bolso** direto em `/regras` com 1 clique e persistir o resumo da sessão no Supabase para alimentar automaticamente **`P13`** (reincidência / `+48h/+72h`) e **`P14`** (ROI Antes × Depois).
+
 ---
 
 ## 2. Prioridade Média — Qualidade de Vida e Produtividade
@@ -72,7 +75,16 @@
 
 - [x] **P15 — Ajustar Fila Prioritária em Hoje** *(Concluído em 2026-12-27 · branch `feat/p15-hoje-projecao-agenda`)*
   - **Entregue:** `montarResumoHoje` (`src/lib/hoje-service.ts`) passou a derivar `filaHoje` diretamente do Dia 0 de `montarProjecao28DiasDeBase` (`src/lib/agenda-projection.ts`), garantindo paridade 100% entre **Hoje (`/`)** e a **Projeção Adaptativa em Agenda (`/agenda`)** (revisões marcadas para o dia, estudos novos, dias de folga e Simulados de Domingo/Dia 1 com conclusão suportada).
-  
+
+- [ ] **P20 — Classificação assistida por Gemini Flash para novas provas PDF/CSV (`pdf-extractor/`)**
+  - **Objetivo:** adicionar etapa opcional no `pdf-extractor/classificar_provas.py` usando Gemini Flash (*Structured Output JSON*, `GEMINI_API_KEY` local) apenas como fallback para questões de baixa confiança heurística frente aos 199 subtemas do catálogo `SPEC-009`, elevando a precisão na importação de provas novas (2026/2027).
+
+- [ ] **P21 — Diagnóstico Semanal Inteligente ("Tutor de Domingo") em `/estatisticas` via Gemini (exclusivo Admin / cota controlada)**
+  - **Objetivo:** botão sob demanda após o simulado de domingo que envia apenas métricas agregadas da semana (top temas errados, proporção `[1]..[5]`, simulados e gargalos das bancas-alvo) à API do Gemini (server-only) para gerar um plano tático de 1 página com os 3 ajustes de maior ganho de pontos.
+
+- [ ] **P22 — Entrada em linguagem natural no Assistente de Rotina (`P18`) via Gemini Flash**
+  - **Objetivo:** permitir que o usuário descreva sua rotina em texto livre (internato, plantões, trabalho, bancas-alvo) e o Gemini Flash converta em JSON estruturado da `Agenda Fixa`, blocos e metas para revisão e salvamento com 1 clique em `/agenda` (server-only, com controle de cota).
+
 ---
 
 ## 3. Prioridade Baixa — Infraestrutura Opcional
