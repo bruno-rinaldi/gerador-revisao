@@ -38,9 +38,10 @@
    - Para cada pendência, crie uma **branch dedicada** a partir da `main` (ex.: `feat/p01-backup-admin`, `fix/...`, `docs/...`), implemente, valide e abra um **Pull Request (PR)** no GitHub para revisão e merge na `main`.
    - Ao concluir um item, marque `[x]` com data e hash do commit/PR em `docs/PENDENCIAS.md`.
 3. Siga **Spec-Driven Development** (skill `spec-driven-dev`): toda funcionalidade precisa ser apresentada, discutida e aprovada na spec/plano breve antes de virar código.
-4. Siga **TDD** (skill `tdd-workflow`): escreva o teste primeiro (Red → Green → Refactor) para regras de negócio, parsers e contratos.
-5. Implemente em passos pequenos e verificáveis, validando com testes, `typecheck`, `lint`, `build` e guard `ADR-0004` ao final.
-6. Registre decisões relevantes em `docs/adr/`, mantenha `docs/STATUS.md`, `docs/CHANGELOG.md` e **`docs/PENDENCIAS.md`** atualizados, e **reflita toda alteração no `README.md` na raiz do projeto** (abrangendo a totalidade do sistema e mantendo atualizadas as seções de usuário: como iniciar, usar e encerrar o sistema).
+4. **Protótipo obrigatório antes de alterações de design/UI:** sempre que uma tarefa envolver mudança visual, layout, novos cards, modais, drawers ou fluxos de interface, crie **antes** um **protótipo interativo em arquivo único `.html` (com CSS e JavaScript embutidos)** salvo em `prototipos/AAAA-MM-DD_<nome>.html` (pasta ignorada no `.gitignore`), entregando o link para o usuário abrir no navegador, verificar e aprovar antes de implementar no app.
+5. Siga **TDD** (skill `tdd-workflow`): escreva o teste primeiro (Red → Green → Refactor) para regras de negócio, parsers e contratos.
+6. Implemente em passos pequenos e verificáveis, validando com testes, `typecheck`, `lint`, `build` e guard `ADR-0004` ao final.
+7. Registre decisões relevantes em `docs/adr/`, mantenha `docs/STATUS.md`, `docs/CHANGELOG.md` e **`docs/PENDENCIAS.md`** atualizados, e **reflita toda alteração no `README.md` na raiz do projeto** (abrangendo a totalidade do sistema e mantendo atualizadas as seções de usuário: como iniciar, usar e encerrar o sistema).
 
 ---
 
@@ -66,4 +67,4 @@
 - **Restrições Invioláveis:**
   - **Independência do projeto original:** NUNCA copiar, importar ou reutilizar diretamente código/banco do projeto original; permitida **exclusivamente análise conceitual somente-leitura** de arquivos explicitamente colocados em `resources/versão original/` (autorizado pelo usuário em 2026-12-27). Massas de teste permanecem independentes em `tests/fixtures/`.
   - **Schema isolado no Supabase:** todos os objetos SQL pertencem exclusivamente ao schema `gerador_revisao`.
-  - **Aprovação por estágio:** não implementar código de funcionalidade sem aprovar primeiro sua especificação detalhada.
+  - **Aprovação por estágio:** não implementar código de funcionalidade sem aprovar primeiro sua especificação detalhada; e **não alterar design/UI sem aprovar primeiro o protótipo em arquivo único `.html` (CSS + JS)**.
