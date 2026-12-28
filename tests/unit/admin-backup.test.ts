@@ -43,14 +43,15 @@ describe("P01 — Backup da Base de Dados pelo Admin (gerador_revisao)", () => {
     ).toBe("2026-12-27_backup_gerador_revisao_compartilhado.json.gz");
   });
 
-  it("lista as 12 tabelas no escopo completo e apenas catálogo+provas no compartilhado", () => {
+  it("lista as 13 tabelas no escopo completo e apenas catálogo+provas no compartilhado", () => {
     const completo = listarTabelasPorEscopo("completo").map((t) => t.table);
-    expect(completo).toHaveLength(12);
+    expect(completo).toHaveLength(13);
     expect(completo).toContain("perfis");
     expect(completo).toContain("provas_questoes");
     expect(completo).toContain("historico_evolucao_usuario");
     expect(completo).toContain("simulados_usuario");
     expect(completo).toContain("sessoes_socraticas_usuario");
+    expect(completo).toContain("pomodoro_sessoes_usuario");
 
     const compartilhado = listarTabelasPorEscopo("compartilhado").map(
       (t) => t.table,

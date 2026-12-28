@@ -14,6 +14,10 @@ import {
   type PomodoroModo,
   type PomodoroState,
 } from "@/lib/pomodoro";
+import {
+  calcularMinutosFocoReais,
+  type PomodoroGatilhoFim,
+} from "@/lib/pomodoro-historico";
 
 const STORAGE_KEY = "gr_pomodoro_v1";
 
@@ -79,6 +83,41 @@ export function PomodoroTimer() {
   const [aberto, setAberto] = useState(false);
   const [notifPerm, setNotifPerm] = useState<string>("default");
   const hydratedRef = useRef(false);
+  const ultimaSessaoGravadaRef = useRef<number | null>(null);
+
+  const registrarSessaoSilenciosa = useCallback(
+    (
+      snapshot: PomodoroState,
+      fimMs: number,
+      gatilho: PomodoroGatilhoFim,
+    ) => {
+      const inicioMs = snapshot.inicioFaseMs;
+      if (inicioMs === null) return;
+      if (ultimaSessaoGravadaRef.current === inicioMs) return;
+      ultimaSessaoGravadaRef.current = inicioMs;
+
+      const minutosFoco = calcularMinutosFocoReais(
+        inicioMs,
+        fimMs,
+        snapshot.focoMin,
+      );
+
+      void fetch("/api/pomodoro/sessoes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          modo: snapshot.modo,
+          minutosFoco,
+          gatilhoFim: gatilho,
+          iniciadaEm: new Date(inicioMs).toISOString(),
+          finalizadaEm: new Date(fimMs).toISOString(),
+        }),
+      }).catch(() => {
+        // Falha transitória não bloqueia o cronômetro
+      });
+    },
+    [],
+  );
 
   // Restaura estado do localStorage ao montar
   useEffect(() => {
@@ -187,6 +226,9 @@ export function PomodoroTimer() {
           setAgoraMs(now);
           setState((prev) => {
             const { next, evento } = avaliarTransicaoPomodoro(prev, now, true);
+            if (evento === "iniciou_descanso_questao") {
+              registrarSessaoSilenciosa(prev, now, "questao");
+            }
             if (evento) {
               window.setTimeout(() => dispararEvento(evento), 0);
             }
@@ -207,7 +249,7 @@ export function PomodoroTimer() {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [state.fase, state.marcoFimFocoMs, dispararEvento]);
+  }, [state.fase, state.marcoFimFocoMs, dispararEvento, registrarSessaoSilenciosa]);
 
   // Atualiza título da aba enquanto o Pomodoro está ativo
   const segundos = calcularSegundosExibicao(state, agoraMs);
@@ -250,7 +292,16 @@ export function PomodoroTimer() {
   function handleConfirmarDescanso() {
     const now = Date.now();
     setAgoraMs(now);
-    setState((prev) => confirmarInicioDescanso(prev, now, "confirmacao_manual"));
+    setState((prev) => {
+      if (
+        prev.fase === "foco" ||
+        prev.fase === "aguardando_gatilho" ||
+        prev.fase === "aguardando_confirmacao_teoria"
+      ) {
+        registrarSessaoSilenciosa(prev, now, "confirmacao_manual");
+      }
+      return confirmarInicioDescanso(prev, now, "confirmacao_manual");
+    });
     tocarSinalSuave("descanso");
   }
 
