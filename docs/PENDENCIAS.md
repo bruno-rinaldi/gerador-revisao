@@ -51,6 +51,9 @@
 - [ ] **P06 — Histórico de sessões do Pomodoro (`45–50/18`)**
   - **Objetivo:** registrar no banco os ciclos de foco concluídos por dia (minutos líquidos focados, modo *Questões* vs *Teoria*) para acompanhar consistência semanal de horas líquidas.
 
+- [ ] **P25 — Revisão Ativa em `/regras` (Lacunas `{{...}}` Cloze) + Lembrete de Recuperação Pós-Teoria**
+  - **Objetivo:** adicionar em `/regras` um toggle reversível **`Modo Revisão Ativa`** que oculta trechos marcados com `{{...}}` para recuperação ativa rápida antes de revelar (sem criar fila paralela tipo Anki), além de um atalho discreto de recuperação pós-teoria **fora** do componente visual do Pomodoro (mantendo o Pomodoro minimalista como cronômetro puro).
+
 - [ ] **P07 — Atalho rápido `+ Regra` em Hoje (`/`) e 6 Grandes Áreas (`/areas`)**
   - **Objetivo:** adicionar botão rápido ao lado de cada subtema para abrir `/regras` já pré-preenchido com a Grande Área e o subtema atual.
 
@@ -97,6 +100,9 @@
 
 - [ ] **P10 — E-mails personalizados de convite e redefinição (SMTP próprio no Supabase)**
   - **Objetivo:** opcionalmente configurar provedor SMTP próprio no Supabase para customizar o visual dos e-mails de convite e recuperação de senha usando os templates já preparados em `supabase/templates/`.
+
+- [ ] **P24 - Ligar regra de bolso a preceptor**
+  - **Objetivo** ver se é possivel facilitar o registro das regras de bolso enquanto resolve se as qustoes e conectar as regras ao preceptor para gerar prompts melhor guiados às minhas dificuldades
 
 ---
 
