@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { concluirBlocoHojeAction } from "@/app/(workspace)/actions";
 import type { ResumoPainelHoje } from "@/lib/hoje-service";
-import { calcularDistribuicaoListaBloco } from "@/lib/lista-bloco-sugestao";
+import {
+  calcularDistribuicaoListaBloco,
+  selecionarQuestoesListaBloco,
+} from "@/lib/lista-bloco-sugestao";
 import {
   desvincularPastaPromptsLocal,
   garantirPermissaoPastaVinculada,
@@ -69,6 +72,12 @@ export function HojeQueueBoard({
   const [listaAbertaSlug, setListaAbertaSlug] = useState<string | null>(null);
   const [tamanhoListaPorSlug, setTamanhoListaPorSlug] = useState<
     Record<string, number>
+  >({});
+  const [tamanhoDraftPorSlug, setTamanhoDraftPorSlug] = useState<
+    Record<string, string>
+  >({});
+  const [codigosAbertosPorSlug, setCodigosAbertosPorSlug] = useState<
+    Record<string, boolean>
   >({});
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -442,6 +451,19 @@ export function HojeQueueBoard({
                       bancas: bloco.sugestaoLista.bancas,
                     })
                   : null;
+              const selecaoLista =
+                bloco.tipo !== "simulado" && bloco.sugestaoLista
+                  ? selecionarQuestoesListaBloco({
+                      tipo: bloco.tipo,
+                      quantidadeTotal: tamanhoLista,
+                      dEffBlocoPct: bloco.sugestaoLista.dEffBlocoPct,
+                      isAdmin: canUseSocraticPrompt,
+                      candidatas: bloco.sugestaoLista.candidatas ?? [],
+                    })
+                  : null;
+              const codigosAbertos = Boolean(
+                codigosAbertosPorSlug[bloco.subtemaSlug],
+              );
 
               return (
                 <li
@@ -614,97 +636,253 @@ export function HojeQueueBoard({
                   </div>
                   </div>
 
-                  {listaAberta && distribuicaoLista && (
-                    <div className="mt-3 rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-3.5 text-xs">
+                  {listaAberta && distribuicaoLista && selecaoLista && (
+                    <div className="mt-3 space-y-2.5 rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-3.5 text-xs">
+                      {/* Linha compacta: input digitável + Ver códigos + Copiar IDs */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#202124]">
-                            Sugestão de distribuição da lista:
-                          </span>
-                          {distribuicaoLista.splitPreTeste ? (
-                            <span className="rounded-full bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-medium text-[#174ea6] tabular-nums">
-                              Pré-teste: {distribuicaoLista.splitPreTeste.preTeste}q · Fixação:{" "}
-                              {distribuicaoLista.splitPreTeste.fixacao}q
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-[#e6f4ea] px-2.5 py-0.5 text-[11px] font-medium text-[#137333] tabular-nums">
-                              Bateria direta de fixação ({distribuicaoLista.quantidadeTotal}q)
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="inline-flex items-center gap-1">
-                          <span className="text-[11px] text-[#5f6368]">Total:</span>
-                          {[8, 12, 15, 20, 25].map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() =>
+                        <label className="inline-flex items-center gap-2 font-medium text-[#5f6368]">
+                          <span>Questões:</span>
+                          <input
+                            type="number"
+                            min={5}
+                            max={50}
+                            value={
+                              tamanhoDraftPorSlug[bloco.subtemaSlug] ??
+                              String(tamanhoLista)
+                            }
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setTamanhoDraftPorSlug((prev) => ({
+                                ...prev,
+                                [bloco.subtemaSlug]: raw,
+                              }));
+                              const parsed = Number(raw);
+                              if (
+                                raw.trim() !== "" &&
+                                Number.isFinite(parsed) &&
+                                parsed >= 5 &&
+                                parsed <= 50
+                              ) {
                                 setTamanhoListaPorSlug((prev) => ({
                                   ...prev,
-                                  [bloco.subtemaSlug]: n,
+                                  [bloco.subtemaSlug]: Math.round(parsed),
+                                }));
+                              }
+                            }}
+                            onBlur={() => {
+                              const raw =
+                                tamanhoDraftPorSlug[bloco.subtemaSlug];
+                              const parsed = Number(raw);
+                              const clamped = Number.isFinite(parsed)
+                                ? Math.max(5, Math.min(50, Math.round(parsed)))
+                                : tamanhoLista;
+                              setTamanhoListaPorSlug((prev) => ({
+                                ...prev,
+                                [bloco.subtemaSlug]: clamped,
+                              }));
+                              setTamanhoDraftPorSlug((prev) => ({
+                                ...prev,
+                                [bloco.subtemaSlug]: String(clamped),
+                              }));
+                            }}
+                            className="w-16 rounded-lg border border-[#dadce0] bg-white px-2 py-1 text-center text-xs font-bold text-[#202124] tabular-nums outline-none focus:border-[#1a73e8]"
+                          />
+                        </label>
+
+                        {selecaoLista.todosIds.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCodigosAbertosPorSlug((prev) => ({
+                                  ...prev,
+                                  [bloco.subtemaSlug]: !prev[bloco.subtemaSlug],
                                 }))
                               }
-                              className={`rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums transition ${
-                                tamanhoLista === n
-                                  ? "bg-[#1a73e8] text-white"
-                                  : "border border-[#dadce0] bg-white text-[#5f6368] hover:bg-[#f1f3f4]"
-                              }`}
+                              className="px-1.5 py-1 text-[11px] font-semibold text-[#1a73e8] hover:underline"
                             >
-                              {n}q
+                              {codigosAbertos
+                                ? "Ocultar códigos ▲"
+                                : `Ver códigos (${selecaoLista.todosIds.length}) ▾`}
                             </button>
-                          ))}
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copiarTexto(
+                                  `lista-all-${bloco.subtemaSlug}`,
+                                  selecaoLista.todosIds
+                                    .map((q) => q.idQuestao)
+                                    .join(", "),
+                                )
+                              }
+                              className="rounded-lg bg-[#1a73e8] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1557b0]"
+                            >
+                              {copiadoKey === `lista-all-${bloco.subtemaSlug}`
+                                ? "✓ IDs copiados"
+                                : `Copiar ${selecaoLista.todosIds.length} IDs`}
+                            </button>
+                          </div>
+                        )}
                       </div>
 
-                      {distribuicaoLista.itensSubdivisao.length >= 2 && (
-                        <div className="mt-2.5">
-                          <p className="text-[11px] font-medium text-[#5f6368]">
-                            Por subdivisão{" "}
-                            {distribuicaoLista.itensSubdivisao[0].origem ===
-                            "historico"
-                              ? "(ponderado pela sua fraqueza):"
-                              : "(ponderado pela incidência nas Provas-Alvo):"}
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {distribuicaoLista.itensSubdivisao.map((it) => (
-                              <span
-                                key={it.nome}
-                                title={it.detalhe}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#dadce0] bg-white px-2.5 py-1 text-[11px] text-[#202124]"
-                              >
-                                <span className="font-medium">{it.nome}</span>
-                                <strong className="rounded bg-[#e8f0fe] px-1.5 py-0.5 text-[#174ea6] tabular-nums">
-                                  {it.quantidade}q
+                      {/* Visão Admin: Pré-teste (5–8q) + Fixação */}
+                      {canUseSocraticPrompt ? (
+                        <>
+                          {selecaoLista.preTeste.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d7aefb] bg-[#f3e8fd] px-3 py-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <strong className="text-[#6a1b9a]">
+                                  Pré-teste ({selecaoLista.preTeste.length}q)
                                 </strong>
-                                <span className="text-[10px] text-[#5f6368]">
-                                  {it.detalhe}
+                                <span className="text-[11px] text-[#5f6368]">
+                                  · inéditas recentes · pilares distintos
                                 </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copiarTexto(
+                                    `lista-pre-${bloco.subtemaSlug}`,
+                                    selecaoLista.preTeste
+                                      .map((q) => q.idQuestao)
+                                      .join(", "),
+                                  )
+                                }
+                                className="rounded-lg border border-[#d7aefb] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6a1b9a] transition hover:bg-[#f3e8fd]"
+                              >
+                                {copiadoKey === `lista-pre-${bloco.subtemaSlug}`
+                                  ? "✓ Copiado"
+                                  : `Copiar ${selecaoLista.preTeste.length} IDs`}
+                              </button>
+                            </div>
+                          )}
+
+                          {selecaoLista.fixacao.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#aecbfa] bg-[#e8f0fe] px-3 py-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <strong className="text-[#174ea6]">
+                                  Fixação ({selecaoLista.fixacao.length}q)
+                                </strong>
+                                <span className="text-[11px] text-[#5f6368]">
+                                  · {selecaoLista.qtdProvasAlvo} provas-alvo ·{" "}
+                                  {selecaoLista.qtdOutrasBancas} outras bancas
+                                  {selecaoLista.qtdRPlus > 0
+                                    ? ` · ${selecaoLista.qtdRPlus} R+`
+                                    : ""}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copiarTexto(
+                                    `lista-fix-${bloco.subtemaSlug}`,
+                                    selecaoLista.fixacao
+                                      .map((q) => q.idQuestao)
+                                      .join(", "),
+                                  )
+                                }
+                                className="rounded-lg border border-[#aecbfa] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1a73e8] transition hover:bg-[#e8f0fe]"
+                              >
+                                {copiadoKey === `lista-fix-${bloco.subtemaSlug}`
+                                  ? "✓ Copiado"
+                                  : `Copiar ${selecaoLista.fixacao.length} IDs`}
+                              </button>
+                            </div>
+                          )}
+
+                          {codigosAbertos && selecaoLista.todosIds.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 rounded-lg border border-[#dadce0] bg-white p-2.5">
+                              {selecaoLista.preTeste.map((q) => (
+                                <span
+                                  key={`pre-${q.idQuestao}`}
+                                  className="rounded-md border border-[#d7aefb] bg-[#f3e8fd] px-2 py-0.5 font-mono text-[11px] text-[#202124]"
+                                >
+                                  Pré #{q.idQuestao}{" "}
+                                  <span className="font-sans text-[#5f6368]">
+                                    {q.subdivisao ? `${q.subdivisao} · ` : ""}
+                                    {q.banca} {q.ano || ""}
+                                  </span>
+                                </span>
+                              ))}
+                              {selecaoLista.fixacao.map((q) => (
+                                <span
+                                  key={`fix-${q.idQuestao}`}
+                                  className="rounded-md border border-[#dadce0] bg-[#f8f9fa] px-2 py-0.5 font-mono text-[11px] text-[#202124]"
+                                >
+                                  #{q.idQuestao}{" "}
+                                  <span className="font-sans text-[#5f6368]">
+                                    {q.banca} {q.ano || ""}
+                                    {q.isRPlus ? " · R+" : ""}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        /* Visão Usuário Padrão: enxuta em 1 faixa de IDs + 1 faixa de Cota Livre */
+                        selecaoLista.todosIds.length > 0 && (
+                          <div className="rounded-lg border border-[#aecbfa] bg-[#e8f0fe] px-3 py-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <strong className="text-[#174ea6]">
+                                {selecaoLista.todosIds.length} IDs prontos
+                              </strong>
+                              <span className="text-[11px] text-[#5f6368]">
+                                · {selecaoLista.qtdProvasAlvo} das suas bancas ·{" "}
+                                {selecaoLista.qtdOutrasBancas} de outras bancas
+                                {selecaoLista.qtdRPlus > 0
+                                  ? ` · ${selecaoLista.qtdRPlus} R+`
+                                  : ""}
                               </span>
-                            ))}
+                            </div>
+                            {codigosAbertos && (
+                              <div className="mt-2 flex flex-wrap gap-1.5 border-t border-[#aecbfa]/60 pt-2">
+                                {selecaoLista.todosIds.map((q) => (
+                                  <span
+                                    key={q.idQuestao}
+                                    className="rounded-md border border-[#dadce0] bg-white px-2 py-0.5 font-mono text-[11px] text-[#202124]"
+                                  >
+                                    #{q.idQuestao}{" "}
+                                    <span className="font-sans text-[#5f6368]">
+                                      {q.banca} {q.ano || ""}
+                                      {q.isRPlus ? " · R+" : ""}
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        </div>
+                        )
                       )}
 
-                      {distribuicaoLista.itensBanca.length > 0 && (
-                        <div className="mt-2.5">
-                          <p className="text-[11px] font-medium text-[#5f6368]">
-                            Por banca-alvo (questões disponíveis no tema):
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {distribuicaoLista.itensBanca.map((b) => (
-                              <span
-                                key={b.banca}
-                                className="rounded-full border border-[#dadce0] bg-white px-2.5 py-0.5 text-[11px] text-[#3c4043] tabular-nums"
-                              >
-                                <strong className="text-[#202124]">{b.banca}:</strong>{" "}
-                                {b.quantidade}q{" "}
-                                <span className="text-[10px] text-[#5f6368]">
-                                  ({b.disponiveis} disp.)
-                                </span>
-                              </span>
-                            ))}
+                      {/* Faixa de Cota Livre */}
+                      {selecaoLista.cotaLivre > 0 && (
+                        <div className="rounded-lg border border-[#fdd663] bg-[#fef7e0] px-3 py-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <strong className="text-[#b06000]">
+                              +{selecaoLista.cotaLivre}{" "}
+                              {selecaoLista.cotaLivre === 1
+                                ? "questão livre"
+                                : "questões livres"}
+                            </strong>
+                            <span className="text-[11px] text-[#5f6368]">
+                              · escolha a banca no Estratégia
+                            </span>
                           </div>
+                          {distribuicaoLista.itensSubdivisao.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {distribuicaoLista.itensSubdivisao
+                                .slice(0, 4)
+                                .map((it) => (
+                                  <span
+                                    key={it.nome}
+                                    className="rounded-full border border-[#dadce0] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#202124]"
+                                  >
+                                    {it.nome}
+                                  </span>
+                                ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

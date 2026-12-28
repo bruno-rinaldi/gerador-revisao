@@ -34,6 +34,7 @@ import {
   type EstudoNovoProjetavelItem,
   type RevisaoProjetavelItem,
 } from "@/lib/agenda-projection";
+import { isProvaRPlus } from "@/lib/lista-bloco-sugestao";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import type { Dificuldade, MotivoResposta } from "@/lib/parsers/respostas-json";
 import { fetchAllSupabaseRows } from "@/lib/supabase/pagination";
@@ -402,7 +403,7 @@ export async function carregarPainelAgenda(
     fetchAllSupabaseRows((from, to) =>
       db
         .from("provas_questoes")
-        .select("instituicao, subtema_id", { count: "exact" })
+        .select("instituicao, subtema_id, modalidade, anulada", { count: "exact" })
         .order("id", { ascending: true })
         .range(from, to),
     ),
@@ -521,10 +522,19 @@ export async function carregarPainelAgenda(
     horasSemanais,
   );
 
-  const provasQuestoes = (provasRows ?? []).map((p) => ({
-    instituicao: String(p.instituicao),
-    subtemaId: p.subtema_id ? String(p.subtema_id) : null,
-  }));
+  const provasQuestoes = (provasRows ?? [])
+    .filter(
+      (p) =>
+        !Boolean(p.anulada) &&
+        !isProvaRPlus(
+          p.modalidade ? String(p.modalidade) : null,
+          String(p.instituicao),
+        ),
+    )
+    .map((p) => ({
+      instituicao: String(p.instituicao),
+      subtemaId: p.subtema_id ? String(p.subtema_id) : null,
+    }));
 
   const bancasDisponiveis = [
     ...new Set(provasQuestoes.map((p) => p.instituicao.trim()).filter(Boolean)),

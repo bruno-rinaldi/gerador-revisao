@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { ProvaAlvoConfig } from "@/lib/algoritmo";
 import { getCurrentUser } from "@/lib/auth";
+import { isProvaRPlus } from "@/lib/lista-bloco-sugestao";
 import {
   gerarSimuladoSugerido,
   type QuestaoPoolSimulado,
@@ -46,9 +47,12 @@ export async function POST(request: Request) {
         fetchAllSupabaseRows((from, to) =>
           db
             .from("provas_questoes")
-            .select("id_questao, instituicao, ano, grande_area, subtema_id, anulada", {
-              count: "exact",
-            })
+            .select(
+              "id_questao, instituicao, ano, modalidade, grande_area, subtema_id, anulada",
+              {
+                count: "exact",
+              },
+            )
             .order("id", { ascending: true })
             .range(from, to),
         ),
@@ -71,14 +75,22 @@ export async function POST(request: Request) {
           .maybeSingle(),
       ]);
 
-    const poolQuestoes: QuestaoPoolSimulado[] = (provasRows ?? []).map((r) => ({
-      id_questao: r.id_questao ? String(r.id_questao) : null,
-      instituicao: String(r.instituicao),
-      ano: Number(r.ano),
-      grande_area: r.grande_area ? String(r.grande_area) : null,
-      subtema_id: r.subtema_id ? String(r.subtema_id) : null,
-      anulada: Boolean(r.anulada),
-    }));
+    const poolQuestoes: QuestaoPoolSimulado[] = (provasRows ?? [])
+      .filter(
+        (r) =>
+          !isProvaRPlus(
+            r.modalidade ? String(r.modalidade) : null,
+            String(r.instituicao),
+          ),
+      )
+      .map((r) => ({
+        id_questao: r.id_questao ? String(r.id_questao) : null,
+        instituicao: String(r.instituicao),
+        ano: Number(r.ano),
+        grande_area: r.grande_area ? String(r.grande_area) : null,
+        subtema_id: r.subtema_id ? String(r.subtema_id) : null,
+        anulada: Boolean(r.anulada),
+      }));
 
     const subtemasEstudadosIds = new Set<string>();
     const questoesRespondidasIds = new Set<string>();

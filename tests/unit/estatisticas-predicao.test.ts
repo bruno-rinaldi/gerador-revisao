@@ -223,4 +223,74 @@ describe("Etapa A — Nova Análise de Desempenho & Predição (/estatisticas)",
 
     expect(res.predicoesProvas[0].gargalos).toHaveLength(10);
   });
+
+  it("exibe silenciosamente apenas as bancas cadastradas em provasAlvo e ignora provas R+ na predição (P24)", () => {
+    const res = calcularAnaliseDesempenho({
+      respostas: [
+        {
+          id_questao: "r-1",
+          data_resposta: "2026-12-20",
+          acertou: true,
+          motivo: "acerto_consciente",
+          dificuldade: "media",
+          grande_area: "Clínica Médica",
+          especialidade: "Clínica Médica",
+          tema_central: "CARDIOLOGIA",
+          tema: "Insuficiência Cardíaca",
+          subtema_id: "sub-cardio",
+        },
+      ],
+      provas: [
+        {
+          instituicao: "PSU-MG",
+          ano: 2025,
+          id_questao: "pq-psu-ad",
+          modalidade: "Acesso Direto",
+          grande_area: "Clínica Médica",
+          tema_central: "CARDIOLOGIA",
+          subtema_id: "sub-cardio",
+        },
+        {
+          instituicao: "PSU-MG",
+          ano: 2025,
+          id_questao: "pq-psu-rplus",
+          modalidade: "R+ Clínica Médica",
+          grande_area: "Clínica Médica",
+          tema_central: "CARDIOLOGIA",
+          subtema_id: "sub-cardio",
+        },
+        {
+          instituicao: "USP-SP",
+          ano: 2025,
+          id_questao: "pq-usp-ad",
+          modalidade: "Acesso Direto",
+          grande_area: "Clínica Médica",
+          tema_central: "CARDIOLOGIA",
+          subtema_id: "sub-cardio",
+        },
+      ],
+      catalogo: [
+        {
+          id: "sub-cardio",
+          slug: "ic",
+          grande_area: "Clínica Médica",
+          especialidade: "Clínica Médica",
+          bloco_tema: "CARDIOLOGIA",
+          subtema: "Insuficiência Cardíaca",
+          subtema_secundario: null,
+          nivel_complexidade: 1,
+          ordem_pedagogica: 1,
+          aliases: [],
+          ativo: true,
+        },
+      ],
+      provasAlvo: [{ instituicao: "PSU-MG", peso: 5 }],
+      snapshots: [],
+    });
+
+    // USP-SP não está em provasAlvo -> ocultada silenciosamente
+    expect(res.predicoesProvas.map((p) => p.instituicao)).toEqual(["PSU-MG"]);
+    // Apenas a questão Acesso Direto conta na predição da PSU-MG (R+ ignorada)
+    expect(res.predicoesProvas[0].totalQuestoesBase).toBe(1);
+  });
 });
