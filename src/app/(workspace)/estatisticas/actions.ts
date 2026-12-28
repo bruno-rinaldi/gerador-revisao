@@ -1,8 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { registrarSnapshotEvolucaoUsuario } from "@/lib/estatisticas-service";
+import {
+  registrarSnapshotEvolucaoUsuario,
+  salvarNotaCorteCustomUsuario,
+} from "@/lib/estatisticas-service";
+import {
+  ESPECIALIDADES_ACESSO_DIRETO,
+  type EspecialidadeAcessoDireto,
+  type NotasCorteCustomMap,
+} from "@/lib/notas-corte-bancas";
 import {
   criarSimuladoUsuario,
   excluirSimuladoUsuario,
@@ -101,6 +110,80 @@ export async function excluirSimuladoAction(
         err instanceof Error
           ? err.message
           : "Não foi possível excluir o simulado agora.",
+    };
+  }
+}
+
+const notaCorteCustomSchema = z.object({
+  banca: z.string().trim().min(1, "Banca inválida.").max(80),
+  especialidade: z.enum(ESPECIALIDADES_ACESSO_DIRETO),
+  restaurar: z.boolean().optional(),
+  primeiraFasePct: z.number().min(0).max(100).optional(),
+  notaFinalPct: z.number().min(0).max(100).nullable().optional(),
+  observacao: z.string().trim().max(140).optional(),
+});
+
+export async function salvarNotaCorteCustomAction(input: {
+  banca: string;
+  especialidade: EspecialidadeAcessoDireto;
+  restaurar?: boolean;
+  primeiraFasePct?: number;
+  notaFinalPct?: number | null;
+  observacao?: string;
+}): Promise<{
+  ok: boolean;
+  message: string;
+  notasCorteCustom?: NotasCorteCustomMap;
+}> {
+  const user = await requireUser();
+  const parsed = notaCorteCustomSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Dados de nota de corte inválidos.",
+    };
+  }
+
+  const d = parsed.data;
+  if (!d.restaurar && typeof d.primeiraFasePct !== "number") {
+    return {
+      ok: false,
+      message: "Informe a nota de corte da 1ª fase (0 a 100%).",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const notasCorteCustom = await salvarNotaCorteCustomUsuario(
+      supabase,
+      user.id,
+      {
+        banca: d.banca,
+        especialidade: d.especialidade,
+        entry: d.restaurar
+          ? null
+          : {
+              primeiraFasePct: d.primeiraFasePct!,
+              notaFinalPct: d.notaFinalPct ?? null,
+              observacao: d.observacao,
+            },
+      },
+    );
+    revalidatePath("/estatisticas");
+    return {
+      ok: true,
+      message: d.restaurar
+        ? `Corte padrão restaurado para ${d.banca} (${d.especialidade}).`
+        : `Corte salvo para ${d.banca} (${d.especialidade}).`,
+      notasCorteCustom,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar a nota de corte agora.",
     };
   }
 }

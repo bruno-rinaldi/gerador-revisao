@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   ESPECIALIDADES_ACESSO_DIRETO,
+  chaveNotaCorteCustom,
+  normalizarNotasCorteCustomMap,
   obterNotaCorteBanca,
+  obterNotaCorteComCustom,
 } from "@/lib/notas-corte-bancas";
 
 const BANCAS_12 = [
@@ -50,5 +53,51 @@ describe("Notas de corte históricas por banca e especialidade", () => {
     const uspRp = obterNotaCorteBanca("USP RP", "Clínica Médica");
     expect(uspRp?.banca).toBe("USP-RP");
     expect(uspRp?.corteFinalPct).not.toBeNull();
+  });
+
+  it("permite sobrescrever e restaurar notas de corte por banca/especialidade e cadastrar bancas novas (P05)", () => {
+    const chavePsu = chaveNotaCorteCustom("Psiquiatria", "PSU-MG");
+    expect(chavePsu).toBe("Psiquiatria::PSU-MG");
+    expect(chaveNotaCorteCustom("Psiquiatria", "ENARE")).toBe(
+      "Psiquiatria::INEP",
+    );
+
+    const customMap = normalizarNotasCorteCustomMap({
+      [chavePsu]: {
+        primeiraFasePct: 76.5,
+        notaFinalPct: 83.2,
+        observacao: "HC-UFMG · Edital 2026",
+      },
+      "Psiquiatria::HCPA": {
+        primeiraFasePct: 79.0,
+        notaFinalPct: null,
+        observacao: "Edital HCPA",
+      },
+      "Psiquiatria::INVALIDA": {
+        primeiraFasePct: 150,
+      },
+    });
+
+    expect(Object.keys(customMap)).toEqual([
+      "Psiquiatria::PSU-MG",
+      "Psiquiatria::HCPA",
+    ]);
+
+    const psuEditado = obterNotaCorteComCustom("PSU-MG", "Psiquiatria", customMap);
+    expect(psuEditado?.personalizado).toBe(true);
+    expect(psuEditado?.cortePrimeiraFasePct).toBe(76.5);
+    expect(psuEditado?.corteFinalPct).toBe(83.2);
+    expect(psuEditado?.observacao).toBe("HC-UFMG · Edital 2026");
+
+    // Outra especialidade da mesma banca não é afetada
+    const psuCm = obterNotaCorteComCustom("PSU-MG", "Clínica Médica", customMap);
+    expect(psuCm?.personalizado).toBeFalsy();
+    expect(psuCm?.cortePrimeiraFasePct).not.toBe(76.5);
+
+    // Banca nova fora da tabela histórica funciona normalmente
+    const hcpa = obterNotaCorteComCustom("HCPA", "Psiquiatria", customMap);
+    expect(hcpa?.personalizado).toBe(true);
+    expect(hcpa?.cortePrimeiraFasePct).toBe(79.0);
+    expect(hcpa?.corteFinalPct).toBeNull();
   });
 });

@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { registrarSnapshotHojeAction } from "@/app/(workspace)/estatisticas/actions";
+import {
+  registrarSnapshotHojeAction,
+  salvarNotaCorteCustomAction,
+} from "@/app/(workspace)/estatisticas/actions";
 import type { ArvoreAreaNode } from "@/lib/areas";
 import {
   filtrarIdsErrosCopiaveis,
@@ -17,8 +20,9 @@ import {
 import type { AnaliseDesempenhoData } from "@/lib/estatisticas-service";
 import {
   ESPECIALIDADES_ACESSO_DIRETO,
-  obterNotaCorteBanca,
+  obterNotaCorteComCustom,
   type EspecialidadeAcessoDireto,
+  type NotasCorteCustomMap,
 } from "@/lib/notas-corte-bancas";
 
 const GA_STYLE: Record<string, string> = {
@@ -86,18 +90,37 @@ export function EstatisticasDashboard({
   } | null>(null);
   const [snapPending, startSnapTransition] = useTransition();
 
-  // Bloco 4: Filtro de tier das provas + Especialidade prestada + Drawer lateral (P23)
+  // Bloco 4: Filtro de tier das provas + Especialidade prestada + Drawer lateral (P23) + Corte editável (P05)
   const [tierFilter, setTierFilter] = useState<"todas" | "Q1" | "Q2" | "Q3">(
     "todas",
   );
   const [selectedBanca, setSelectedBanca] = useState<string | null>(null);
   const [especialidadeAlvo, setEspecialidadeAlvo] =
     useState<EspecialidadeAcessoDireto>("Psiquiatria");
+  const [notasCorteCustom, setNotasCorteCustom] = useState<NotasCorteCustomMap>(
+    () => data.notasCorteCustom ?? {},
+  );
+  const [editandoCorte, setEditandoCorte] = useState(false);
+  const [corteF1Draft, setCorteF1Draft] = useState("");
+  const [corteFinalDraft, setCorteFinalDraft] = useState("");
+  const [corteObsDraft, setCorteObsDraft] = useState("");
+  const [corteFeedback, setCorteFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+  const [cortePending, startCorteTransition] = useTransition();
+
+  useEffect(() => {
+    setNotasCorteCustom(data.notasCorteCustom ?? {});
+  }, [data.notasCorteCustom]);
 
   useEffect(() => {
     if (!selectedBanca) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setSelectedBanca(null);
+      if (e.key === "Escape") {
+        setSelectedBanca(null);
+        setEditandoCorte(false);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -112,7 +135,11 @@ export function EstatisticasDashboard({
     [data.predicoesProvas, selectedBanca],
   );
   const corteAtivo = bancaAtiva
-    ? obterNotaCorteBanca(bancaAtiva.instituicao, especialidadeAlvo)
+    ? obterNotaCorteComCustom(
+        bancaAtiva.instituicao,
+        especialidadeAlvo,
+        notasCorteCustom,
+      )
     : null;
   const deltaAtivo =
     bancaAtiva &&
@@ -125,6 +152,91 @@ export function EstatisticasDashboard({
           ).toFixed(1),
         )
       : null;
+
+  function abrirEdicaoCorte() {
+    setCorteFeedback(null);
+    setCorteF1Draft(
+      corteAtivo?.cortePrimeiraFasePct !== null &&
+        corteAtivo?.cortePrimeiraFasePct !== undefined
+        ? String(corteAtivo.cortePrimeiraFasePct)
+        : "75",
+    );
+    setCorteFinalDraft(
+      corteAtivo?.corteFinalPct !== null &&
+        corteAtivo?.corteFinalPct !== undefined
+        ? String(corteAtivo.corteFinalPct)
+        : "",
+    );
+    setCorteObsDraft(corteAtivo?.observacao ?? "");
+    setEditandoCorte(true);
+  }
+
+  function handleSalvarCorte(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bancaAtiva) return;
+    const f1 = Number(corteF1Draft.replace(",", "."));
+    if (!Number.isFinite(f1) || f1 < 0 || f1 > 100) {
+      setCorteFeedback({
+        ok: false,
+        text: "Informe um valor entre 0 e 100 para a 1ª fase.",
+      });
+      return;
+    }
+    const rawFinal = corteFinalDraft.trim().replace(",", ".");
+    let notaFinalPct: number | null = null;
+    if (rawFinal !== "") {
+      const nf = Number(rawFinal);
+      if (!Number.isFinite(nf) || nf < 0 || nf > 100) {
+        setCorteFeedback({
+          ok: false,
+          text: "Informe um valor entre 0 e 100 para a nota final.",
+        });
+        return;
+      }
+      notaFinalPct = nf;
+    }
+
+    setCorteFeedback(null);
+    startCorteTransition(async () => {
+      const res = await salvarNotaCorteCustomAction({
+        banca: bancaAtiva.instituicao,
+        especialidade: especialidadeAlvo,
+        primeiraFasePct: f1,
+        notaFinalPct,
+        observacao: corteObsDraft.trim(),
+      });
+      if (!res.ok) {
+        setCorteFeedback({ ok: false, text: res.message });
+        return;
+      }
+      if (res.notasCorteCustom) {
+        setNotasCorteCustom(res.notasCorteCustom);
+      }
+      setEditandoCorte(false);
+      setCorteFeedback({ ok: true, text: res.message });
+    });
+  }
+
+  function handleRestaurarCorte() {
+    if (!bancaAtiva) return;
+    setCorteFeedback(null);
+    startCorteTransition(async () => {
+      const res = await salvarNotaCorteCustomAction({
+        banca: bancaAtiva.instituicao,
+        especialidade: especialidadeAlvo,
+        restaurar: true,
+      });
+      if (!res.ok) {
+        setCorteFeedback({ ok: false, text: res.message });
+        return;
+      }
+      if (res.notasCorteCustom) {
+        setNotasCorteCustom(res.notasCorteCustom);
+      }
+      setEditandoCorte(false);
+      setCorteFeedback({ ok: true, text: res.message });
+    });
+  }
 
   useEffect(() => {
     try {
@@ -142,6 +254,8 @@ export function EstatisticasDashboard({
 
   function handleChangeEspecialidade(nova: EspecialidadeAcessoDireto) {
     setEspecialidadeAlvo(nova);
+    setEditandoCorte(false);
+    setCorteFeedback(null);
     try {
       window.localStorage.setItem("gr_especialidade_alvo", nova);
     } catch {
@@ -778,9 +892,10 @@ export function EstatisticasDashboard({
         ) : (
           <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {examsVisiveis.map((p) => {
-              const corte = obterNotaCorteBanca(
+              const corte = obterNotaCorteComCustom(
                 p.instituicao,
                 especialidadeAlvo,
+                notasCorteCustom,
               );
               const deltaPrimeiraFase =
                 data.totalRespostas > 0 &&
@@ -798,7 +913,11 @@ export function EstatisticasDashboard({
                 <button
                   key={p.instituicao}
                   type="button"
-                  onClick={() => setSelectedBanca(p.instituicao)}
+                  onClick={() => {
+                    setSelectedBanca(p.instituicao);
+                    setEditandoCorte(false);
+                    setCorteFeedback(null);
+                  }}
                   className={`flex flex-col justify-between gap-3 rounded-xl border bg-white p-4 text-left transition ${
                     isSelected
                       ? "border-[#1a73e8] ring-2 ring-[#1a73e8]/20"
@@ -839,6 +958,11 @@ export function EstatisticasDashboard({
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate font-semibold text-[#174ea6]">
                           Corte · {corte.especialidade}
+                          {corte.personalizado ? (
+                            <span className="ml-1.5 rounded-full bg-[#e8f0fe] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#1a73e8]">
+                              Editado
+                            </span>
+                          ) : null}
                         </span>
                         {deltaPrimeiraFase !== null && (
                           <span
@@ -947,7 +1071,11 @@ export function EstatisticasDashboard({
                     <button
                       key={`sw-${ex.instituicao}`}
                       type="button"
-                      onClick={() => setSelectedBanca(ex.instituicao)}
+                      onClick={() => {
+                        setSelectedBanca(ex.instituicao);
+                        setEditandoCorte(false);
+                        setCorteFeedback(null);
+                      }}
                       className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                         ex.instituicao === bancaAtiva.instituicao
                           ? "bg-[#1a73e8] text-white"
@@ -1015,22 +1143,47 @@ export function EstatisticasDashboard({
                 </div>
               </div>
 
-              {/* Detalhamento completo do Corte Histórico */}
-              {corteAtivo && (
-                <div className="rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-3.5 text-xs tabular-nums">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+              {/* Detalhamento completo e edição inline do Corte (P05) */}
+              <div className="rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-3.5 text-xs tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-semibold text-[#174ea6]">
-                      Corte histórico · {corteAtivo.especialidade} (
-                      {corteAtivo.periodo})
+                      Corte · {especialidadeAlvo}
+                      {corteAtivo && !corteAtivo.personalizado
+                        ? ` (${corteAtivo.periodo})`
+                        : ""}
                     </span>
-                    {corteAtivo.tipoDado === "estimado" && (
-                      <span className="rounded bg-[#fef7e0] px-1.5 py-0.5 text-[10px] font-medium text-[#b06000]">
-                        Ref. estimada
+                    {corteAtivo?.personalizado && (
+                      <span className="rounded-full bg-[#e8f0fe] px-2 py-0.5 text-[10px] font-semibold text-[#1a73e8]">
+                        Personalizado
                       </span>
                     )}
+                    {corteAtivo?.tipoDado === "estimado" &&
+                      !corteAtivo.personalizado && (
+                        <span className="rounded bg-[#fef7e0] px-1.5 py-0.5 text-[10px] font-medium text-[#b06000]">
+                          Ref. estimada
+                        </span>
+                      )}
                   </div>
 
-                  {corteAtivo.tipoDado === "nao_ofertada" ? (
+                  {!editandoCorte && (
+                    <button
+                      type="button"
+                      onClick={abrirEdicaoCorte}
+                      className="text-[11px] font-semibold text-[#1a73e8] hover:underline"
+                    >
+                      {corteAtivo ? "✎ Editar" : "+ Definir corte"}
+                    </button>
+                  )}
+                </div>
+
+                {!editandoCorte ? (
+                  !corteAtivo ? (
+                    <p className="mt-1.5 text-[#5f6368]">
+                      Sem corte padrão cadastrado para esta banca. Clique em{" "}
+                      <strong>+ Definir corte</strong> para informar seu alvo.
+                    </p>
+                  ) : corteAtivo.tipoDado === "nao_ofertada" ? (
                     <p className="mt-1.5 text-[#5f6368]">
                       {corteAtivo.observacao ??
                         "Sem oferta regular em Acesso Direto nesta banca."}
@@ -1074,9 +1227,107 @@ export function EstatisticasDashboard({
                           : ""}
                       </p>
                     </>
-                  )}
-                </div>
-              )}
+                  )
+                ) : (
+                  <form
+                    onSubmit={handleSalvarCorte}
+                    className="mt-2.5 space-y-2.5 border-t border-[#d2e3fc] pt-2.5"
+                  >
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] font-semibold text-[#5f6368]">
+                          1ª fase (%) *
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={0.1}
+                          required
+                          value={corteF1Draft}
+                          onChange={(e) => setCorteF1Draft(e.target.value)}
+                          className="w-full rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#202124] outline-none focus:border-[#1a73e8]"
+                        />
+                      </label>
+
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] font-semibold text-[#5f6368]">
+                          Nota final (%)
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={0.1}
+                          placeholder="Fase única"
+                          value={corteFinalDraft}
+                          onChange={(e) => setCorteFinalDraft(e.target.value)}
+                          className="w-full rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#202124] outline-none focus:border-[#1a73e8]"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold text-[#5f6368]">
+                        Hospital / observação (opcional)
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={140}
+                        placeholder="Ex.: HC-UFMG · Edital 2026"
+                        value={corteObsDraft}
+                        onChange={(e) => setCorteObsDraft(e.target.value)}
+                        className="w-full rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs text-[#202124] outline-none focus:border-[#1a73e8]"
+                      />
+                    </label>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <div>
+                        {corteAtivo?.personalizado && (
+                          <button
+                            type="button"
+                            disabled={cortePending}
+                            onClick={handleRestaurarCorte}
+                            className="text-[11px] font-semibold text-[#c5221f] hover:underline disabled:opacity-50"
+                          >
+                            Restaurar padrão
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={cortePending}
+                          onClick={() => {
+                            setEditandoCorte(false);
+                            setCorteFeedback(null);
+                          }}
+                          className="rounded-lg border border-[#dadce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5f6368] hover:bg-[#f1f3f4]"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={cortePending}
+                          className="rounded-lg bg-[#1a73e8] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#1557b0] disabled:opacity-50"
+                        >
+                          {cortePending ? "Salvando..." : "Salvar corte"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+
+                {corteFeedback && (
+                  <p
+                    className={`mt-2 text-[11px] font-medium ${
+                      corteFeedback.ok ? "text-[#137333]" : "text-[#c5221f]"
+                    }`}
+                  >
+                    {corteFeedback.text}
+                  </p>
+                )}
+              </div>
 
               {/* Lista ampliada de Principais Gargalos (Top 10) */}
               <div>

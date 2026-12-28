@@ -17,6 +17,13 @@ import {
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
 import { getHojeIso } from "@/lib/hoje-service";
 import { isProvaRPlus } from "@/lib/lista-bloco-sugestao";
+import {
+  chaveNotaCorteCustom,
+  normalizarNotasCorteCustomMap,
+  type EspecialidadeAcessoDireto,
+  type NotaCorteCustomEntry,
+  type NotasCorteCustomMap,
+} from "@/lib/notas-corte-bancas";
 import type { ErroCopiavelItem } from "@/lib/erros-filter";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import {
@@ -118,6 +125,8 @@ export interface AnaliseDesempenhoData {
   simulados: SimuladoUsuarioItem[];
   /** Bloco 4: predição real apenas para bancas importadas em `provas_questoes`. */
   predicoesProvas: PredicaoBancaItem[];
+  /** Bloco 4 (P05): notas de corte customizadas pelo usuário por especialidade/banca. */
+  notasCorteCustom: NotasCorteCustomMap;
   /** Radiografia complementar (Erros Teóricos vs. Erros de Execução + IDs copiáveis). */
   motivosErro: Record<MotivoResposta, number>;
   errosExecucao: {
@@ -354,6 +363,7 @@ export function calcularAnaliseDesempenho(params: {
   provasAlvo: ProvaAlvoConfig[];
   snapshots: SnapshotEvolucaoRow[];
   simulados?: SimuladoUsuarioItem[];
+  notasCorteCustom?: NotasCorteCustomMap;
 }): AnaliseDesempenhoData {
   const bySubId = new Map(params.catalogo.map((c) => [c.id, c]));
 
@@ -803,6 +813,7 @@ export function calcularAnaliseDesempenho(params: {
       a.data_realizacao.localeCompare(b.data_realizacao),
     ),
     predicoesProvas,
+    notasCorteCustom: params.notasCorteCustom ?? {},
     motivosErro,
     errosExecucao: {
       interpretacao: motivosErro.interpretacao,
@@ -1046,7 +1057,7 @@ export async function carregarAnaliseDesempenhoUsuario(
     ),
     db
       .from("config_estudo_usuario")
-      .select("provas_alvo")
+      .select("provas_alvo, notas_corte_custom")
       .eq("user_id", userId)
       .maybeSingle(),
     db
@@ -1111,6 +1122,10 @@ export async function carregarAnaliseDesempenhoUsuario(
         )
       : [];
 
+  const notasCorteCustom = normalizarNotasCorteCustomMap(
+    configRow?.notas_corte_custom,
+  );
+
   return calcularAnaliseDesempenho({
     respostas,
     provas,
@@ -1118,7 +1133,66 @@ export async function carregarAnaliseDesempenhoUsuario(
     provasAlvo,
     snapshots,
     simulados,
+    notasCorteCustom,
   });
+}
+
+/**
+ * Salva ou restaura (quando `entry === null`) a nota de corte personalizada de uma
+ * banca/especialidade em `gerador_revisao.config_estudo_usuario.notas_corte_custom` (P05).
+ */
+export async function salvarNotaCorteCustomUsuario(
+  db: GeradorDbClient,
+  userId: string,
+  params: {
+    banca: string;
+    especialidade: EspecialidadeAcessoDireto;
+    entry: NotaCorteCustomEntry | null;
+  },
+): Promise<NotasCorteCustomMap> {
+  const { data: existing, error: readErr } = await db
+    .from("config_estudo_usuario")
+    .select("notas_corte_custom")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (readErr) {
+    throw new Error(`Falha ao ler notas de corte customizadas: ${readErr.message}`);
+  }
+
+  const mapaAtual = normalizarNotasCorteCustomMap(existing?.notas_corte_custom);
+  const chave = chaveNotaCorteCustom(params.especialidade, params.banca);
+
+  if (params.entry === null) {
+    delete mapaAtual[chave];
+  } else {
+    mapaAtual[chave] = {
+      primeiraFasePct: Number(params.entry.primeiraFasePct.toFixed(1)),
+      notaFinalPct:
+        params.entry.notaFinalPct !== null
+          ? Number(params.entry.notaFinalPct.toFixed(1))
+          : null,
+      ...(params.entry.observacao?.trim()
+        ? { observacao: params.entry.observacao.trim().slice(0, 140) }
+        : {}),
+    };
+  }
+
+  const { error: upsertErr } = await db
+    .from("config_estudo_usuario")
+    .upsert(
+      {
+        user_id: userId,
+        notas_corte_custom: mapaAtual,
+      },
+      { onConflict: "user_id" },
+    );
+
+  if (upsertErr) {
+    throw new Error(`Falha ao salvar nota de corte customizada: ${upsertErr.message}`);
+  }
+
+  return mapaAtual;
 }
 
 /**
