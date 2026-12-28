@@ -730,7 +730,7 @@ export function calcularAnaliseDesempenho(params: {
 
     const gargalos = gargalosCandidatos
       .sort((a, b) => b.impactoPerda - a.impactoPerda)
-      .slice(0, 3)
+      .slice(0, 10)
       .map(({ tema, acertoPct, minhasQuestoes, incidenciaPct }) => ({
         tema,
         acertoPct,

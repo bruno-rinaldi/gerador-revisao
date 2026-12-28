@@ -175,4 +175,52 @@ describe("Etapa A — Nova Análise de Desempenho & Predição (/estatisticas)",
       }),
     ).toEqual([]);
   });
+
+  it("retorna até 10 principais gargalos por banca para o Drawer de detalhamento (P23)", () => {
+    const catalogo12: CatalogoDbRow[] = Array.from({ length: 12 }, (_, i) => ({
+      id: `sub-${i + 1}`,
+      slug: `tema-${i + 1}`,
+      grande_area: "Clínica Médica",
+      especialidade: "Clínica Médica",
+      bloco_tema: `TEMA_${i + 1}`,
+      subtema: `Subtema ${i + 1}`,
+      subtema_secundario: null,
+      nivel_complexidade: 1,
+      ordem_pedagogica: i + 1,
+      aliases: [],
+      ativo: true,
+    }));
+
+    const provas = catalogo12.map((c, i) => ({
+      instituicao: "ENARE",
+      ano: 2025,
+      id_questao: `pq-${i + 1}`,
+      grande_area: "Clínica Médica",
+      tema_central: c.bloco_tema,
+      subtema_id: c.id,
+    }));
+
+    const respostas = catalogo12.map((c, i) => ({
+      id_questao: `r-${i + 1}`,
+      data_resposta: "2026-12-20",
+      acertou: false,
+      motivo: "nao_sei" as const,
+      dificuldade: "media" as const,
+      grande_area: "Clínica Médica",
+      especialidade: "Clínica Médica",
+      tema_central: c.bloco_tema,
+      tema: c.subtema,
+      subtema_id: c.id,
+    }));
+
+    const res = calcularAnaliseDesempenho({
+      respostas,
+      provas,
+      catalogo: catalogo12,
+      provasAlvo: [{ instituicao: "ENARE", peso: 5 }],
+      snapshots: [],
+    });
+
+    expect(res.predicoesProvas[0].gargalos).toHaveLength(10);
+  });
 });

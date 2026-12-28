@@ -4,6 +4,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P23 — Redesenho enxuto da Predição de Provas em `/estatisticas` (Card limpo + Drawer lateral):**
+  - `src/lib/estatisticas-service.ts` e `src/components/estatisticas-dashboard.tsx`: cards da grade simplificados exibindo apenas Banca, Tier, Nota Estimada (%) e Corte Médio; clique abre Drawer lateral direito (com troca rápida de banca, `Esc` para fechar, Margem ±, Cobertura, Confiança, *"Na própria banca"*, detalhamento do corte e Top 10 gargalos). Coberto por TDD em `tests/unit/estatisticas-predicao.test.ts`.
 - **P17 — Sugestão de questões por subdivisão da lista do bloco em Hoje (`/`) (Opção B — Híbrida):**
   - `src/lib/lista-bloco-sugestao.ts`, `src/lib/hoje-service.ts` e `src/components/hoje-queue-board.tsx`: botão expansível `Lista (Nq)` nos cards de Hoje com recálculo instantâneo (`8/12/15/20/25q`), distribuição proporcional por subdivisões (`tema_path` por fraqueza em Revisões; `tags_estrategia` por incidência nas Provas-Alvo em Novos), distribuição por Banca-Alvo e split **Pré-teste × Fixação**. Coberto por TDD em `tests/unit/p17-sugestao-lista-bloco.test.ts`.
 - **P16 — Geração de Simulados (Balizamento & Bimestral) + Ajuste do badge `SIMULADO` (`P03`):**

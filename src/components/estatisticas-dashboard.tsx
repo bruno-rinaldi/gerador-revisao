@@ -86,12 +86,45 @@ export function EstatisticasDashboard({
   } | null>(null);
   const [snapPending, startSnapTransition] = useTransition();
 
-  // Bloco 4: Filtro de tier das provas + Especialidade prestada (notas de corte)
+  // Bloco 4: Filtro de tier das provas + Especialidade prestada + Drawer lateral (P23)
   const [tierFilter, setTierFilter] = useState<"todas" | "Q1" | "Q2" | "Q3">(
     "todas",
   );
+  const [selectedBanca, setSelectedBanca] = useState<string | null>(null);
   const [especialidadeAlvo, setEspecialidadeAlvo] =
     useState<EspecialidadeAcessoDireto>("Psiquiatria");
+
+  useEffect(() => {
+    if (!selectedBanca) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setSelectedBanca(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedBanca]);
+
+  const bancaAtiva = useMemo(
+    () =>
+      selectedBanca
+        ? (data.predicoesProvas.find((p) => p.instituicao === selectedBanca) ??
+          null)
+        : null,
+    [data.predicoesProvas, selectedBanca],
+  );
+  const corteAtivo = bancaAtiva
+    ? obterNotaCorteBanca(bancaAtiva.instituicao, especialidadeAlvo)
+    : null;
+  const deltaAtivo =
+    bancaAtiva &&
+    data.totalRespostas > 0 &&
+    corteAtivo &&
+    corteAtivo.cortePrimeiraFasePct !== null
+      ? Number(
+          (
+            bancaAtiva.notaEstimadaPct - corteAtivo.cortePrimeiraFasePct
+          ).toFixed(1),
+        )
+      : null;
 
   useEffect(() => {
     try {
@@ -743,7 +776,7 @@ export function EstatisticasDashboard({
             , os cards de predição por banca aparecerão aqui automaticamente.
           </div>
         ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {examsVisiveis.map((p) => {
               const corte = obterNotaCorteBanca(
                 p.instituicao,
@@ -759,158 +792,364 @@ export function EstatisticasDashboard({
                       ),
                     )
                   : null;
+              const isSelected = selectedBanca === p.instituicao;
 
               return (
-              <article
-                key={p.instituicao}
-                className="flex flex-col gap-3 rounded-xl border border-[#dadce0] bg-white p-4 transition hover:border-[#aecbfa]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-[#202124]">
-                      {p.instituicao}
-                    </h3>
-                    <p className="mt-0.5 text-[11px] text-[#5f6368]">
-                      <span className="rounded-full bg-[#e8f0fe] px-2 py-0.5 font-semibold text-[#1a73e8]">
-                        {p.tier} (Peso {p.peso})
-                      </span>{" "}
-                      · {p.perfilDificuldade} · {p.totalQuestoesBase}q
-                    </p>
-                  </div>
-
-                  <div
-                    className={`text-2xl font-bold tabular-nums ${
-                      data.totalRespostas > 0
-                        ? scoreColorClass(p.notaEstimadaPct)
-                        : "text-[#5f6368]"
-                    }`}
-                  >
-                    {data.totalRespostas > 0
-                      ? `${p.notaEstimadaPct.toFixed(1)}%`
-                      : "—"}
-                  </div>
-                </div>
-
-                {/* Média histórica de corte (1ª fase + nota final c/ currículo/prática) */}
-                {corte && (
-                  <div className="rounded-lg border border-[#d2e3fc] bg-[#f8fbff] px-3 py-2 text-[11px] tabular-nums">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="font-semibold text-[#174ea6]">
-                        Corte médio · {corte.especialidade} ({corte.periodo})
-                      </span>
-                      {corte.tipoDado === "estimado" && (
-                        <span className="rounded bg-[#fef7e0] px-1.5 py-0.5 text-[10px] font-medium text-[#b06000]">
-                          Ref. estimada
+                <button
+                  key={p.instituicao}
+                  type="button"
+                  onClick={() => setSelectedBanca(p.instituicao)}
+                  className={`flex flex-col justify-between gap-3 rounded-xl border bg-white p-4 text-left transition ${
+                    isSelected
+                      ? "border-[#1a73e8] ring-2 ring-[#1a73e8]/20"
+                      : "border-[#dadce0] hover:border-[#aecbfa] hover:bg-[#f8fbff]/40"
+                  }`}
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="truncate text-sm font-bold text-[#202124]">
+                          {p.instituicao}
+                        </h3>
+                        <span className="shrink-0 rounded-full bg-[#e8f0fe] px-2 py-0.5 text-[10px] font-semibold text-[#1a73e8]">
+                          {p.tier}
                         </span>
-                      )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#5f6368]">
+                        Peso {p.peso} · {p.totalQuestoesBase}q na base
+                      </p>
                     </div>
 
-                    {corte.tipoDado === "nao_ofertada" ? (
-                      <p className="mt-1 text-[#5f6368]">
-                        {corte.observacao ??
-                          "Sem oferta regular em Acesso Direto nesta banca."}
-                      </p>
-                    ) : (
-                      <>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[#202124]">
+                    <div
+                      className={`shrink-0 text-2xl font-bold tabular-nums ${
+                        data.totalRespostas > 0
+                          ? scoreColorClass(p.notaEstimadaPct)
+                          : "text-[#5f6368]"
+                      }`}
+                    >
+                      {data.totalRespostas > 0
+                        ? `${p.notaEstimadaPct.toFixed(1)}%`
+                        : "—"}
+                    </div>
+                  </div>
+
+                  {/* Card enxuto de Corte Médio */}
+                  {corte && (
+                    <div className="w-full rounded-lg border border-[#d2e3fc] bg-[#f8fbff] px-3 py-2 text-[11px] tabular-nums">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate font-semibold text-[#174ea6]">
+                          Corte · {corte.especialidade}
+                        </span>
+                        {deltaPrimeiraFase !== null && (
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              deltaPrimeiraFase >= 0
+                                ? "bg-[#e6f4ea] text-[#137333]"
+                                : "bg-[#fce8e6] text-[#c5221f]"
+                            }`}
+                          >
+                            {deltaPrimeiraFase >= 0
+                              ? `+${deltaPrimeiraFase.toFixed(1)}`
+                              : deltaPrimeiraFase.toFixed(1)}{" "}
+                            pts
+                          </span>
+                        )}
+                      </div>
+
+                      {corte.tipoDado === "nao_ofertada" ? (
+                        <p className="mt-1 text-[10.5px] text-[#5f6368]">
+                          Sem oferta regular em Acesso Direto.
+                        </p>
+                      ) : (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[#202124]">
                           <span>
-                            1ª fase (Obj):{" "}
+                            1ª fase:{" "}
                             <strong>
                               {corte.cortePrimeiraFasePct?.toFixed(1)}%
                             </strong>
                           </span>
                           {corte.corteFinalPct !== null && (
                             <span>
-                              Nota final:{" "}
-                              <strong>
-                                {corte.corteFinalPct.toFixed(1)}%
-                              </strong>
-                            </span>
-                          )}
-                          {deltaPrimeiraFase !== null && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                deltaPrimeiraFase >= 0
-                                  ? "bg-[#e6f4ea] text-[#137333]"
-                                  : "bg-[#fce8e6] text-[#c5221f]"
-                              }`}
-                            >
-                              {deltaPrimeiraFase >= 0
-                                ? `+${deltaPrimeiraFase.toFixed(1)} pts`
-                                : `${deltaPrimeiraFase.toFixed(1)} pts`}{" "}
-                              vs 1ª fase
+                              Final:{" "}
+                              <strong>{corte.corteFinalPct.toFixed(1)}%</strong>
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[10px] text-[#5f6368]">
-                          {corte.composicaoFases}
-                          {corte.observacao ? ` · ${corte.observacao}` : ""}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <div className="rounded-lg border border-[#eceff1] bg-[#f8f9fa] px-3 py-2 text-[11px] text-[#5f6368] tabular-nums">
-                  <div>
-                    Margem:{" "}
-                    <strong className="text-[#202124]">
-                      {data.totalRespostas > 0 ? `±${p.margemPct}%` : "—"}
-                    </strong>{" "}
-                    · Cobertura:{" "}
-                    <strong className="text-[#202124]">
-                      {p.coberturaPct}%
-                    </strong>{" "}
-                    · Confiança:{" "}
-                    <strong className="text-[#202124]">{p.confianca}</strong>
-                  </div>
-                  <div className="mt-1">
-                    Na própria banca:{" "}
-                    <strong className="text-[#202124]">
-                      {p.naPropriaBanca.pct !== null
-                        ? `${p.naPropriaBanca.pct}% (${p.naPropriaBanca.acertos}/${p.naPropriaBanca.total}q)`
-                        : "0 questões resolvidas"}
-                    </strong>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#5f6368]">
-                    Principais gargalos nesta banca
-                  </p>
-                  {p.gargalos.length === 0 ? (
-                    <p className="mt-1 text-xs text-[#5f6368]">
-                      Resolva questões vinculadas para identificar gargalos.
-                    </p>
-                  ) : (
-                    <ul className="mt-1.5 space-y-1 text-xs tabular-nums">
-                      {p.gargalos.map((g) => (
-                        <li
-                          key={`${p.instituicao}-${g.tema}`}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          <span className="truncate font-medium text-[#202124]">
-                            • {g.tema}
-                          </span>
-                          <span
-                            className={`shrink-0 font-semibold ${scoreColorClass(g.acertoPct)}`}
-                          >
-                            {g.acertoPct}%{" "}
-                            <span className="font-normal text-[#5f6368]">
-                              ({g.minhasQuestoes}q · inc {g.incidenciaPct}%)
-                            </span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                      )}
+                    </div>
                   )}
-                </div>
-              </article>
+
+                  <div className="flex w-full items-center justify-between text-[11px] text-[#5f6368]">
+                    <span>
+                      {p.gargalos.length > 0
+                        ? `${p.gargalos.length} gargalo(s) mapeado(s)`
+                        : "Clique para ver detalhes"}
+                    </span>
+                    <span className="font-medium text-[#1a73e8]">
+                      Detalhes →
+                    </span>
+                  </div>
+                </button>
               );
             })}
           </div>
         )}
       </section>
+
+      {/* Drawer Lateral Direito de Detalhamento da Banca (P23 — Opção 2) */}
+      {bancaAtiva && (
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/30 lg:bg-black/15"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalhes da banca ${bancaAtiva.instituicao}`}
+          onClick={() => setSelectedBanca(null)}
+        >
+          <aside
+            className="flex h-full w-full max-w-md flex-col border-l border-[#dadce0] bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Cabeçalho do Drawer */}
+            <div className="border-b border-[#dadce0] p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-semibold text-[#202124]">
+                      {bancaAtiva.instituicao}
+                    </h3>
+                    <span className="rounded-full bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-semibold text-[#1a73e8]">
+                      {bancaAtiva.tier} (Peso {bancaAtiva.peso})
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#5f6368]">
+                    {bancaAtiva.perfilDificuldade} ·{" "}
+                    {bancaAtiva.totalQuestoesBase} questões na base
+                    {bancaAtiva.anos.length > 0
+                      ? ` (${bancaAtiva.anos[bancaAtiva.anos.length - 1]}–${bancaAtiva.anos[0]})`
+                      : ""}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedBanca(null)}
+                  aria-label="Fechar painel lateral"
+                  className="rounded-lg px-2 py-1 text-sm text-[#5f6368] hover:bg-[#f1f3f4]"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Troca rápida de banca em 1 clique */}
+              {examsVisiveis.length > 1 && (
+                <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+                  {examsVisiveis.map((ex) => (
+                    <button
+                      key={`sw-${ex.instituicao}`}
+                      type="button"
+                      onClick={() => setSelectedBanca(ex.instituicao)}
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                        ex.instituicao === bancaAtiva.instituicao
+                          ? "bg-[#1a73e8] text-white"
+                          : "border border-[#dadce0] bg-[#f8f9fa] text-[#5f6368] hover:bg-[#f1f3f4]"
+                      }`}
+                    >
+                      {ex.instituicao}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Corpo rolável do Drawer */}
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {/* Nota estimada + métricas de confiabilidade */}
+              <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+                <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-3">
+                  <p className="text-[11px] text-[#5f6368]">Nota Estimada</p>
+                  <p
+                    className={`mt-0.5 text-2xl font-bold ${
+                      data.totalRespostas > 0
+                        ? scoreColorClass(bancaAtiva.notaEstimadaPct)
+                        : "text-[#5f6368]"
+                    }`}
+                  >
+                    {data.totalRespostas > 0
+                      ? `${bancaAtiva.notaEstimadaPct.toFixed(1)}%`
+                      : "—"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5f6368]">
+                    Margem:{" "}
+                    <strong className="text-[#202124]">
+                      {data.totalRespostas > 0
+                        ? `±${bancaAtiva.margemPct}%`
+                        : "—"}
+                    </strong>
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-3">
+                  <p className="text-[11px] text-[#5f6368]">
+                    Cobertura & Confiança
+                  </p>
+                  <p className="mt-0.5 text-2xl font-bold text-[#202124]">
+                    {bancaAtiva.coberturaPct}%
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5f6368]">
+                    Confiança:{" "}
+                    <strong className="text-[#202124]">
+                      {bancaAtiva.confianca}
+                    </strong>
+                  </p>
+                </div>
+
+                <div className="col-span-2 rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-3">
+                  <p className="text-[11px] text-[#5f6368]">
+                    Desempenho real na própria banca (questões + simulados)
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-[#202124]">
+                    {bancaAtiva.naPropriaBanca.pct !== null
+                      ? `${bancaAtiva.naPropriaBanca.pct}% (${bancaAtiva.naPropriaBanca.acertos}/${bancaAtiva.naPropriaBanca.total}q)`
+                      : "0 questões resolvidas nesta banca"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Detalhamento completo do Corte Histórico */}
+              {corteAtivo && (
+                <div className="rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-3.5 text-xs tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-semibold text-[#174ea6]">
+                      Corte histórico · {corteAtivo.especialidade} (
+                      {corteAtivo.periodo})
+                    </span>
+                    {corteAtivo.tipoDado === "estimado" && (
+                      <span className="rounded bg-[#fef7e0] px-1.5 py-0.5 text-[10px] font-medium text-[#b06000]">
+                        Ref. estimada
+                      </span>
+                    )}
+                  </div>
+
+                  {corteAtivo.tipoDado === "nao_ofertada" ? (
+                    <p className="mt-1.5 text-[#5f6368]">
+                      {corteAtivo.observacao ??
+                        "Sem oferta regular em Acesso Direto nesta banca."}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-[#202124]">
+                        <span>
+                          1ª fase (Obj):{" "}
+                          <strong>
+                            {corteAtivo.cortePrimeiraFasePct?.toFixed(1)}%
+                          </strong>
+                        </span>
+                        {corteAtivo.corteFinalPct !== null && (
+                          <span>
+                            Nota final:{" "}
+                            <strong>
+                              {corteAtivo.corteFinalPct.toFixed(1)}%
+                            </strong>
+                          </span>
+                        )}
+                        {deltaAtivo !== null && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                              deltaAtivo >= 0
+                                ? "bg-[#e6f4ea] text-[#137333]"
+                                : "bg-[#fce8e6] text-[#c5221f]"
+                            }`}
+                          >
+                            {deltaAtivo >= 0
+                              ? `+${deltaAtivo.toFixed(1)} pts`
+                              : `${deltaAtivo.toFixed(1)} pts`}{" "}
+                            vs 1ª fase
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-[#5f6368]">
+                        {corteAtivo.composicaoFases}
+                        {corteAtivo.observacao
+                          ? ` · ${corteAtivo.observacao}`
+                          : ""}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Lista ampliada de Principais Gargalos (Top 10) */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-[#5f6368]">
+                    Principais Gargalos nesta Banca (Top{" "}
+                    {bancaAtiva.gargalos.length})
+                  </h4>
+                  <span className="text-[10.5px] text-[#5f6368]">
+                    Ordenado por impacto na nota
+                  </span>
+                </div>
+
+                {bancaAtiva.gargalos.length === 0 ? (
+                  <p className="mt-2 rounded-xl border border-dashed border-[#dadce0] bg-[#f8f9fa] p-4 text-xs text-[#5f6368]">
+                    Resolva questões vinculadas aos temas desta banca para
+                    mapear os principais gargalos de perda de pontos.
+                  </p>
+                ) : (
+                  <ul className="mt-2.5 space-y-2 text-xs tabular-nums">
+                    {bancaAtiva.gargalos.map((g, idx) => (
+                      <li
+                        key={`${bancaAtiva.instituicao}-${g.tema}`}
+                        className="rounded-xl border border-[#dadce0] bg-white p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold text-[#202124]">
+                            <span className="mr-1.5 text-[11px] font-normal text-[#5f6368]">
+                              #{idx + 1}
+                            </span>
+                            {g.tema}
+                          </span>
+                          <span
+                            className={`shrink-0 font-bold ${scoreColorClass(g.acertoPct)}`}
+                          >
+                            {g.acertoPct}%
+                          </span>
+                        </div>
+
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e8eaed]">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.max(4, Math.min(100, g.acertoPct))}%`,
+                              backgroundColor:
+                                g.acertoPct >= 75
+                                  ? "#1e8e3e"
+                                  : g.acertoPct >= 65
+                                    ? "#f9ab00"
+                                    : "#d93025",
+                            }}
+                          />
+                        </div>
+
+                        <p className="mt-1 text-[11px] text-[#5f6368]">
+                          Suas questões:{" "}
+                          <strong className="text-[#202124]">
+                            {g.minhasQuestoes}q
+                          </strong>{" "}
+                          · Incidência na banca:{" "}
+                          <strong className="text-[#202124]">
+                            {g.incidenciaPct}%
+                          </strong>
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
