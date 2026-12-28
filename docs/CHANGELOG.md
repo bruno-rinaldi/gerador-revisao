@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P19 — Preceptor Socrático nativo no App via API do Gemini (exclusivo Admin):**
+  - Migration `supabase/migrations/0010_sessoes_socraticas_admin.sql` (`gerador_revisao.sessoes_socraticas_usuario` com RLS exclusivo Admin, incluída no backup `P01` — 12 tabelas).
+  - `src/lib/gemini-socratico.ts` (`GEMINI_API_KEY` server-only, `gemini-3.5-flash`, streaming SSE e fallback automático de `google_search`), rotas `/api/admin/socratico/{chat,resumo,salvar}` (bloqueio `403` não-Admin) e `src/components/preceptor-socratico-drawer.tsx` integrado em **Hoje (`/`)** e **6 Grandes Áreas (`/areas`)** salvando **Regra de Bolso** direto em `/regras` + arquivamento pronto para `P13`/`P14`. Coberto por TDD em `tests/unit/p19-preceptor-gemini.test.ts`.
 - **P05 — Notas de corte editáveis por banca e especialidade em `/estatisticas`:**
   - Migration `supabase/migrations/0009_notas_corte_custom.sql` (`notas_corte_custom jsonb` em `gerador_revisao.config_estudo_usuario`).
   - `src/lib/notas-corte-bancas.ts`, `src/lib/estatisticas-service.ts`, `src/app/(workspace)/estatisticas/actions.ts` e `src/components/estatisticas-dashboard.tsx`: edição inline de **1ª fase (%)**, **Nota final (%)** e **Hospital/observação** no Drawer lateral de cada banca (incluindo bancas novas), badge **`Editado`** nos cards, recálculo imediato do Delta e botão **`Restaurar padrão`**. Coberto por TDD em `tests/unit/notas-corte-bancas.test.ts`.

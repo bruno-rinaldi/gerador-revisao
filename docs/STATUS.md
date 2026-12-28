@@ -85,6 +85,9 @@
 - [x] **P05 — Notas de Corte Editáveis por Banca e Especialidade (`/estatisticas`):**
   - Migration `supabase/migrations/0009_notas_corte_custom.sql` aplicada no Supabase remoto (`notas_corte_custom jsonb` em `config_estudo_usuario`), `src/lib/notas-corte-bancas.ts`, `src/lib/estatisticas-service.ts`, `src/app/(workspace)/estatisticas/actions.ts` (`salvarNotaCorteCustomAction`) e edição inline no Drawer lateral de `src/components/estatisticas-dashboard.tsx` (com `Restaurar padrão`, suporte a bancas novas e recálculo imediato do Delta), validado em `tests/unit/notas-corte-bancas.test.ts`.
 
+- [x] **P19 — Preceptor Socrático Nativo via API do Gemini (Exclusivo Admin):**
+  - Migration `supabase/migrations/0010_sessoes_socraticas_admin.sql` aplicada no Supabase remoto (`gerador_revisao.sessoes_socraticas_usuario`, incluída no backup `P01` — 12 tabelas), `src/lib/gemini-socratico.ts` (`GEMINI_API_KEY` server-only, `gemini-3.5-flash`, streaming SSE e fallback de grounding), rotas `/api/admin/socratico/{chat,resumo,salvar}` e `src/components/preceptor-socratico-drawer.tsx` integrado em `/` e `/areas` salvando Regra de Bolso direto em `/regras`, validado em `tests/unit/p19-preceptor-gemini.test.ts`.
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -92,7 +95,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P19`..`P22`, `P06`..`P14`; concluídos: `P01`, `P03`, `P04`, `P05`, `P15`, `P16`, `P17`, `P18`, `P23`, `P24`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P06`..`P14`, `P20`..`P22`; concluídos: toda a Prioridade Alta — `P01`, `P03`, `P04`, `P05`, `P15`, `P16`, `P17`, `P18`, `P19`, `P23`, `P24`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

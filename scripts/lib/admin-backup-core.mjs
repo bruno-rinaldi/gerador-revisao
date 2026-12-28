@@ -70,6 +70,12 @@ export const TABELAS_BACKUP_CLI = [
     orderBy: ["id"],
     compartilhada: false,
   },
+  {
+    table: "sessoes_socraticas_usuario",
+    select: "*",
+    orderBy: ["id"],
+    compartilhada: false,
+  },
 ];
 
 /**
