@@ -24,6 +24,10 @@ import {
   gerarArquivoPromptSocratico,
   gerarPromptSocratico,
 } from "@/lib/prompt-socratico";
+import {
+  deveExibirLembretePosTeoria,
+  montarUrlRevisaoAtivaRegras,
+} from "@/lib/regras-cloze";
 
 type FiltroHoje = "todos" | "revisao" | "estudo_novo" | "pendentes";
 
@@ -85,6 +89,9 @@ export function HojeQueueBoard({
   >({});
   const [preceptorTarget, setPreceptorTarget] =
     useState<PreceptorSessionTarget | null>(null);
+  const [lembretePosTeoria, setLembretePosTeoria] = useState<
+    ResumoPainelHoje["filaHoje"][number] | null
+  >(null);
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -176,6 +183,9 @@ export function HojeQueueBoard({
         return;
       }
       setConcluidosLocais((prev) => new Set([...prev, bloco.subtemaSlug]));
+      if (deveExibirLembretePosTeoria(bloco.tipo)) {
+        setLembretePosTeoria(bloco);
+      }
 
       if (deveExportarPrompt) {
         const arquivo = gerarArquivoPromptSocratico({
@@ -416,6 +426,58 @@ export function HojeQueueBoard({
             }`}
           >
             {feedback.texto}
+          </div>
+        )}
+
+        {lembretePosTeoria && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#a8dab5] bg-[#e6f4ea] px-4 py-3 text-xs text-[#137333]">
+            <div>
+              <strong>✓ Bloco concluído!</strong>{" "}
+              <span>
+                Consolidar &ldquo;{lembretePosTeoria.subtemaNome}&rdquo; de
+                memória (2 min)?
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canUseSocraticPrompt && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const alvo = lembretePosTeoria;
+                    setLembretePosTeoria(null);
+                    setPreceptorTarget({
+                      subtemaId: alvo.subtemaId,
+                      subtemaSlug: alvo.subtemaSlug,
+                      subtemaNome: alvo.subtemaNome,
+                      grandeArea: alvo.grandeArea,
+                      temaCentral: alvo.blocoTema,
+                      caminhosErros: alvo.caminhosErrosTeoricos,
+                      errosIds: alvo.errosIds,
+                      motivoDominante: alvo.motivoDominante,
+                      modoInicial: "feynman",
+                    });
+                  }}
+                  className="rounded-lg bg-[#6a1b9a] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#53157a]"
+                >
+                  Feynman no Preceptor →
+                </button>
+              )}
+              <Link
+                href={montarUrlRevisaoAtivaRegras(lembretePosTeoria.grandeArea)}
+                className="rounded-lg border border-[#1a73e8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1a73e8] transition hover:bg-[#e8f0fe]"
+              >
+                Revisão ativa em /regras →
+              </Link>
+              <button
+                type="button"
+                aria-label="Dispensar lembrete pós-teoria"
+                title="Dispensar"
+                onClick={() => setLembretePosTeoria(null)}
+                className="rounded px-1.5 py-0.5 text-sm font-semibold text-[#137333] hover:bg-[#ceead6]"
+              >
+                ×
+              </button>
+            </div>
           </div>
         )}
 

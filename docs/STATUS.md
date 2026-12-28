@@ -1,6 +1,6 @@
 # Status do Projeto — Gerador de Revisão
 
-> **Última atualização:** 2026-12-27  
+> **Última atualização:** 2026-12-28  
 > **Versão atual:** **`v1.0.0` (Primeira Versão Estável em Produção — `https://gerador-revisao.vercel.app`)**  
 > **Governança pós-`v1.0.0`:** a branch `main` permanece estável; todas as novas melhorias de [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P01`..`P23`) devem ser desenvolvidas em **branches dedicadas** e integradas via **Pull Request (PR)**.
 
@@ -88,6 +88,9 @@
 - [x] **P19 — Preceptor Socrático Nativo via API do Gemini + NIH/PubMed + Pasta Local + 3 Modos (Exclusivo Admin):**
   - Migration `supabase/migrations/0010_sessoes_socraticas_admin.sql` aplicada no Supabase remoto (`gerador_revisao.sessoes_socraticas_usuario`, incluída no backup `P01` — 12 tabelas), `src/lib/gemini-socratico.ts` (`GEMINI_API_KEY` server-only, `gemini-3.5-flash`, streaming SSE e 3 modos `Vinheta / Feynman / Roteiro 2PL2R`), `src/lib/pubmed-referencias.ts` (busca gratuita Europe PMC / NIH PubMed com PMIDs reais clicáveis), `src/lib/socratico-markdown.ts` + `src/lib/local-folder-export.ts` (gravação automática `.md` em `sessoes-socraticas/conversas/` e `referencias/` mantendo o Supabase enxuto), rotas `/api/admin/socratico/{chat,referencias,resumo,salvar}` e `src/components/preceptor-socratico-drawer.tsx` integrado em `/` (inclusive botão `Preceptor pós-pré-teste →` na faixa do Pré-teste `P24`) e `/areas`. Validado em `tests/unit/p19-preceptor-gemini.test.ts` e `tests/unit/p19-pubmed-e-modos.test.ts`.
 
+- [x] **P25 — Revisão Ativa em `/regras` (`{{...}}` Cloze reversível) + Lembrete Pós-Teoria (Fora do Pomodoro):**
+  - Parser puro `src/lib/regras-cloze.ts` (zero migration SQL, 100% reversível), toggle **`Revisão ativa`** + barra de sessão + botão **`{{ Marcar lacuna }}`** em `src/components/regras-bolso-board.tsx` e `src/app/(workspace)/regras/page.tsx` (`?ativo=1&area=...`), faixa discreta pós-conclusão de bloco em `src/components/hoje-queue-board.tsx` com atalhos **`Feynman no Preceptor →`** (Admin) e **`Revisão ativa em /regras →`** mantendo `pomodoro-timer.tsx` 100% intocado, e guia prático em `docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`. Validado em `tests/unit/p25-regras-cloze.test.ts` (7 testes TDD).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -95,7 +98,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P06`..`P14`, `P20`..`P22`; concluídos: toda a Prioridade Alta — `P01`, `P03`, `P04`, `P05`, `P15`, `P16`, `P17`, `P18`, `P19`, `P23`, `P24`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P06`..`P14`, `P20`..`P22`; concluídos: toda a Prioridade Alta — `P01`, `P03`, `P04`, `P05`, `P15`, `P16`, `P17`, `P18`, `P19`, `P23`, `P24` — e `P25`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

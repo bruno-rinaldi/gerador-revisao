@@ -1,6 +1,6 @@
 # Pendências e Backlog Oficial de Melhorias — Gerador de Revisão
 
-> **Última atualização:** 2026-12-27  
+> **Última atualização:** 2026-12-28  
 > **Documento oficial de governança:** toda nova melhoria ou pendência do projeto deve obrigatoriamente seguir o protocolo abaixo.
 
 ---
@@ -51,8 +51,8 @@
 - [ ] **P06 — Histórico de sessões do Pomodoro (`45–50/18`)**
   - **Objetivo:** registrar no banco os ciclos de foco concluídos por dia (minutos líquidos focados, modo *Questões* vs *Teoria*) para acompanhar consistência semanal de horas líquidas.
 
-- [ ] **P25 — Revisão Ativa em `/regras` (Lacunas `{{...}}` Cloze) + Lembrete de Recuperação Pós-Teoria**
-  - **Objetivo:** adicionar em `/regras` um toggle reversível **`Modo Revisão Ativa`** que oculta trechos marcados com `{{...}}` para recuperação ativa rápida antes de revelar (sem criar fila paralela tipo Anki), além de um atalho discreto de recuperação pós-teoria **fora** do componente visual do Pomodoro (mantendo o Pomodoro minimalista como cronômetro puro).
+- [x] **P25 — Revisão Ativa em `/regras` (Lacunas `{{...}}` Cloze) + Lembrete de Recuperação Pós-Teoria** *(Concluído em 2026-12-28 · branch `feat/p25-revisao-ativa-regras`)*
+  - **Entregue:** parser puro e reversível `src/lib/regras-cloze.ts` (zero migration SQL), toggle **`Revisão ativa`** em `/regras` (`src/components/regras-bolso-board.tsx` + query params `?ativo=1&area=...` em `src/app/(workspace)/regras/page.tsx`) ocultando lacunas `{{...}}` em pílulas clicáveis `[ ••• ]` e ocultando o corpo de regras antigas sem marcação com **`Revelar regra`**, botão **`{{ Marcar lacuna }}`** na criação e edição, faixa discreta de recuperação pós-teoria em **Hoje (`/`)** ao concluir blocos (fora do Pomodoro, mantendo-o 100% intocado, com atalhos **`Feynman no Preceptor →`** e **`Revisão ativa em /regras →`**) e guia completo em [`docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`](./GUIA_PRECEPTOR_E_REVISAO_ATIVA.md). Coberto por TDD em `tests/unit/p25-regras-cloze.test.ts`.
 
 - [ ] **P07 — Atalho rápido `+ Regra` em Hoje (`/`) e 6 Grandes Áreas (`/areas`)**
   - **Objetivo:** adicionar botão rápido ao lado de cada subtema para abrir `/regras` já pré-preenchido com a Grande Área e o subtema atual.
