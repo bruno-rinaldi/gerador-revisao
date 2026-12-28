@@ -16,6 +16,7 @@ import {
 } from "@/lib/catalogo-service";
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
 import { getHojeIso } from "@/lib/hoje-service";
+import { isProvaRPlus } from "@/lib/lista-bloco-sugestao";
 import type { ErroCopiavelItem } from "@/lib/erros-filter";
 import { limparNumeralTemaCentral } from "@/lib/parsers/catalogo-trilha";
 import {
@@ -55,6 +56,7 @@ export interface ProvaEstatisticaRow {
   instituicao: string;
   ano: number;
   id_questao?: string | null;
+  modalidade?: string | null;
   grande_area: string | null;
   tema_central?: string | null;
   subtema_id: string | null;
@@ -520,10 +522,13 @@ export function calcularAnaliseDesempenho(params: {
       };
     });
 
-  // Bloco 4: Predição real por banca (exclusivamente para bancas existentes em `provas_questoes`)
+  // Bloco 4: Predição real por banca (exclusivamente Acesso Direto e restrita silenciosamente às Provas-Alvo quando cadastradas)
+  const normBancaKey = (s: string) =>
+    s.trim().toUpperCase().replace(/-/g, " ").replace(/\s+/g, " ");
   const pesoPorBanca = new Map<string, number>();
   for (const p of params.provasAlvo) {
-    pesoPorBanca.set(p.instituicao.trim().toUpperCase(), p.peso);
+    const key = normBancaKey(p.instituicao);
+    if (key) pesoPorBanca.set(key, p.peso);
   }
 
   const taxaAcertoGeral =
@@ -555,6 +560,12 @@ export function calcularAnaliseDesempenho(params: {
   for (const p of params.provas) {
     const inst = p.instituicao.trim();
     if (!inst) continue;
+    // Blindagem estatística: provas R+ não entram na predição de Acesso Direto
+    if (isProvaRPlus(p.modalidade, inst)) continue;
+    // Quando o usuário cadastrou Provas-Alvo, mostra silenciosamente apenas elas
+    if (pesoPorBanca.size > 0 && !pesoPorBanca.has(normBancaKey(inst))) {
+      continue;
+    }
     const list = provasPorBanca.get(inst) ?? [];
     list.push(p);
     provasPorBanca.set(inst, list);
@@ -563,7 +574,7 @@ export function calcularAnaliseDesempenho(params: {
   const predicoesProvas: PredicaoBancaItem[] = [];
 
   for (const [instituicao, listaProvas] of provasPorBanca.entries()) {
-    const peso = pesoPorBanca.get(instituicao.toUpperCase()) ?? 2;
+    const peso = pesoPorBanca.get(normBancaKey(instituicao)) ?? 2;
     const tier = resolveTier(peso);
     const perfilCfg = buscarPerfilBanca(instituicao);
     const anos = [...new Set(listaProvas.map((q) => q.ano))].sort((a, b) => b - a);
@@ -1027,7 +1038,7 @@ export async function carregarAnaliseDesempenhoUsuario(
       db
         .from("provas_questoes")
         .select(
-          "instituicao, ano, id_questao, grande_area, tema_central, subtema_id",
+          "instituicao, ano, id_questao, modalidade, grande_area, tema_central, subtema_id",
           { count: "exact" },
         )
         .order("id", { ascending: true })
@@ -1073,6 +1084,7 @@ export async function carregarAnaliseDesempenhoUsuario(
     instituicao: String(p.instituicao),
     ano: Number(p.ano),
     id_questao: p.id_questao ? String(p.id_questao) : null,
+    modalidade: p.modalidade ? String(p.modalidade) : null,
     grande_area: p.grande_area ? String(p.grande_area) : null,
     tema_central: p.tema_central ? String(p.tema_central) : null,
     subtema_id: p.subtema_id ? String(p.subtema_id) : null,

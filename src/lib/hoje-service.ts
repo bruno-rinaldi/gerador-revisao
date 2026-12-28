@@ -29,8 +29,10 @@ import {
 import type { GrandeAreaCanon } from "@/lib/catalogo-subtemas";
 import {
   extrairTagsSubdivisao,
+  isProvaRPlus,
   sugerirTamanhoListaBloco,
   type BancaPesoItem,
+  type QuestaoCandidataListaBloco,
   type SubdivisaoPesoItem,
   type SugestaoListaBlocoMeta,
 } from "@/lib/lista-bloco-sugestao";
@@ -207,6 +209,11 @@ export function montarResumoHoje(params: {
     instituicao: string;
     subtemaId: string | null;
     tagsEstrategia?: string | null;
+    idQuestao?: string | null;
+    ano?: number | null;
+    nivel?: string | null;
+    modalidade?: string | null;
+    anulada?: boolean | null;
   }>;
   config: ConfigEstudoHoje;
   concluidosHojeSlugs: Set<string>;
@@ -248,7 +255,10 @@ export function montarResumoHoje(params: {
   let questoesHoje = 0;
   let acertosHoje = 0;
 
+  const idsRespondidos = new Set<string>();
   for (const r of params.respostas) {
+    const qid = r.id_questao?.trim();
+    if (qid) idsRespondidos.add(qid);
     if (r.acertou) totalAcertos += 1;
     if (r.data_resposta === params.hojeIso) {
       questoesHoje += 1;
@@ -325,11 +335,13 @@ export function montarResumoHoje(params: {
     }
   }
 
-  // 2. Incidência ponderada nas provas-alvo e distância até a próxima prova
-  const provasComSlug = params.provasQuestoes.map((q) => ({
-    instituicao: q.instituicao,
-    subtemaSlug: q.subtemaId ? (byId.get(q.subtemaId)?.slug ?? null) : null,
-  }));
+  // 2. Incidência ponderada nas provas-alvo (apenas Acesso Direto, sem anuladas) e distância até a próxima prova
+  const provasComSlug = params.provasQuestoes
+    .filter((q) => !q.anulada && !isProvaRPlus(q.modalidade, q.instituicao))
+    .map((q) => ({
+      instituicao: q.instituicao,
+      subtemaSlug: q.subtemaId ? (byId.get(q.subtemaId)?.slug ?? null) : null,
+    }));
   const incidenciaMap = calcularIncidenciaPonderada(
     provasComSlug,
     params.config.provasAlvo,
@@ -525,12 +537,55 @@ export function montarResumoHoje(params: {
     string,
     Map<string, { peso: number; count: number }>
   >();
-  const bancasPorSubId = new Map<string, Map<string, { label: string; count: number; peso: number }>>();
+  const bancasPorSubId = new Map<
+    string,
+    Map<string, { label: string; count: number; peso: number }>
+  >();
+  const candidatasPorSubId = new Map<
+    string,
+    { ad: QuestaoCandidataListaBloco[]; rPlus: QuestaoCandidataListaBloco[]; seen: Set<string> }
+  >();
 
   for (const pq of params.provasQuestoes) {
     if (!pq.subtemaId || !subtemasHojeIds.has(pq.subtemaId)) continue;
+    if (pq.anulada) continue;
+
+    const rPlus = isProvaRPlus(pq.modalidade, pq.instituicao);
     const bancaKey = pq.instituicao.trim().toUpperCase().replace(/-/g, " ");
+    const isAlvo = pesoBancaAlvo.has(bancaKey);
     const pesoB = pesoBancaAlvo.get(bancaKey) ?? (pesoBancaAlvo.size > 0 ? 1 : 2);
+    const tags = extrairTagsSubdivisao(pq.tagsEstrategia);
+
+    // Pool de candidatas inéditas para a Lista Híbrida (P24)
+    const idQ = pq.idQuestao?.trim() ?? "";
+    if (idQ && !idsRespondidos.has(idQ)) {
+      let bucket = candidatasPorSubId.get(pq.subtemaId);
+      if (!bucket) {
+        bucket = { ad: [], rPlus: [], seen: new Set() };
+        candidatasPorSubId.set(pq.subtemaId, bucket);
+      }
+      if (!bucket.seen.has(idQ)) {
+        bucket.seen.add(idQ);
+        const cand: QuestaoCandidataListaBloco = {
+          idQuestao: idQ,
+          banca: pq.instituicao.trim(),
+          ano: typeof pq.ano === "number" && Number.isFinite(pq.ano) ? pq.ano : 0,
+          nivel: pq.nivel ? pq.nivel.trim() : null,
+          isAlvo,
+          pesoBanca: pesoB,
+          isRPlus: rPlus,
+          subdivisao: tags[0] ?? null,
+        };
+        if (rPlus) {
+          bucket.rPlus.push(cand);
+        } else {
+          bucket.ad.push(cand);
+        }
+      }
+    }
+
+    // Estatísticas de incidência e bancas do bloco usam apenas Acesso Direto
+    if (rPlus) continue;
 
     let bMap = bancasPorSubId.get(pq.subtemaId);
     if (!bMap) {
@@ -545,7 +600,6 @@ export function montarResumoHoje(params: {
     curB.count += 1;
     bMap.set(bancaKey, curB);
 
-    const tags = extrairTagsSubdivisao(pq.tagsEstrategia);
     if (tags.length > 0) {
       let tMap = tagsIncidenciaPorSubId.get(pq.subtemaId);
       if (!tMap) {
@@ -662,11 +716,24 @@ export function montarResumoHoje(params: {
         }))
       : [];
 
+    const bucketCand = candidatasPorSubId.get(sub.id);
+    const candidatas: QuestaoCandidataListaBloco[] = bucketCand
+      ? [
+          ...[...bucketCand.ad]
+            .sort((a, b) => b.ano - a.ano || b.pesoBanca - a.pesoBanca)
+            .slice(0, 42),
+          ...[...bucketCand.rPlus]
+            .sort((a, b) => b.ano - a.ano || b.pesoBanca - a.pesoBanca)
+            .slice(0, 12),
+        ]
+      : [];
+
     const sugestaoLista: SugestaoListaBlocoMeta = {
       tamanhoPadrao: tamanhoPadraoLista,
       dEffBlocoPct: aval ? Math.round(aval.dEff * 100) : null,
       subdivisoes,
       bancas,
+      candidatas,
     };
 
     return {
@@ -773,7 +840,10 @@ export async function carregarPainelHoje(
     fetchAllSupabaseRows((from, to) =>
       db
         .from("provas_questoes")
-        .select("instituicao, subtema_id, tags_estrategia", { count: "exact" })
+        .select(
+          "id_questao, instituicao, ano, nivel, modalidade, anulada, subtema_id, tags_estrategia",
+          { count: "exact" },
+        )
         .order("id", { ascending: true })
         .range(from, to),
     ),
@@ -869,6 +939,11 @@ export async function carregarPainelHoje(
       instituicao: String(r.instituicao),
       subtemaId: r.subtema_id ? String(r.subtema_id) : null,
       tagsEstrategia: r.tags_estrategia ? String(r.tags_estrategia) : null,
+      idQuestao: r.id_questao ? String(r.id_questao) : null,
+      ano: typeof r.ano === "number" ? Number(r.ano) : null,
+      nivel: r.nivel ? String(r.nivel) : null,
+      modalidade: r.modalidade ? String(r.modalidade) : null,
+      anulada: Boolean(r.anulada),
     })),
     config,
     concluidosHojeSlugs,

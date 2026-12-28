@@ -79,6 +79,9 @@
 - [x] **P18 — Assistente de Rotina Personalizada em `/agenda` (Questionário Guiado em 5 Passos):**
   - `src/lib/rotina-personalizada.ts`, `src/components/rotina-wizard-modal.tsx` e `src/components/agenda-workspace.tsx`: questionário guiado (Perfil & Base → Semana Real por turnos/±30 min → Ritmo & Blocos → Provas-Alvo & Marcos → Prévia gráfica semanal com diagnósticos de viabilidade) integrado diretamente à `config_estudo_usuario` (sem migration SQL) com opções *Aplicar na Agenda (revisar)* e *Aplicar e Salvar Agora*, coberto por TDD em `tests/unit/p18-rotina-personalizada.test.ts` (5 testes).
 
+- [x] **P24 — Lista Híbrida de IDs (`70% IDs + 30% Livre`), Pré-teste Diagnóstico (Admin), Blindagem/Dosagem R+ e Predição Silenciosa de Provas-Alvo:**
+  - `src/lib/lista-bloco-sugestao.ts`, `src/lib/hoje-service.ts`, `src/components/hoje-queue-board.tsx`, `src/lib/estatisticas-service.ts`, `src/lib/agenda-service.ts` e `src/app/api/simulados/gerar/route.ts`: painel enxuto `Lista (Nq)` com campo digitável (`5–50`), `70%` IDs prontos + `30%` Cota Livre, Pré-teste (5–8q) exclusivo Admin, blindagem de Acesso Direto contra `R+` (com dosagem de até `~20%` em revisões `≥ 70%`) e Predição em `/estatisticas` restrita silenciosamente às Provas-Alvo do usuário. Coberto por TDD em `tests/unit/p24-lista-hibrida-preteste.test.ts` e `tests/unit/estatisticas-predicao.test.ts`.
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -86,7 +89,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P05`, `P19`..`P22`, `P06`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`, `P17`, `P18`, `P23`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P05`, `P19`..`P22`, `P06`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`, `P17`, `P18`, `P23`, `P24`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

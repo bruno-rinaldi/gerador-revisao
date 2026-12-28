@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P24 — Lista Híbrida de IDs (`70% IDs + 30% Cota Livre`), Pré-teste Diagnóstico (Admin), Blindagem/Dosagem R+ e Predição Silenciosa de Provas-Alvo:**
+  - `src/lib/lista-bloco-sugestao.ts`, `src/lib/hoje-service.ts` e `src/components/hoje-queue-board.tsx`: painel enxuto `Lista (Nq)` com campo digitável (`5–50`), entregando `70%` em IDs prontos (`~65%` Provas-Alvo + `~35%` Outras Bancas) e `30%` em Cota Livre (com fallback automático), além de **Pré-teste Diagnóstico (5–8q)** exclusivo do Admin e dosagem de até `~20%` de questões `R+` apenas na Fixação de revisões `≥ 70%`.
+  - `src/lib/estatisticas-service.ts`, `src/lib/agenda-service.ts` e `src/app/api/simulados/gerar/route.ts`: blindagem estatística ignorando provas `R+` em Predição, Incidência e Simulados de Acesso Direto, e exibição silenciosa apenas das Provas-Alvo cadastradas no Bloco 4 de `/estatisticas`. Coberto por TDD em `tests/unit/p24-lista-hibrida-preteste.test.ts` e `tests/unit/estatisticas-predicao.test.ts`.
 - **Fix — Fuso horário oficial de Brasília (`America/Sao_Paulo`) em todo o app:**
   - `src/lib/date-br.ts` (`APP_TIMEZONE = "America/Sao_Paulo"`, `getHojeIso`), reexportado em `src/lib/hoje-service.ts` e aplicado nas rotas/componentes de data (Hoje `/`, Meta diária `P04`, Agenda `/agenda`, `.ICS`, snapshots `/estatisticas`, backup, exportações, prompt socrático e simulados): corrige a virada antecipada do dia às 21h BRT em servidores UTC (Vercel). Coberto por TDD em `tests/unit/date-br.test.ts`.
 - **P18 — Assistente de Rotina Personalizada (Questionário Guiado em 5 passos em `/agenda`):**
