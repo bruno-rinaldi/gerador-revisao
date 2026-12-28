@@ -1,12 +1,19 @@
 import { RegrasBolsoBoard } from "@/components/regras-bolso-board";
 import { requireUser } from "@/lib/auth";
-import { AREAS_REGRAS_BOLSO } from "@/lib/regras-cloze";
+import {
+  AREAS_REGRAS_BOLSO,
+  parsearPrefillNovaRegra,
+} from "@/lib/regras-cloze";
 import { listarRegrasUsuario } from "@/lib/regras-service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type RegrasSearchParams = {
   ativo?: string;
   area?: string;
+  nova?: string;
+  titulo?: string;
+  subtemaId?: string;
+  motivo?: string;
 };
 
 interface RegrasPageProps {
@@ -21,19 +28,21 @@ export default async function RegrasPage({ searchParams }: RegrasPageProps) {
     searchParams ?? Promise.resolve<RegrasSearchParams>({}),
   ]);
 
-  const modoAtivoInicial = params.ativo === "1";
+  const prefillInicial = parsearPrefillNovaRegra(params);
+  const modoAtivoInicial = !prefillInicial && params.ativo === "1";
   const areaParam = params.area?.trim() ?? "";
-  const areaInicial = (AREAS_REGRAS_BOLSO as readonly string[]).includes(
-    areaParam,
-  )
-    ? areaParam
-    : "Todas";
+  const areaInicial =
+    !prefillInicial &&
+    (AREAS_REGRAS_BOLSO as readonly string[]).includes(areaParam)
+      ? areaParam
+      : "Todas";
 
   return (
     <RegrasBolsoBoard
       regrasIniciais={regras}
       modoAtivoInicial={modoAtivoInicial}
       areaInicial={areaInicial}
+      prefillInicial={prefillInicial}
     />
   );
 }

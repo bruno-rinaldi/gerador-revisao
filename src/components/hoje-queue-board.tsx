@@ -26,6 +26,7 @@ import {
 } from "@/lib/prompt-socratico";
 import {
   deveExibirLembretePosTeoria,
+  montarUrlNovaRegra,
   montarUrlRevisaoAtivaRegras,
 } from "@/lib/regras-cloze";
 
@@ -645,6 +646,21 @@ export function HojeQueueBoard({
                       >
                         Lista ({tamanhoLista}q) {listaAberta ? "▴" : "▾"}
                       </button>
+                    )}
+
+                    {bloco.tipo !== "simulado" && (
+                      <Link
+                        href={montarUrlNovaRegra({
+                          grandeArea: bloco.grandeArea,
+                          titulo: bloco.subtemaNome,
+                          subtemaId: bloco.subtemaId,
+                          motivo: bloco.motivoDominante,
+                        })}
+                        title="Abrir /regras pré-preenchida com este subtema"
+                        className="rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3c4043] transition hover:bg-[#f1f3f4]"
+                      >
+                        + Regra
+                      </Link>
                     )}
 
                     {bloco.errosIds.length > 0 && (

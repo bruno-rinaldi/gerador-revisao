@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   atualizarRegraAction,
   criarRegraAction,
@@ -10,7 +10,9 @@ import {
   AREAS_REGRAS_BOLSO,
   envolverSelecaoEmCloze,
   limparMarcacoesCloze,
+  MOLDE_REGRA_CONTRASTIVA,
   parsearClozeRegra,
+  type PrefillNovaRegra,
 } from "@/lib/regras-cloze";
 import type { RegraBolsoItem } from "@/lib/regras-service";
 
@@ -38,15 +40,27 @@ export function RegrasBolsoBoard({
   regrasIniciais,
   modoAtivoInicial = false,
   areaInicial = "Todas",
+  prefillInicial = null,
 }: {
   regrasIniciais: RegraBolsoItem[];
   modoAtivoInicial?: boolean;
   areaInicial?: string;
+  prefillInicial?: PrefillNovaRegra | null;
 }) {
-  const [titulo, setTitulo] = useState("");
+  const [titulo, setTitulo] = useState(prefillInicial?.titulo ?? "");
   const [conteudo, setConteudo] = useState("");
-  const [grandeArea, setGrandeArea] = useState<string>("");
-  const [motivoErro, setMotivoErro] = useState<string>("");
+  const [grandeArea, setGrandeArea] = useState<string>(
+    prefillInicial?.grandeArea ?? "",
+  );
+  const [motivoErro, setMotivoErro] = useState<string>(
+    prefillInicial?.motivoErro ?? "",
+  );
+  const [subtemaId, setSubtemaId] = useState<string | null>(
+    prefillInicial?.subtemaId ?? null,
+  );
+  const [prefillAtivo, setPrefillAtivo] = useState<boolean>(
+    Boolean(prefillInicial),
+  );
   const [idQuestao, setIdQuestao] = useState("");
 
   const [busca, setBusca] = useState("");
@@ -72,6 +86,12 @@ export function RegrasBolsoBoard({
 
   const createTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (prefillInicial && createTextareaRef.current) {
+      createTextareaRef.current.focus();
+    }
+  }, [prefillInicial]);
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -191,6 +211,37 @@ export function RegrasBolsoBoard({
     }
   }
 
+  function aplicarMoldeContrastivoNoTextarea(
+    ref: React.RefObject<HTMLTextAreaElement | null>,
+    valorAtual: string,
+    setValor: (v: string) => void,
+  ) {
+    const trimmed = valorAtual.trim();
+    const novoTexto = trimmed
+      ? `${trimmed}\n${MOLDE_REGRA_CONTRASTIVA}`
+      : MOLDE_REGRA_CONTRASTIVA;
+    setValor(novoTexto);
+    const el = ref.current;
+    if (el) {
+      requestAnimationFrame(() => {
+        el.focus();
+        const alvo = "achado/cenário";
+        const idx = novoTexto.lastIndexOf(alvo);
+        if (idx >= 0) {
+          el.setSelectionRange(idx, idx + alvo.length);
+        }
+      });
+    }
+  }
+
+  function limparPrefill() {
+    setTitulo("");
+    setGrandeArea("");
+    setMotivoErro("");
+    setSubtemaId(null);
+    setPrefillAtivo(false);
+  }
+
   function handleCriar(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
@@ -200,6 +251,7 @@ export function RegrasBolsoBoard({
         conteudo,
         grande_area: grandeArea || null,
         motivo_erro: motivoErro || null,
+        subtema_id: subtemaId || null,
         id_questao: idQuestao.trim() || null,
       });
       if (!res.ok) {
@@ -210,6 +262,8 @@ export function RegrasBolsoBoard({
       setConteudo("");
       setGrandeArea("");
       setMotivoErro("");
+      setSubtemaId(null);
+      setPrefillAtivo(false);
       setIdQuestao("");
     });
   }
@@ -346,6 +400,25 @@ export function RegrasBolsoBoard({
           onSubmit={handleCriar}
           className="space-y-3 rounded-2xl border border-[#dadce0] bg-white p-5"
         >
+          {prefillAtivo && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#aecbfa] bg-[#e8f0fe] px-3 py-2 text-xs text-[#174ea6]">
+              <span>
+                Pré-preenchido a partir de{" "}
+                <strong>
+                  {[grandeArea, titulo].filter(Boolean).join(" · ") ||
+                    "atalho rápido"}
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={limparPrefill}
+                className="rounded-md border border-[#aecbfa] bg-white px-2 py-0.5 text-[11px] font-medium text-[#174ea6] hover:bg-[#f8f9fa]"
+              >
+                Limpar vínculo ×
+              </button>
+            </div>
+          )}
+
           <input
             type="text"
             required
@@ -362,27 +435,42 @@ export function RegrasBolsoBoard({
               rows={3}
               value={conteudo}
               onChange={(e) => setConteudo(e.target.value)}
-              placeholder="Escreva a regra direta para revisar em 10 segundos. Dica: use {{termo}} para criar lacunas testáveis no modo Revisão ativa..."
+              placeholder="Ex. contrastivo: Se {{achado}} → {{conduta}}, e NÃO {{distrator}} porque {{critério}}..."
               className="w-full rounded-lg border border-[#dadce0] bg-[#f8f9fa] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1a73e8] focus:bg-white"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5f6368]">
               <span>
-                Selecione uma palavra e clique ao lado para marcar como lacuna
-                (opcional e 100% reversível).
+                Dica: use <strong>Molde contrastivo</strong> (Illness Script) ou
+                selecione um termo para marcar como lacuna.
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  aplicarClozeNoTextarea(
-                    createTextareaRef,
-                    conteudo,
-                    setConteudo,
-                  )
-                }
-                className="rounded-md border border-dashed border-[#aecbfa] bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-semibold text-[#174ea6] transition hover:bg-[#d2e3fc]"
-              >
-                {"{{ Marcar lacuna }}"}
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    aplicarMoldeContrastivoNoTextarea(
+                      createTextareaRef,
+                      conteudo,
+                      setConteudo,
+                    )
+                  }
+                  className="rounded-md border border-dashed border-[#a8dab5] bg-[#e6f4ea] px-2.5 py-0.5 text-[11px] font-semibold text-[#137333] transition hover:bg-[#ceead6]"
+                >
+                  ⚡ Molde contrastivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    aplicarClozeNoTextarea(
+                      createTextareaRef,
+                      conteudo,
+                      setConteudo,
+                    )
+                  }
+                  className="rounded-md border border-dashed border-[#aecbfa] bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-semibold text-[#174ea6] transition hover:bg-[#d2e3fc]"
+                >
+                  {"{{ Marcar lacuna }}"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -509,7 +597,20 @@ export function RegrasBolsoBoard({
                         onChange={(e) => setEditConteudo(e.target.value)}
                         className="w-full rounded-lg border border-[#dadce0] px-2.5 py-1.5 text-xs outline-none focus:border-[#1a73e8]"
                       />
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            aplicarMoldeContrastivoNoTextarea(
+                              editTextareaRef,
+                              editConteudo,
+                              setEditConteudo,
+                            )
+                          }
+                          className="rounded-md border border-dashed border-[#a8dab5] bg-[#e6f4ea] px-2 py-0.5 text-[10px] font-semibold text-[#137333] transition hover:bg-[#ceead6]"
+                        >
+                          ⚡ Molde contrastivo
+                        </button>
                         <button
                           type="button"
                           onClick={() =>

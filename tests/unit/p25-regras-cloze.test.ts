@@ -3,8 +3,11 @@ import {
   deveExibirLembretePosTeoria,
   envolverSelecaoEmCloze,
   limparMarcacoesCloze,
+  MOLDE_REGRA_CONTRASTIVA,
+  montarUrlNovaRegra,
   montarUrlRevisaoAtivaRegras,
   parsearClozeRegra,
+  parsearPrefillNovaRegra,
 } from "@/lib/regras-cloze";
 
 describe("P25 — Parser e helpers de Revisão Ativa Cloze {{...}} em /regras", () => {
@@ -83,5 +86,53 @@ describe("P25 — Parser e helpers de Revisão Ativa Cloze {{...}} em /regras", 
     );
     expect(montarUrlRevisaoAtivaRegras("Simulado")).toBe("/regras?ativo=1");
     expect(montarUrlRevisaoAtivaRegras(null)).toBe("/regras?ativo=1");
+  });
+
+  it("P07 — monta e parseia URL de atalho + Regra pré-preenchida validando área, motivo e UUID", () => {
+    const uuid = "123e4567-e89b-12d3-a456-426614174000";
+    const url = montarUrlNovaRegra({
+      grandeArea: "Ginecologia e Obstetrícia",
+      titulo: "Pré-eclâmpsia grave",
+      subtemaId: uuid,
+      motivo: "confundi",
+    });
+
+    expect(url).toContain("/regras?");
+    expect(url).toContain("nova=1");
+    expect(url).toContain("motivo=confundi");
+    expect(url).toContain(`subtemaId=${uuid}`);
+
+    const query = Object.fromEntries(new URLSearchParams(url.split("?")[1]));
+    const prefill = parsearPrefillNovaRegra(query);
+    expect(prefill).toEqual({
+      titulo: "Pré-eclâmpsia grave",
+      grandeArea: "Ginecologia e Obstetrícia",
+      subtemaId: uuid,
+      motivoErro: "confundi",
+    });
+
+    // Ignora campos inválidos ou quando nova !== "1"
+    expect(parsearPrefillNovaRegra({ titulo: "X" })).toBeNull();
+    expect(
+      parsearPrefillNovaRegra({
+        nova: "1",
+        area: "Simulado",
+        motivo: "invalido",
+        subtemaId: "nao-e-uuid",
+        titulo: "  Cetoacidose  ",
+      }),
+    ).toEqual({
+      titulo: "Cetoacidose",
+      grandeArea: "",
+      subtemaId: null,
+      motivoErro: "",
+    });
+  });
+
+  it("P07 — fornece molde contrastivo (Illness Script) já compatível com lacunas {{...}}", () => {
+    const parsed = parsearClozeRegra(MOLDE_REGRA_CONTRASTIVA);
+    expect(parsed.totalLacunas).toBeGreaterThanOrEqual(3);
+    expect(MOLDE_REGRA_CONTRASTIVA).toContain("Se ");
+    expect(MOLDE_REGRA_CONTRASTIVA).toContain("NÃO ");
   });
 });

@@ -10,6 +10,7 @@ import type { ArvoreAreaNode } from "@/lib/areas";
 import type { DetalheNoArea } from "@/lib/areas-view-service";
 import type { MotivoResposta } from "@/lib/parsers/respostas-json";
 import { gerarPromptSocratico } from "@/lib/prompt-socratico";
+import { montarUrlNovaRegra } from "@/lib/regras-cloze";
 
 interface AreasTreeExplorerProps {
   arvore: ArvoreAreaNode[];
@@ -307,94 +308,110 @@ export function AreasTreeExplorer({
               </p>
             )}
 
-            {/* Ações rápidas: Copiar IDs de Erros + Preceptor IA + Prompt Socrático (exclusivo Admin) */}
-            {(detalheAtivo.idsErros.length > 0 || canUseSocraticPrompt) && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {detalheAtivo.idsErros.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(
-                        detalheAtivo.idsErros.join(", "),
-                      );
-                      setDrawerCopied("ids");
-                      setTimeout(() => setDrawerCopied(null), 2000);
-                    }}
-                    className="rounded-lg border border-[#dadce0] bg-[#f8f9fa] px-3 py-1.5 text-xs font-medium text-[#202124] hover:bg-[#f1f3f4]"
-                  >
-                    {drawerCopied === "ids"
-                      ? "✓ IDs copiados!"
-                      : `Copiar IDs de Erros (${detalheAtivo.idsErros.length})`}
-                  </button>
-                )}
+            {/* Ações rápidas: Copiar IDs de Erros + + Regra + Preceptor IA + Prompt Socrático (exclusivo Admin) */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {detalheAtivo.idsErros.length > 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(
+                      detalheAtivo.idsErros.join(", "),
+                    );
+                    setDrawerCopied("ids");
+                    setTimeout(() => setDrawerCopied(null), 2000);
+                  }}
+                  className="rounded-lg border border-[#dadce0] bg-[#f8f9fa] px-3 py-1.5 text-xs font-medium text-[#202124] hover:bg-[#f1f3f4]"
+                >
+                  {drawerCopied === "ids"
+                    ? "✓ IDs copiados!"
+                    : `Copiar IDs de Erros (${detalheAtivo.idsErros.length})`}
+                </button>
+              )}
 
-                {canUseSocraticPrompt && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const slug = detalheAtivo.caminho
-                        .normalize("NFD")
-                        .replace(/[\u0300-\u036f]/g, "")
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, "-")
-                        .replace(/^-+|-+$/g, "")
-                        .slice(0, 100);
-                      setPreceptorTarget({
-                        subtemaId: null,
-                        subtemaSlug: slug || "topico-areas",
-                        subtemaNome: detalheAtivo.nome,
-                        grandeArea:
-                          detalheAtivo.caminho.split(" > ")[0] ||
-                          "Clínica Médica",
-                        temaCentral: detalheAtivo.caminho,
-                        caminhosErros:
-                          detalheAtivo.caminhosErrosTeoricos.length > 0
-                            ? detalheAtivo.caminhosErrosTeoricos
-                            : [detalheAtivo.caminho],
-                        errosIds: detalheAtivo.idsErros,
-                        motivoDominante:
-                          detalheAtivo.motivos.confundi >=
-                          detalheAtivo.motivos.nao_sei
-                            ? "confundi"
-                            : "nao_sei",
-                      });
-                    }}
-                    className="rounded-lg bg-[#6a1b9a] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#53157a]"
-                  >
-                    Preceptor IA
-                  </button>
-                )}
+              <Link
+                href={montarUrlNovaRegra({
+                  grandeArea: detalheAtivo.caminho.split(" > ")[0],
+                  titulo: detalheAtivo.nome,
+                  motivo:
+                    detalheAtivo.motivos.confundi > 0 &&
+                    detalheAtivo.motivos.confundi >=
+                      detalheAtivo.motivos.nao_sei
+                      ? "confundi"
+                      : detalheAtivo.motivos.nao_sei > 0
+                        ? "nao_sei"
+                        : null,
+                })}
+                className="rounded-lg border border-[#1a73e8] bg-white px-3 py-1.5 text-xs font-medium text-[#1a73e8] transition hover:bg-[#e8f0fe]"
+              >
+                + Regra
+              </Link>
 
-                {canUseSocraticPrompt &&
-                  (detalheAtivo.motivos.nao_sei > 0 ||
-                    detalheAtivo.motivos.confundi > 0) && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const prompt = gerarPromptSocratico({
-                        subtemaNome: detalheAtivo.nome,
-                        caminhoNo: detalheAtivo.caminho,
-                        caminhosQuestoes: detalheAtivo.caminhosErrosTeoricos,
-                        grandeArea: detalheAtivo.caminho.split(" > ")[0],
-                        motivo:
-                          detalheAtivo.motivos.confundi >=
-                          detalheAtivo.motivos.nao_sei
-                            ? "confundi"
-                            : "nao_sei",
-                      });
-                      await navigator.clipboard.writeText(prompt);
-                      setDrawerCopied("prompt");
-                      setTimeout(() => setDrawerCopied(null), 2000);
-                    }}
-                    className="rounded-lg border border-[#1a73e8] bg-[#e8f0fe] px-3 py-1.5 text-xs font-medium text-[#1a73e8] hover:bg-[#d2e3fc]"
-                  >
-                    {drawerCopied === "prompt"
-                      ? "✓ Prompt copiado!"
-                      : "Copiar Prompt Socrático"}
-                  </button>
-                )}
-              </div>
-            )}
+              {canUseSocraticPrompt && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const slug = detalheAtivo.caminho
+                      .normalize("NFD")
+                      .replace(/[\u0300-\u036f]/g, "")
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-+|-+$/g, "")
+                      .slice(0, 100);
+                    setPreceptorTarget({
+                      subtemaId: null,
+                      subtemaSlug: slug || "topico-areas",
+                      subtemaNome: detalheAtivo.nome,
+                      grandeArea:
+                        detalheAtivo.caminho.split(" > ")[0] ||
+                        "Clínica Médica",
+                      temaCentral: detalheAtivo.caminho,
+                      caminhosErros:
+                        detalheAtivo.caminhosErrosTeoricos.length > 0
+                          ? detalheAtivo.caminhosErrosTeoricos
+                          : [detalheAtivo.caminho],
+                      errosIds: detalheAtivo.idsErros,
+                      motivoDominante:
+                        detalheAtivo.motivos.confundi >=
+                        detalheAtivo.motivos.nao_sei
+                          ? "confundi"
+                          : "nao_sei",
+                    });
+                  }}
+                  className="rounded-lg bg-[#6a1b9a] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#53157a]"
+                >
+                  Preceptor IA
+                </button>
+              )}
+
+              {canUseSocraticPrompt &&
+                (detalheAtivo.motivos.nao_sei > 0 ||
+                  detalheAtivo.motivos.confundi > 0) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const prompt = gerarPromptSocratico({
+                      subtemaNome: detalheAtivo.nome,
+                      caminhoNo: detalheAtivo.caminho,
+                      caminhosQuestoes: detalheAtivo.caminhosErrosTeoricos,
+                      grandeArea: detalheAtivo.caminho.split(" > ")[0],
+                      motivo:
+                        detalheAtivo.motivos.confundi >=
+                        detalheAtivo.motivos.nao_sei
+                          ? "confundi"
+                          : "nao_sei",
+                    });
+                    await navigator.clipboard.writeText(prompt);
+                    setDrawerCopied("prompt");
+                    setTimeout(() => setDrawerCopied(null), 2000);
+                  }}
+                  className="rounded-lg border border-[#1a73e8] bg-[#e8f0fe] px-3 py-1.5 text-xs font-medium text-[#1a73e8] hover:bg-[#d2e3fc]"
+                >
+                  {drawerCopied === "prompt"
+                    ? "✓ Prompt copiado!"
+                    : "Copiar Prompt Socrático"}
+                </button>
+              )}
+            </div>
 
             {/* Distribuição de motivos */}
             <div className="mt-5">

@@ -4,6 +4,10 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P07 — Atalho rápido `+ Regra` em Hoje (`/`) e 6 Grandes Áreas (`/areas`) + Molde Contrastivo (*Illness Script*):**
+  - `src/lib/regras-cloze.ts`: `montarUrlNovaRegra`, `parsearPrefillNovaRegra` e `MOLDE_REGRA_CONTRASTIVA` (`Se {{achado/cenário}} → {{conduta/diagnóstico}} (e NÃO {{distrator}}, porque {{critério discriminador}}).`), cobertos por TDD em `tests/unit/p25-regras-cloze.test.ts`.
+  - `src/components/hoje-queue-board.tsx` e `src/components/areas-tree-explorer.tsx`: botão `+ Regra` nos cards de Hoje e no Drawer de detalhes em `/areas` abrindo `/regras` pré-preenchida.
+  - `src/app/(workspace)/regras/page.tsx` e `src/components/regras-bolso-board.tsx`: pré-preenchimento automático (Título, Grande Área, Motivo e vínculo `subtema_id`) + botão **`⚡ Molde contrastivo`** na criação e edição.
 - **P06 — Histórico de sessões do Pomodoro (`45–50/18`) e Consistência Semanal em `/estatisticas`:**
   - Migration `supabase/migrations/0011_pomodoro_sessoes_usuario.sql` (`gerador_revisao.pomodoro_sessoes_usuario` com RLS individual `auth.uid() = user_id` e dedupe `UNIQUE (user_id, iniciada_em)`, incluída no backup `P01` — 13 tabelas).
   - `src/lib/pomodoro-historico.ts`, `src/lib/pomodoro-historico-service.ts`, `POST /api/pomodoro/sessoes` e gravação silenciosa em `src/components/pomodoro-timer.tsx` (mantendo o visual minimalista do cronômetro intocado).
