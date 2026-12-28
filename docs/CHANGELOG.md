@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P05 — Notas de corte editáveis por banca e especialidade em `/estatisticas`:**
+  - Migration `supabase/migrations/0009_notas_corte_custom.sql` (`notas_corte_custom jsonb` em `gerador_revisao.config_estudo_usuario`).
+  - `src/lib/notas-corte-bancas.ts`, `src/lib/estatisticas-service.ts`, `src/app/(workspace)/estatisticas/actions.ts` e `src/components/estatisticas-dashboard.tsx`: edição inline de **1ª fase (%)**, **Nota final (%)** e **Hospital/observação** no Drawer lateral de cada banca (incluindo bancas novas), badge **`Editado`** nos cards, recálculo imediato do Delta e botão **`Restaurar padrão`**. Coberto por TDD em `tests/unit/notas-corte-bancas.test.ts`.
 - **P24 — Lista Híbrida de IDs (`70% IDs + 30% Cota Livre`), Pré-teste Diagnóstico (Admin), Blindagem/Dosagem R+ e Predição Silenciosa de Provas-Alvo:**
   - `src/lib/lista-bloco-sugestao.ts`, `src/lib/hoje-service.ts` e `src/components/hoje-queue-board.tsx`: painel enxuto `Lista (Nq)` com campo digitável (`5–50`), entregando `70%` em IDs prontos (`~65%` Provas-Alvo + `~35%` Outras Bancas) e `30%` em Cota Livre (com fallback automático), além de **Pré-teste Diagnóstico (5–8q)** exclusivo do Admin e dosagem de até `~20%` de questões `R+` apenas na Fixação de revisões `≥ 70%`.
   - `src/lib/estatisticas-service.ts`, `src/lib/agenda-service.ts` e `src/app/api/simulados/gerar/route.ts`: blindagem estatística ignorando provas `R+` em Predição, Incidência e Simulados de Acesso Direto, e exibição silenciosa apenas das Provas-Alvo cadastradas no Bloco 4 de `/estatisticas`. Coberto por TDD em `tests/unit/p24-lista-hibrida-preteste.test.ts` e `tests/unit/estatisticas-predicao.test.ts`.

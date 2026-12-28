@@ -37,7 +37,16 @@ export interface NotaCorteHistorica {
   periodo: string;
   tipoDado: "oficial" | "estimado" | "nao_ofertada";
   observacao?: string;
+  personalizado?: boolean;
 }
+
+export interface NotaCorteCustomEntry {
+  primeiraFasePct: number;
+  notaFinalPct: number | null;
+  observacao?: string;
+}
+
+export type NotasCorteCustomMap = Record<string, NotaCorteCustomEntry>;
 
 interface CorteRaw {
   f1: number | null;
@@ -311,6 +320,50 @@ function normalizarChaveBanca(instituicao: string): string {
   return instituicao.trim().toUpperCase();
 }
 
+export function chaveNotaCorteCustom(
+  especialidade: EspecialidadeAcessoDireto,
+  instituicao: string,
+): string {
+  return `${especialidade}::${normalizarChaveBanca(instituicao)}`;
+}
+
+export function normalizarNotasCorteCustomMap(
+  raw: unknown,
+): NotasCorteCustomMap {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+
+  const out: NotasCorteCustomMap = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!key.includes("::") || !val || typeof val !== "object") continue;
+    const obj = val as Record<string, unknown>;
+    const f1 = Number(obj.primeiraFasePct);
+    if (!Number.isFinite(f1) || f1 < 0 || f1 > 100) continue;
+
+    let notaFinalPct: number | null = null;
+    if (
+      obj.notaFinalPct !== null &&
+      obj.notaFinalPct !== undefined &&
+      obj.notaFinalPct !== ""
+    ) {
+      const nf = Number(obj.notaFinalPct);
+      if (!Number.isFinite(nf) || nf < 0 || nf > 100) continue;
+      notaFinalPct = Number(nf.toFixed(1));
+    }
+
+    const obs =
+      typeof obj.observacao === "string"
+        ? obj.observacao.trim().slice(0, 140)
+        : "";
+
+    out[key] = {
+      primeiraFasePct: Number(f1.toFixed(1)),
+      notaFinalPct,
+      ...(obs ? { observacao: obs } : {}),
+    };
+  }
+  return out;
+}
+
 export function obterNotaCorteBanca(
   instituicao: string,
   especialidade: EspecialidadeAcessoDireto,
@@ -331,5 +384,39 @@ export function obterNotaCorteBanca(
     periodo: meta.periodo,
     tipoDado: raw.tipo ?? "oficial",
     observacao: raw.obs ?? meta.obsPadrao,
+  };
+}
+
+/**
+ * Mescla o corte histórico padrão (2024–2026) com eventuais overrides salvos pelo
+ * usuário em `config_estudo_usuario.notas_corte_custom` (P05). Também funciona para
+ * bancas novas ainda ausentes da tabela histórica.
+ */
+export function obterNotaCorteComCustom(
+  instituicao: string,
+  especialidade: EspecialidadeAcessoDireto,
+  customMap?: NotasCorteCustomMap | null,
+): NotaCorteHistorica | null {
+  const base = obterNotaCorteBanca(instituicao, especialidade);
+  const chave = chaveNotaCorteCustom(especialidade, instituicao);
+  const custom = customMap?.[chave];
+
+  if (!custom) return base;
+
+  const bancaCanon = normalizarChaveBanca(instituicao);
+  return {
+    banca: base?.banca ?? bancaCanon,
+    especialidade,
+    cortePrimeiraFasePct: custom.primeiraFasePct,
+    corteFinalPct: custom.notaFinalPct,
+    composicaoFases:
+      base?.composicaoFases ??
+      (custom.notaFinalPct !== null
+        ? "1ª Fase + Nota Final (custom)"
+        : "Prova Objetiva (custom)"),
+    periodo: "Personalizado",
+    tipoDado: "oficial",
+    observacao: custom.observacao ?? base?.observacao,
+    personalizado: true,
   };
 }
