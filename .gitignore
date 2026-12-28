@@ -31,8 +31,9 @@ playwright/.cache/
 supabase/.temp/
 supabase/.branches/
 
-# Dados temporários, backups e logs
+# Dados temporários, backups, protótipos locais e logs
 backups/
+prototipos/
 logs/
 *.log
 *.tmp
