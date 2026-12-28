@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P09 — Exportação de backup pessoal do usuário (`.json` / `.csv`) em `/importar`:**
+  - `src/lib/user-backup.ts`: geração do backup completo pessoal (`AAAA-MM-DD_meu_backup.json` com checksum `SHA-256` e sanitização de tokens) e planilhas CSV UTF-8 BOM (`AAAA-MM-DD_minhas_respostas.csv` e `AAAA-MM-DD_minhas_regras_bolso.csv`, com escape seguro contra formula injection), coberto por TDD em `tests/unit/p09-user-backup.test.ts`.
+  - `GET /api/meu-backup` (`src/app/api/meu-backup/route.ts`) e `src/components/user-backup-card.tsx` integrado em `/importar` (isolado por RLS individual `auth.uid() = user_id` e paginado acima de 1.000 linhas).
 - **P08 — Comparativo de Evolução por Grande Área + Alerta "Maior Retorno por Hora" em `/estatisticas`:**
   - `src/lib/evolucao-areas.ts`: agregador semanal cronológico por Grande Área (`calcularEvolucaoPorGrandeArea`), ranking de retorno marginal entre as 5 Grandes Áreas de peso igual (`calcularRetornoPorHoraAreas` — `PMID 41689547`) e extrator de simulados por área (`extrairSimuladosPorArea`), coberto por TDD em `tests/unit/p08-evolucao-areas.test.ts`.
   - `src/lib/estatisticas-service.ts` e `src/components/estatisticas-dashboard.tsx`: Bloco 3 com alerta **`⚡ Maior retorno por hora`**, 5 mini-cards clicáveis por ROI, filtro **`Geral | 6 Grandes Áreas`** e gráfico SVG dedicado com curva acumulada, curva semanal, simulados da área e linha de corte médio da 1ª fase.
