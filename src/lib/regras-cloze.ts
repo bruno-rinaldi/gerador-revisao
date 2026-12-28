@@ -137,3 +137,92 @@ export function montarUrlRevisaoAtivaRegras(
   }
   return `/regras?ativo=1&area=${encodeURIComponent(area)}`;
 }
+
+/**
+ * Molde contrastivo (Illness Script — PMID 39434098) pronto para o Modo Revisão Ativa (`{{...}}`).
+ */
+export const MOLDE_REGRA_CONTRASTIVA =
+  "Se {{achado/cenário}} → {{conduta/diagnóstico}} (e NÃO {{distrator}}, porque {{critério discriminador}}).";
+
+const MOTIVOS_VALIDOS_REGRA = [
+  "nao_sei",
+  "confundi",
+  "interpretacao",
+  "atencao",
+  "chute",
+] as const;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface PrefillNovaRegra {
+  titulo: string;
+  grandeArea: string;
+  subtemaId: string | null;
+  motivoErro: string;
+}
+
+export function montarUrlNovaRegra(params: {
+  grandeArea?: string | null;
+  titulo?: string | null;
+  subtemaId?: string | null;
+  motivo?: string | null;
+}): string {
+  const qs = new URLSearchParams();
+  qs.set("nova", "1");
+
+  const area = params.grandeArea?.trim() ?? "";
+  if ((AREAS_REGRAS_BOLSO as readonly string[]).includes(area)) {
+    qs.set("area", area);
+  }
+
+  const titulo = params.titulo?.trim().slice(0, 140) ?? "";
+  if (titulo) {
+    qs.set("titulo", titulo);
+  }
+
+  const subtemaId = params.subtemaId?.trim() ?? "";
+  if (UUID_REGEX.test(subtemaId)) {
+    qs.set("subtemaId", subtemaId);
+  }
+
+  const motivo = params.motivo?.trim() ?? "";
+  if ((MOTIVOS_VALIDOS_REGRA as readonly string[]).includes(motivo)) {
+    qs.set("motivo", motivo);
+  }
+
+  return `/regras?${qs.toString()}`;
+}
+
+export function parsearPrefillNovaRegra(params: {
+  nova?: string;
+  area?: string;
+  titulo?: string;
+  subtemaId?: string;
+  motivo?: string;
+}): PrefillNovaRegra | null {
+  if (params.nova !== "1") return null;
+
+  const area = params.area?.trim() ?? "";
+  const grandeArea = (AREAS_REGRAS_BOLSO as readonly string[]).includes(area)
+    ? area
+    : "";
+
+  const titulo = params.titulo?.trim().slice(0, 140) ?? "";
+  const subtemaRaw = params.subtemaId?.trim() ?? "";
+  const subtemaId = UUID_REGEX.test(subtemaRaw) ? subtemaRaw : null;
+
+  const motivoRaw = params.motivo?.trim() ?? "";
+  const motivoErro = (MOTIVOS_VALIDOS_REGRA as readonly string[]).includes(
+    motivoRaw,
+  )
+    ? motivoRaw
+    : "";
+
+  return {
+    titulo,
+    grandeArea,
+    subtemaId,
+    motivoErro,
+  };
+}

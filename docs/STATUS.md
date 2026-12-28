@@ -94,6 +94,9 @@
 - [x] **P06 — Histórico de Sessões do Pomodoro (`45–50/18`) em `/estatisticas`:**
   - Migration `supabase/migrations/0011_pomodoro_sessoes_usuario.sql` aplicada no Supabase remoto (`gerador_revisao.pomodoro_sessoes_usuario`, RLS individual, incluída no backup `P01` — 13 tabelas), núcleo `src/lib/pomodoro-historico.ts`, serviço `src/lib/pomodoro-historico-service.ts`, rota `POST /api/pomodoro/sessoes`, gravação silenciosa em `src/components/pomodoro-timer.tsx` (zero alteração visual) e `src/components/pomodoro-historico-card.tsx` em `/estatisticas` (4 KPIs, barras empilhadas Questões × Teoria 7d/14d, streak e acordeão de sessões com exclusão). Validado em `tests/unit/p06-pomodoro-historico.test.ts` (5 testes TDD).
 
+- [x] **P07 — Atalho rápido `+ Regra` em `/` e `/areas` + Formato Contrastivo (*Illness Script*):**
+  - Helpers `montarUrlNovaRegra`, `parsearPrefillNovaRegra` e `MOLDE_REGRA_CONTRASTIVA` em `src/lib/regras-cloze.ts`, botões `+ Regra` em `src/components/hoje-queue-board.tsx` e no Drawer de `src/components/areas-tree-explorer.tsx`, e pré-preenchimento automático (Grande Área, subtema, motivo e `subtema_id`) + botão **`⚡ Molde contrastivo`** em `src/components/regras-bolso-board.tsx` e `src/app/(workspace)/regras/page.tsx`. Validado em `tests/unit/p25-regras-cloze.test.ts` (9 testes TDD).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -101,7 +104,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P07`..`P14`, `P20`..`P22`, `P26`..`P32`; concluídos: toda a Prioridade Alta + `P06` e `P25`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P08`..`P14`, `P20`..`P22`, `P26`..`P32`; concluídos: toda a Prioridade Alta + `P06`, `P07` e `P25`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.
