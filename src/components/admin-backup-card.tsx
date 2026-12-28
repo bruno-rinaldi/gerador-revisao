@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getHojeIso } from "@/lib/date-br";
 
 type BackupScope = "completo" | "compartilhado";
 
@@ -39,7 +40,7 @@ export function AdminBackupCard() {
       const blob = await response.blob();
       const fileName =
         response.headers.get("X-Backup-FileName") ??
-        `${new Date().toISOString().slice(0, 10)}_backup_gerador_revisao.json.gz`;
+        `${getHojeIso()}_backup_gerador_revisao.json.gz`;
       const sha256 = response.headers.get("X-Backup-Sha256") ?? "";
       const totalRows = response.headers.get("X-Backup-Total-Rows") ?? "";
 

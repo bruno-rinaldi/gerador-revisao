@@ -4,6 +4,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **Fix — Fuso horário oficial de Brasília (`America/Sao_Paulo`) em todo o app:**
+  - `src/lib/date-br.ts` (`APP_TIMEZONE = "America/Sao_Paulo"`, `getHojeIso`), reexportado em `src/lib/hoje-service.ts` e aplicado nas rotas/componentes de data (Hoje `/`, Meta diária `P04`, Agenda `/agenda`, `.ICS`, snapshots `/estatisticas`, backup, exportações, prompt socrático e simulados): corrige a virada antecipada do dia às 21h BRT em servidores UTC (Vercel). Coberto por TDD em `tests/unit/date-br.test.ts`.
 - **P18 — Assistente de Rotina Personalizada (Questionário Guiado em 5 passos em `/agenda`):**
   - `src/lib/rotina-personalizada.ts`, `src/components/rotina-wizard-modal.tsx` e `src/components/agenda-workspace.tsx`: questionário de 5 etapas (Perfil & Base → Disponibilidade Semanal por turnos/±30 min → Ritmo, Blocos e Meta de Questões → Provas-Alvo e Corte Automático de Matéria Nova → Prévia gráfica semanal com diagnósticos de viabilidade) com opção de aplicar no rascunho ou salvar diretamente na conta do usuário. Coberto por TDD em `tests/unit/p18-rotina-personalizada.test.ts`.
 - **P23 — Redesenho enxuto da Predição de Provas em `/estatisticas` (Card limpo + Drawer lateral):**

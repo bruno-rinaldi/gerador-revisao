@@ -4,6 +4,7 @@ import {
   carregarCatalogoBanco,
   mapDbRowsToSpec009,
 } from "@/lib/catalogo-service";
+import { getHojeIso } from "@/lib/date-br";
 import {
   exportarCatalogoCsv,
   exportarCatalogoJson,
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
     apenasAtivos: !includeInactive,
   });
   const items = mapDbRowsToSpec009(rows);
-  const dateStamp = new Date().toISOString().slice(0, 10);
+  const dateStamp = getHojeIso();
 
   if (format === "json") {
     const content = exportarCatalogoJson(items, {

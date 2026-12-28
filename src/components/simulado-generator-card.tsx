@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getHojeIso } from "@/lib/date-br";
 import type {
   ModoGeracaoSimulado,
   ResultadoSimuladoGerado,
@@ -51,7 +52,7 @@ export function SimuladoGeneratorCard() {
 
   function handleBaixarTxt() {
     if (!resultado || resultado.idsQuestoes.length === 0) return;
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = getHojeIso();
     const nome = `${hoje}_simulado_${resultado.modo}_${resultado.idsQuestoes.length}q.txt`;
     const linhas = [
       `Simulado ${resultado.modo === "balizamento" ? "de Balizamento (Geral)" : "Bimestral (Conteúdo Estudado)"}`,
