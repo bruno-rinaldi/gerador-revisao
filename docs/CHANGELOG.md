@@ -4,6 +4,11 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P25 (Entrega 2) — Revisão Ativa em `/regras` (`{{...}}` Cloze reversível) + Lembrete Pós-Teoria fora do Pomodoro + Guia prático `P19 + P25`:**
+  - `src/lib/regras-cloze.ts`: parser puro de lacunas `{{...}}`, limpeza reversível para busca/leitura, helper de envolvimento/toggle de seleção e builders de URL/lembrete pós-teoria (zero migration SQL), coberto por TDD em `tests/unit/p25-regras-cloze.test.ts`.
+  - `src/components/regras-bolso-board.tsx` e `src/app/(workspace)/regras/page.tsx`: toggle reversível **`Revisão ativa`**, pílulas clicáveis `[ ••• ]`, suporte automático a regras antigas sem marcação (**`Revelar regra`**), botão **`{{ Marcar lacuna }}`** na criação e edição, barra de sessão (`Só com {{lacunas}}`, `Revelar tudo`, `Ocultar tudo`, `X/Y revisadas`) e suporte a `/regras?ativo=1&area=...`.
+  - `src/components/hoje-queue-board.tsx`: faixa verde discreta pós-conclusão de blocos (*Estudo novo* e *Revisão*) fora do Pomodoro com atalhos **`Feynman no Preceptor →`** (Admin) e **`Revisão ativa em /regras →`**.
+  - `docs/GUIA_PRECEPTOR_E_REVISAO_ATIVA.md`: guia operacional completo unindo `P24 → P19 → P25`.
 - **Upgrade Híbrido `P19 + P24` — NIH/PubMed nativo, 3 modos de estudo (`Vinheta / Feynman / Roteiro 2PL2R`), gravação local `.md` e atalho Pós-Pré-teste (Admin):**
   - `src/lib/pubmed-referencias.ts` e `POST /api/admin/socratico/referencias`: busca gratuita server-side no Europe PMC / NIH PubMed com PMIDs reais clicáveis injetados no contexto do Gemini.
   - `src/lib/socratico-markdown.ts` e `src/lib/local-folder-export.ts`: vinculação da pasta raiz `sessoes-socraticas/` gravando automaticamente `conversas/<area>/AAAA-MM-DD_<slug>.md` e `referencias/<area>/<slug>.md` (mantendo o Supabase enxuto para o backup `P01`).
