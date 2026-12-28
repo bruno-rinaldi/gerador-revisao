@@ -76,6 +76,9 @@
 - [x] **P23 — Redesenho Enxuto da Predição de Provas em `/estatisticas` (Card Limpo + Drawer Lateral + Top 10 Gargalos):**
   - `src/lib/estatisticas-service.ts` (gargalos ampliados de 3 para até 10 temas por banca) e `src/components/estatisticas-dashboard.tsx` (cards minimalistas só com `%` + Corte Médio, abrindo Drawer lateral direito com troca rápida de banca, Margem/Cobertura/Confiança, *"Na própria banca"* e Top 10 gargalos com barras), validado em `tests/unit/estatisticas-predicao.test.ts`.
 
+- [x] **P18 — Assistente de Rotina Personalizada em `/agenda` (Questionário Guiado em 5 Passos):**
+  - `src/lib/rotina-personalizada.ts`, `src/components/rotina-wizard-modal.tsx` e `src/components/agenda-workspace.tsx`: questionário guiado (Perfil & Base → Semana Real por turnos/±30 min → Ritmo & Blocos → Provas-Alvo & Marcos → Prévia gráfica semanal com diagnósticos de viabilidade) integrado diretamente à `config_estudo_usuario` (sem migration SQL) com opções *Aplicar na Agenda (revisar)* e *Aplicar e Salvar Agora*, coberto por TDD em `tests/unit/p18-rotina-personalizada.test.ts` (5 testes).
+
 ## 2. Roadmap de Estágios (Com Controle e Aprovação por Etapa)
 - **Estágio 1:** ~~Especificações, Contratos, Algoritmo e Modelo de Dados~~ *(Concluído)*
 - **Estágio 2:** ~~Bootstrap técnico + Auth Server-Only + Tela Admin + Shell Google Apps~~ *(Concluído)*
@@ -83,7 +86,7 @@
 - **Estágio 4:** ~~Módulos isolados `collector/` (Tampermonkey) e `pdf-extractor/` (Python) + API de Fila~~ *(Concluído)*
 - **Estágio 5A + SPEC-009:** ~~`/importar`, `/` Hoje, `/areas` + Contrato 3 (`cronograma.pdf`) + Infra Produção~~ *(Concluído)*
 - **Estágio 5B:** ~~`/estatisticas`, `/agenda` + `.ICS`, `/regras` + E2E Playwright~~ *(Concluído)*
-- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P18`, `P05`, `P19`..`P22`, `P06`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`, `P17`, `P23`).
+- **Próximas melhorias (lista oficial a seguir):** acompanhe e priorize em [`docs/PENDENCIAS.md`](./PENDENCIAS.md) (`P05`, `P19`..`P22`, `P06`..`P14`; concluídos: `P01`, `P03`, `P04`, `P15`, `P16`, `P17`, `P18`, `P23`).
 
 ## 3. Lembretes Operacionais
 - **Antes do `npm install` (Estágio 2):** confirmar exclusão de `node_modules/` e `.next/` na sincronização em nuvem de `Central_Principal`.

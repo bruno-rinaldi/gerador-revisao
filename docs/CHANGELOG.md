@@ -4,6 +4,8 @@ Todas as mudanças relevantes deste projeto serão documentadas aqui.
 
 ## [Unreleased]
 
+- **P18 — Assistente de Rotina Personalizada (Questionário Guiado em 5 passos em `/agenda`):**
+  - `src/lib/rotina-personalizada.ts`, `src/components/rotina-wizard-modal.tsx` e `src/components/agenda-workspace.tsx`: questionário de 5 etapas (Perfil & Base → Disponibilidade Semanal por turnos/±30 min → Ritmo, Blocos e Meta de Questões → Provas-Alvo e Corte Automático de Matéria Nova → Prévia gráfica semanal com diagnósticos de viabilidade) com opção de aplicar no rascunho ou salvar diretamente na conta do usuário. Coberto por TDD em `tests/unit/p18-rotina-personalizada.test.ts`.
 - **P23 — Redesenho enxuto da Predição de Provas em `/estatisticas` (Card limpo + Drawer lateral):**
   - `src/lib/estatisticas-service.ts` e `src/components/estatisticas-dashboard.tsx`: cards da grade simplificados exibindo apenas Banca, Tier, Nota Estimada (%) e Corte Médio; clique abre Drawer lateral direito (com troca rápida de banca, `Esc` para fechar, Margem ±, Cobertura, Confiança, *"Na própria banca"*, detalhamento do corte e Top 10 gargalos). Coberto por TDD em `tests/unit/estatisticas-predicao.test.ts`.
 - **P17 — Sugestão de questões por subdivisão da lista do bloco em Hoje (`/`) (Opção B — Híbrida):**

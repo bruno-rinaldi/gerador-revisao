@@ -3,9 +3,11 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { salvarConfigAgendaAction } from "@/app/(workspace)/agenda/actions";
+import { RotinaWizardModal } from "@/components/rotina-wizard-modal";
 import { montarProjecao28DiasDeBase } from "@/lib/agenda-projection";
 import type { PainelAgendaData } from "@/lib/agenda-service";
 import type { ModoTrilha, ProvaAlvoConfig } from "@/lib/algoritmo";
+import type { CronogramaPersonalizadoResult } from "@/lib/rotina-personalizada";
 
 const DIAS_SEMANA = [
   { key: "dom", label: "Dom" },
@@ -90,6 +92,7 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
     painel.config.cadernosIgnorados.join(", "),
   );
   const [semanaAtiva, setSemanaAtiva] = useState(0);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "err";
     text: string;
@@ -126,6 +129,70 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
 
   function removeProvaAlvo(inst: string) {
     setProvasAlvo((prev) => prev.filter((p) => p.instituicao !== inst));
+  }
+
+  function handleApplyRotina(
+    result: CronogramaPersonalizadoResult,
+    saveNow: boolean,
+  ) {
+    const cfg = result.config;
+    setAgendaFixa({ ...cfg.agenda_fixa });
+    setMinutosPorBloco(cfg.minutos_por_bloco);
+    setMetaQuestoesDia(cfg.meta_questoes_dia);
+    setModoTrilha(cfg.modo_trilha);
+    setUsarSugestao(cfg.pct_revisao === null);
+    setPctRevisao(cfg.pct_revisao ?? painel.sugestaoDivisao.pctRevisao);
+    setProvasAlvo(cfg.provas_alvo);
+    setDataInicioPreparacao(cfg.data_inicio_preparacao);
+    setDataLimiteMateriaNova(cfg.data_limite_materia_nova);
+    setDescansoProgressivo(cfg.descanso_progressivo);
+
+    if (!saveNow) {
+      setWizardOpen(false);
+      setMessage({
+        type: "ok",
+        text: "Cronograma personalizado aplicado no formulário! Revise a projeção abaixo e clique em Salvar Configurações quando quiser confirmar.",
+      });
+      return;
+    }
+
+    const cadernos = cadernosText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    startTransition(async () => {
+      const res = await salvarConfigAgendaAction({
+        modo_trilha: cfg.modo_trilha,
+        pct_revisao: cfg.pct_revisao,
+        provas_alvo: cfg.provas_alvo.map((p) => ({
+          instituicao: p.instituicao,
+          peso: p.peso,
+          dataProva: p.dataProva ?? "",
+        })),
+        agenda_fixa: cfg.agenda_fixa,
+        cadernos_ignorados: cadernos,
+        minutos_por_bloco: cfg.minutos_por_bloco,
+        meta_questoes_dia: cfg.meta_questoes_dia,
+        data_inicio_preparacao: cfg.data_inicio_preparacao,
+        data_limite_materia_nova: cfg.data_limite_materia_nova,
+        descanso_progressivo: cfg.descanso_progressivo,
+      });
+
+      if (!res.ok) {
+        setMessage({
+          type: "err",
+          text: res.error ?? "Erro ao salvar rotina personalizada.",
+        });
+        return;
+      }
+      setWizardOpen(false);
+      setMessage({
+        type: "ok",
+        text: "Rotina personalizada salva! Sua projeção de 28 dias e a fila de Hoje (/) foram atualizadas.",
+      });
+      router.refresh();
+    });
   }
 
   function handleSave(e: React.FormEvent) {
@@ -231,13 +298,66 @@ export function AgendaWorkspace({ painel }: { painel: PainelAgendaData }) {
           </p>
         </div>
 
-        <a
-          href="/api/agenda/ics"
-          className="rounded-lg bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557b0] sm:text-sm"
-        >
-          Exportar .ICS (Google Calendar)
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setWizardOpen(true)}
+            className="rounded-lg border border-[#aecbfa] bg-[#e8f0fe] px-4 py-2 text-xs font-semibold text-[#1a73e8] transition hover:bg-[#d2e3fc] sm:text-sm"
+          >
+            Montar minha rotina
+          </button>
+          <a
+            href="/api/agenda/ics"
+            className="rounded-lg bg-[#1a73e8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557b0] sm:text-sm"
+          >
+            Exportar .ICS (Google Calendar)
+          </a>
+        </div>
       </div>
+
+      {/* Banner de entrada do Assistente de Rotina Personalizada (P18) */}
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#aecbfa] bg-[#e8f0fe]/40 px-5 py-4">
+        <div className="max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold text-[#202124]">
+              Assistente de Rotina Personalizada
+            </h2>
+            <span className="rounded-full border border-[#aecbfa] bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-semibold text-[#1a73e8]">
+              5 passos · ~1 min
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-[#5f6368]">
+            Responda sobre seu internato, plantões, ritmo de foco e provas-alvo
+            para montar automaticamente sua semana, tamanho de bloco, meta
+            diária de questões e corte de matéria nova.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setWizardOpen(true)}
+          className="rounded-lg bg-[#1a73e8] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1557b0]"
+        >
+          Iniciar questionário →
+        </button>
+      </section>
+
+      <RotinaWizardModal
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        bancasDisponiveis={painel.bancasDisponiveis}
+        initialConfig={{
+          agendaFixa,
+          minutosPorBloco,
+          metaQuestoesDia,
+          pctRevisao: usarSugestao ? null : pctRevisao,
+          provasAlvo,
+          dataInicioPreparacao,
+          dataLimiteMateriaNova,
+          descansoProgressivo,
+        }}
+        saving={pending}
+        onApply={handleApplyRotina}
+      />
 
       {/* Formulário de Configuração */}
       <form
